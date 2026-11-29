@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Cortex · Bank</title>
+<style>
+    html, body { margin: 0; height: 100%; background: #000; color: #e6e6e6; font: 14px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+    main { max-width: 460px; margin: 0 auto; padding: 18vh 24px 0; }
+    h1 { font-size: 15px; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 12px; }
+    p { color: #a8a8a8; margin: 0 0 10px; }
+    a { color: #e6e6e6; }
+</style>
+</head>
+<body>
+<main>
+    <h1 id="t">Back to Cortex</h1>
+    <p id="m">The bank has answered. If this window stayed open, close it and go back to Cortex on your computer.</p>
+    <p><a href="./">Open Cortex</a></p>
+</main>
+<script>
+    // Cortex desktop normally catches this address before it loads (src-tauri/src/lib.rs, bank_auth_window).
+    // Opened in a normal browser, it can only explain what happened.
+    (function () {
+        var q = new URLSearchParams(location.search);
+        // Inside Cortex's bank window: one more navigation lets the app catch the answer if it missed it
+        if ((q.get('code') || q.get('error')) && !q.get('again')) {
+            q.set('again', '1');
+            location.replace(location.pathname + '?' + q.toString());
+            return;
+        }
+        if (q.get('error')) {
+            document.getElementById('t').textContent = 'Not connected';
+            document.getElementById('m').textContent = (q.get('error_description') || q.get('error')) + '. Try again from Money → Bank in Cortex on your computer.';
+        } else if (q.get('code')) {
+            document.getElementById('m').textContent = 'The bank gave access, but the connection is completed by Cortex on your computer: start it from Money → Bank there.';
+        }
+    })();
+</script>
+</body>
+</html>

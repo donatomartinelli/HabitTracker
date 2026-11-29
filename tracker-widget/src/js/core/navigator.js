@@ -54,7 +54,7 @@ const OPTIONAL_MODULES = [
     { key: 'notes', section: 'notes', label: 'Notes', desc: 'Folders, quick capture, voice notes' },
     { key: 'uni', section: 'study', label: 'University', desc: 'Exams, credits, exam dates, study pace' },
     { key: 'math', section: 'study', label: 'Math practice', desc: 'Problem sets and mental math drills' },
-    { key: 'money', section: 'money', label: 'Money', desc: 'Balance, envelopes, bills, wishlist' },
+    { key: 'money', section: 'money', label: 'Money', desc: 'Your bank balance and movements, piggy banks, spending analysis, subscriptions' },
     { key: 'gym', section: 'health', label: 'Gym', desc: 'Workout splits and progressive weights' },
     { key: 'diet', section: 'health', label: 'Diet', desc: 'Meals, macros and body weight' },
     { key: 'streak', section: 'health', label: 'Streak', desc: 'Consistency grid and focus hours' }

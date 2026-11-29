@@ -210,7 +210,7 @@ const ALL_STORAGE_KEYS = [
     'tracker_category_order', 'tracker_references', 'ref_toggles',
     'tracker_ephemeral', 'tracker_general_todo', 'tracker_planner_exceptions',
     'tracker_focus_logs', 'tracker_daily_priorities',
-    'm_balance', 'm_trans', 'm_rec', 'm_wish', 'm_vaults', 'm_categories',
+    'm_balance', 'm_trans', 'm_rec', 'm_wish', 'm_vaults', 'm_categories', 'm_bank', 'm_cat_rules', 'm_budgets',
     'tracker_gym_next', 'tracker_gym_weights', 'gym_start_date', 'gym_end_date',
     'tracker_diet_data', 'tracker_diet_rules', 'tracker_gym_plan', 'tracker_gym_routine', 'tracker_food_db', 'tracker_body_logs',
     'tracker_uni_data',
@@ -376,6 +376,15 @@ let mRecurring = safeJsonParse(cortexStore.getItem('m_rec'), []);
 let mWishlist = safeJsonParse(cortexStore.getItem('m_wish'), []);
 let mVaults = safeJsonParse(cortexStore.getItem('m_vaults'), []);
 let mCategories = safeJsonParse(cortexStore.getItem('m_categories'), DEFAULT_MONEY_CATEGORIES);
+// Your bank (js/core/bank.js): connection state, accounts and balances (the key itself never leaves the computer)
+let mBank = safeJsonParse(cortexStore.getItem('m_bank'), {});
+if (!mBank || typeof mBank !== 'object' || Array.isArray(mBank)) mBank = {};
+// What you taught Money: "this merchant → this category" ({ id, match, category, kind })
+let mCatRules = safeJsonParse(cortexStore.getItem('m_cat_rules'), []);
+if (!Array.isArray(mCatRules)) mCatRules = [];
+// Monthly spending limit per category: { category: euros }
+let mBudgets = safeJsonParse(cortexStore.getItem('m_budgets'), {});
+if (!mBudgets || typeof mBudgets !== 'object' || Array.isArray(mBudgets)) mBudgets = {};
 // University fees get their own category, except on a fresh install (added when the uni module is used)
 if (!CORTEX_STARTER_USER && !mCategories.includes('Tasse Uni')) mCategories.push('Tasse Uni');
 
@@ -471,7 +480,10 @@ function saveMoneyData() {
         'm_rec': mRecurring,
         'm_wish': mWishlist,
         'm_vaults': mVaults,
-        'm_categories': mCategories
+        'm_categories': mCategories,
+        'm_bank': mBank,
+        'm_cat_rules': mCatRules,
+        'm_budgets': mBudgets
     });
 }
 
@@ -672,6 +684,9 @@ function buildBackupObject() {
         'm_wish': JSON.stringify(mWishlist),
         'm_vaults': JSON.stringify(mVaults),
         'm_categories': JSON.stringify(mCategories),
+        'm_bank': JSON.stringify(mBank),
+        'm_cat_rules': JSON.stringify(mCatRules),
+        'm_budgets': JSON.stringify(mBudgets),
         'tracker_gym_next': nextWorkoutDay.toString(),
         'tracker_gym_weights': JSON.stringify(savedGymWeights),
         'gym_start_date': gymStartDate,
@@ -775,6 +790,8 @@ function captureCurrentStateSnapshotString() {
         mWishlist,
         mVaults,
         mCategories,
+        mCatRules,
+        mBudgets,
         nextWorkoutDay,
         savedGymWeights,
         dietData,
@@ -807,7 +824,7 @@ function recordUndoHistoryBeforeSave() {
         if (undoStack.length > 30) undoStack.shift();
         redoStack = [];
         lastCapturedSnapshotStr = currentSnap;
-        const fromSync = typeof isApplyingCloudPull !== 'undefined' && isApplyingCloudPull;
+        const fromSync = (typeof isApplyingCloudPull !== 'undefined' && isApplyingCloudPull) || window.cortexQuietSave;
         if (removed && !fromSync && typeof window.cortexActionToast === 'function') {
             window.cortexActionToast('Deleted.', () => performGlobalUndo());
         }
@@ -864,6 +881,8 @@ function applyStateSnapshotString(snapStr) {
         mWishlist = s.mWishlist || [];
         mVaults = s.mVaults || [];
         mCategories = s.mCategories || [];
+        if (Array.isArray(s.mCatRules)) mCatRules = s.mCatRules;
+        if (s.mBudgets && typeof s.mBudgets === 'object') mBudgets = s.mBudgets;
         nextWorkoutDay = s.nextWorkoutDay || 1;
         savedGymWeights = s.savedGymWeights || {};
         dietData = s.dietData || [];

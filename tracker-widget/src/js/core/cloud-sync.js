@@ -240,6 +240,9 @@ function buildFullCortexCloudPayload(timestampMs) {
             mWishlist: typeof mWishlist !== 'undefined' ? mWishlist : [],
             mVaults: typeof mVaults !== 'undefined' ? mVaults : [],
             mCategories: typeof mCategories !== 'undefined' ? mCategories : [],
+            mBank: typeof mBank !== 'undefined' ? mBank : {},
+            mCatRules: typeof mCatRules !== 'undefined' ? mCatRules : [],
+            mBudgets: typeof mBudgets !== 'undefined' ? mBudgets : {},
             nextWorkoutDay: typeof nextWorkoutDay !== 'undefined' ? nextWorkoutDay : 1,
             savedGymWeights: typeof savedGymWeights !== 'undefined' ? savedGymWeights : {},
             dietData: typeof dietData !== 'undefined' ? dietData : [],
@@ -313,6 +316,9 @@ function applyFullCortexCloudPayload(payloadObj) {
         if (Array.isArray(d.mWishlist)) mWishlist = d.mWishlist;
         if (Array.isArray(d.mVaults)) mVaults = d.mVaults;
         if (Array.isArray(d.mCategories)) mCategories = d.mCategories;
+        if (d.mBank && typeof d.mBank === 'object' && !Array.isArray(d.mBank)) mBank = d.mBank;
+        if (Array.isArray(d.mCatRules)) mCatRules = d.mCatRules;
+        if (d.mBudgets && typeof d.mBudgets === 'object' && !Array.isArray(d.mBudgets)) mBudgets = d.mBudgets;
 
         if (d.nextWorkoutDay !== undefined) nextWorkoutDay = d.nextWorkoutDay;
         if (d.savedGymWeights && typeof d.savedGymWeights === 'object') savedGymWeights = d.savedGymWeights;
@@ -453,7 +459,8 @@ const SYNC_SECTION_LABELS = {
     plannerExceptions: 'Planner exceptions', dailyPriorities: 'Daily priorities', routinesData: 'Routines',
     studyPlans: 'Study windows', dietLogs: 'Meals eaten',
     routineLogs: 'Routine history', focusLogs: 'Focus sessions', mBalance: 'Balance', mTransactions: 'Transactions',
-    mRecurring: 'Bills', mWishlist: 'Wishlist', mVaults: 'Vaults', mCategories: 'Spending categories',
+    mRecurring: 'Bills', mWishlist: 'Wishlist', mVaults: 'Piggy banks', mCategories: 'Spending categories',
+    mBank: 'Bank connection', mCatRules: 'Category rules', mBudgets: 'Budgets',
     savedGymWeights: 'Gym weights', dietData: 'Diet', dietRules: 'Diet rules', foodDb: 'Foods',
     bodyLogs: 'Body weight', gymPlan: 'Gym plan', gymRoutine: 'Gym routine', uniData: 'University',
     mathHubState: 'Math', workspacePresets: 'Saved views', customAliases: 'Custom commands',

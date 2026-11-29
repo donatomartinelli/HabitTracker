@@ -219,6 +219,140 @@ mod glass {
     }
 }
 
+// BANK (Money → Connect your bank, js/core/bank.js): Cortex reads your bank through Enable Banking (PSD2).
+// - The private key Enable Banking gave you stays in Cortex's own folder on this computer, never in the
+//   synced data: it is found in Downloads (<application id>.pem) or pasted once.
+// - Your bank's sign-in page opens in a separate window; when the bank sends you back to the redirect
+//   address, the window closes and the page tells the app (event "bank-auth-return" with the full URL).
+mod bank {
+    use serde::Serialize;
+    use std::fs;
+    use std::path::PathBuf;
+    use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+
+    #[derive(Serialize)]
+    pub struct BankKey {
+        pub app_id: String,
+        pub pem: String,
+    }
+
+    fn store_dir(app: &AppHandle) -> Result<PathBuf, String> {
+        let d = app.path().app_config_dir().map_err(|e| e.to_string())?.join("bank");
+        fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+        Ok(d)
+    }
+
+    fn is_app_id(s: &str) -> bool {
+        s.len() == 36
+            && s.chars().enumerate().all(|(i, c)| if [8, 13, 18, 23].contains(&i) { c == '-' } else { c.is_ascii_hexdigit() })
+    }
+
+    fn looks_like_key(pem: &str) -> bool {
+        pem.contains("-----BEGIN") && pem.contains("PRIVATE KEY-----")
+    }
+
+    #[tauri::command]
+    pub fn bank_key_load(app: AppHandle) -> Result<Option<BankKey>, String> {
+        let d = store_dir(&app)?;
+        let id = fs::read_to_string(d.join("app_id.txt")).ok().map(|s| s.trim().to_string());
+        let pem = fs::read_to_string(d.join("key.pem")).ok();
+        match (id, pem) {
+            (Some(i), Some(p)) if is_app_id(&i) && looks_like_key(&p) => Ok(Some(BankKey { app_id: i, pem: p })),
+            _ => Ok(None),
+        }
+    }
+
+    // Without arguments: the newest "<application id>.pem" in Downloads. With both: what you pasted.
+    #[tauri::command]
+    pub fn bank_key_import(app: AppHandle, app_id: Option<String>, pem: Option<String>) -> Result<Option<BankKey>, String> {
+        let (id, key) = match (app_id, pem) {
+            (Some(i), Some(p)) if !i.trim().is_empty() && !p.trim().is_empty() => (i.trim().to_lowercase(), p),
+            _ => {
+                let dl = app.path().download_dir().map_err(|e| e.to_string())?;
+                let mut best: Option<(std::time::SystemTime, String, PathBuf)> = None;
+                for e in fs::read_dir(&dl).map_err(|e| e.to_string())?.flatten() {
+                    let p = e.path();
+                    let name = match p.file_name().and_then(|n| n.to_str()) {
+                        Some(n) => n.to_lowercase(),
+                        None => continue,
+                    };
+                    let stem = match name.strip_suffix(".pem") {
+                        Some(s) => s.to_string(),
+                        None => continue,
+                    };
+                    if !is_app_id(&stem) {
+                        continue;
+                    }
+                    let t = e.metadata().and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH);
+                    if best.as_ref().map(|b| t > b.0).unwrap_or(true) {
+                        best = Some((t, stem, p));
+                    }
+                }
+                match best {
+                    Some((_, stem, p)) => (stem, fs::read_to_string(&p).map_err(|e| e.to_string())?),
+                    None => return Ok(None),
+                }
+            }
+        };
+        if !is_app_id(&id) {
+            return Err("The application ID looks like aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee".into());
+        }
+        if !looks_like_key(&key) {
+            return Err("That is not a private key (it starts with -----BEGIN PRIVATE KEY-----)".into());
+        }
+        let d = store_dir(&app)?;
+        fs::write(d.join("key.pem"), &key).map_err(|e| e.to_string())?;
+        fs::write(d.join("app_id.txt"), &id).map_err(|e| e.to_string())?;
+        Ok(Some(BankKey { app_id: id, pem: key }))
+    }
+
+    #[tauri::command]
+    pub fn bank_key_forget(app: AppHandle) -> Result<(), String> {
+        let d = store_dir(&app)?;
+        let _ = fs::remove_file(d.join("key.pem"));
+        let _ = fs::remove_file(d.join("app_id.txt"));
+        Ok(())
+    }
+
+    // async: building a window from a synchronous command can hang on Windows
+    #[tauri::command]
+    pub async fn bank_auth_window(app: AppHandle, url: String, redirect: String) -> Result<(), String> {
+        if let Some(w) = app.get_webview_window("bank-auth") {
+            let _ = w.destroy();
+        }
+        let target = url.parse::<tauri::Url>().map_err(|e| e.to_string())?;
+        let nav_app = app.clone();
+        let win = WebviewWindowBuilder::new(&app, "bank-auth", WebviewUrl::External(target))
+            .title("Cortex · Connect your bank")
+            .inner_size(500.0, 780.0)
+            .center()
+            .focused(true)
+            .on_navigation(move |u| {
+                if !redirect.is_empty() && u.as_str().starts_with(&redirect) {
+                    let _ = nav_app.emit("bank-auth-return", u.as_str().to_string());
+                    let h = nav_app.clone();
+                    tauri::async_runtime::spawn(async move {
+                        if let Some(w) = h.get_webview_window("bank-auth") {
+                            let _ = w.destroy();
+                        }
+                    });
+                    return false;
+                }
+                true
+            })
+            .build()
+            .map_err(|e| e.to_string())?;
+        let close_app = app.clone();
+        win.on_window_event(move |e| {
+            if let tauri::WindowEvent::Destroyed = e {
+                let _ = close_app.emit("bank-auth-closed", ());
+            }
+        });
+        let _ = win.set_focus();
+        Ok(())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -238,7 +372,15 @@ pub fn run() {
         // Shortcuts that work from any app (HUD, timer, ghost HUD) and system notifications: js/core/desktop.js
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![poll_and_move_sony_audio])
+        // Requests to the bank service (no browser CORS here); only api.enablebanking.com is allowed (capabilities)
+        .plugin(tauri_plugin_http::init())
+        .invoke_handler(tauri::generate_handler![
+            poll_and_move_sony_audio,
+            bank::bank_key_load,
+            bank::bank_key_import,
+            bank::bank_key_forget,
+            bank::bank_auth_window
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

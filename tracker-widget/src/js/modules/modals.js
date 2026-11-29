@@ -544,7 +544,7 @@ function initModalsHtml() {
                 <div class="u-flex u-gap-3">
                     <div class="form-group u-grow">
                         <label>Amount (€)</label>
-                        <input type="number" id="m-trans-amount" class="form-control no-spinners" step="0.01" required>
+                        <input type="number" id="m-trans-amount" class="form-control no-spinners" step="0.01" min="0.01" required>
                     </div>
                     <div class="form-group u-grow" id="m-trans-cat-group">
                         <label>Category</label>
@@ -553,12 +553,19 @@ function initModalsHtml() {
                 </div>
                 <div class="form-group">
                     <label>Description</label>
-                    <input type="text" id="m-trans-desc" class="form-control" required>
+                    <input type="text" id="m-trans-desc" class="form-control" placeholder="e.g. Pizza with Luca" required>
                 </div>
-                <div class="form-group">
-                    <label>Date</label>
-                    <input type="date" id="m-trans-date" class="form-control" required>
+                <div class="u-flex u-gap-3">
+                    <div class="form-group u-grow">
+                        <label>Date</label>
+                        <input type="date" id="m-trans-date" class="form-control" required>
+                    </div>
+                    <div class="form-group u-grow" id="m-trans-from-group" style="display:none;">
+                        <label>Paid with</label>
+                        <select id="m-trans-from" class="form-control"></select>
+                    </div>
                 </div>
+                <p class="mx-form-hint" id="m-trans-hint"></p>
                 <div class="modal-actions">
                     <button type="button" class="btn" onclick="closeModals()">Cancel</button>
                     <button type="submit" class="btn btn-primary">Save</button>
@@ -567,56 +574,70 @@ function initModalsHtml() {
         </div>
     </div>
 
-    <!-- 13B. Create / Edit Vault Modal -->
+    <!-- 13B. Piggy bank (create / edit) -->
     <div id="mVaultModal" class="modal-overlay" onclick="if(event.target === this) closeModals()">
-        <div class="modal-content" style="width:450px;">
-            <h2>Create / Edit Vault</h2>
+        <div class="modal-content" style="width:460px;">
+            <h2 id="m-vault-title">New piggy bank</h2>
             <form id="mVaultForm">
                 <input type="hidden" id="m-vault-id">
                 <div class="form-group">
-                    <label>Vault Name</label>
-                    <input type="text" id="m-vault-name" class="form-control" placeholder="e.g. Amazon, Fondo Emergenza" required>
+                    <label>What is it for?</label>
+                    <input type="text" id="m-vault-name" class="form-control" placeholder="e.g. Trip to Japan, New laptop, Emergency fund" required>
                 </div>
                 <div class="u-flex u-gap-3">
                     <div class="form-group u-grow">
-                        <label>Initial Deposit (€)</label>
-                        <input type="number" id="m-vault-balance" class="form-control no-spinners" step="0.01" value="0" required>
+                        <label>Goal (€, optional)</label>
+                        <input type="number" id="m-vault-target" class="form-control no-spinners" step="0.01" min="0" placeholder="e.g. 1200">
                     </div>
                     <div class="form-group u-grow">
-                        <label>Target Goal (€, Optional)</label>
-                        <input type="number" id="m-vault-target" class="form-control no-spinners" step="0.01" min="0" placeholder="e.g. 500">
+                        <label>By (optional)</label>
+                        <input type="date" id="m-vault-deadline" class="form-control">
                     </div>
                 </div>
                 <div class="form-group">
-                    <label>Automatic Rule</label>
+                    <label>Already set aside (€)</label>
+                    <input type="number" id="m-vault-balance" class="form-control no-spinners" step="0.01" value="0" required>
+                </div>
+                <div class="form-group">
+                    <label>Fill it automatically</label>
                     <select id="m-vault-rule-type" class="form-control" onchange="toggleVaultRuleInput()">
-                        <option value="none">Manual only (No automatic rule)</option>
-                        <option value="percent_in">Auto-save % of every Income (+ IN)</option>
-                        <option value="monthly_fixed">Auto-save Fixed € on Renewal Day of Month</option>
+                        <option value="none">No, only by hand</option>
+                        <option value="monthly_fixed">A fixed amount every month</option>
+                        <option value="percent_in">A share of every income</option>
                     </select>
                 </div>
                 <div class="u-gap-3" style="display:none;" id="m-vault-rule-val-group">
                     <div class="form-group u-grow">
-                        <label id="m-vault-rule-val-label">Rule Value</label>
-                        <input type="number" id="m-vault-rule-val" class="form-control no-spinners" step="0.01" min="0" placeholder="e.g. 15">
+                        <label id="m-vault-rule-val-label">Amount each month (€)</label>
+                        <input type="number" id="m-vault-rule-val" class="form-control no-spinners" step="0.01" min="0" placeholder="e.g. 50">
                     </div>
                     <div class="form-group u-grow" id="m-vault-renewal-day-group">
-                        <label>Renewal Day (1-31)</label>
-                        <input type="number" id="m-vault-renewal-day" class="form-control no-spinners" min="1" max="31" value="15">
+                        <label>On day</label>
+                        <input type="number" id="m-vault-renewal-day" class="form-control no-spinners" min="1" max="31" value="1">
                     </div>
                 </div>
+                <div class="form-group">
+                    <label>Round-ups (with the bank connected)</label>
+                    <select id="m-vault-roundup" class="form-control">
+                        <option value="0">Off</option>
+                        <option value="1">Round every card payment up to €1 and save the change</option>
+                        <option value="2">Round up to €2</option>
+                        <option value="5">Round up to €5</option>
+                    </select>
+                </div>
+                <p class="mx-form-hint" id="m-vault-plan"></p>
                 <div class="modal-actions">
                     <button type="button" class="btn" onclick="closeModals()">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Save Vault</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- 13C. Vault Transfer Modal -->
+    <!-- 13C. Piggy bank: put in / take out -->
     <div id="mVaultTransferModal" class="modal-overlay" onclick="if(event.target === this) closeModals()">
         <div class="modal-content" style="width:380px;">
-            <h2 id="m-vtrans-title">Vault Transfer</h2>
+            <h2 id="m-vtrans-title">Piggy bank</h2>
             <form id="mVaultTransferForm">
                 <input type="hidden" id="m-vtrans-id">
                 <input type="hidden" id="m-vtrans-dir">
@@ -624,6 +645,7 @@ function initModalsHtml() {
                     <label>Amount (€)</label>
                     <input type="number" id="m-vtrans-amount" class="form-control no-spinners" step="0.01" min="0.01" required>
                 </div>
+                <p class="mx-form-hint" id="m-vtrans-hint"></p>
                 <div class="modal-actions">
                     <button type="button" class="btn" onclick="closeModals()">Cancel</button>
                     <button type="submit" class="btn btn-primary">Confirm</button>
@@ -635,7 +657,7 @@ function initModalsHtml() {
     <!-- 14. Recurring Payment Modal -->
     <div id="mRecurringModal" class="modal-overlay" onclick="if(event.target === this) closeModals()">
         <div class="modal-content" style="width:450px;">
-            <h2>Add Recurring Payment</h2>
+            <h2>Add a bill</h2>
             <form id="mRecurringForm">
                 <div class="form-group">
                     <label>Name</label>

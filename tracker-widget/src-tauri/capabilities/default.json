@@ -26,6 +26,16 @@
     "global-shortcut:allow-register",
     "global-shortcut:allow-unregister",
     "global-shortcut:allow-is-registered",
-    "notification:default"
+    "notification:default",
+    "core:event:default",
+    "opener:default",
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "https://api.enablebanking.com/*"
+        }
+      ]
+    }
   ]
 }

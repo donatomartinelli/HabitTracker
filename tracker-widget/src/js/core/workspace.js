@@ -162,14 +162,14 @@ const dashboardModules = {
         render: () => { if (typeof renderMoneyAtomSummary === 'function') renderMoneyAtomSummary(); }
     },
     'm_vaults': {
-        name: 'Money: Vaults',
+        name: 'Money: Piggy banks',
         id: 'module-m-vaults',
         minW: () => 220,
         minH: () => 130,
         render: () => { if (typeof renderMoneyAtomVaults === 'function') renderMoneyAtomVaults(); }
     },
     'm_chart': {
-        name: 'Money: Chart',
+        name: 'Money: Balance',
         id: 'module-m-chart',
         minW: () => 220,
         minH: () => 125,
@@ -183,21 +183,21 @@ const dashboardModules = {
         render: () => { if (typeof renderMoneyAtomTransactions === 'function') renderMoneyAtomTransactions(); }
     },
     'm_bills': {
-        name: 'Money: Bills',
+        name: 'Money: Subscriptions',
         id: 'module-m-bills',
         minW: () => 200,
         minH: () => 130,
         render: () => { if (typeof renderMoneyAtomBills === 'function') renderMoneyAtomBills(); }
     },
     'm_analytics': {
-        name: 'Money: Analytics & Cats',
+        name: 'Money: Spending',
         id: 'module-m-analytics',
         minW: () => 260,
         minH: () => 170,
         render: () => { if (typeof renderMoneyAtomAnalytics === 'function') renderMoneyAtomAnalytics(); }
     },
     'm_incubator': {
-        name: 'Money: Incubator',
+        name: 'Money: Wishlist',
         id: 'module-m-incubator',
         minW: () => 250,
         minH: () => 160,
@@ -307,7 +307,7 @@ const MACRO_SUBMODULES_MAP = {
     'plan':     ['plan'],
     'diet':     ['diet_today', 'diet_week'],
     'gym':      ['gym_today', 'gym_split'],
-    'money':    ['m_summary', 'm_vaults', 'm_chart', 'm_tx', 'm_bills', 'm_analytics', 'm_incubator'],
+    'money':    ['m_summary', 'm_tx', 'm_analytics', 'm_vaults', 'm_chart', 'm_bills', 'm_incubator'],
     'streak':   ['streak_grid', 'streak_ledger'],
     'uni':      ['uni_roadmap', 'uni_lectures', 'uni_appeals', 'uni_libretto'],
     'math':     ['math'] // <-- AGGIUNGI QUESTO
@@ -336,11 +336,12 @@ function getMacroDefaultSubtree(macroKey) {
         return JSON.parse(JSON.stringify(macroDefaultTrees[macroKey]));
     }
     if (macroKey === 'money') {
-        return makeSplitNode('col', 0.22,
+        // Summary on top; movements on the left; where the money goes and the piggy banks on the right
+        return makeSplitNode('col', 0.26,
             makePaneNode('m_summary'),
-            makeSplitNode('col', 0.42,
-                makeSplitNode('row', 0.52, makePaneNode('m_vaults'), makePaneNode('m_chart')),
-                makeSplitNode('row', 0.62, makePaneNode('m_tx'), makePaneNode('m_bills'))
+            makeSplitNode('row', 0.54,
+                makePaneNode('m_tx'),
+                makeSplitNode('col', 0.58, makePaneNode('m_analytics'), makePaneNode('m_vaults'))
             )
         );
     }
@@ -1654,6 +1655,14 @@ function resolveModuleKeyFromText(rawText) {
         'money incubator': 'm_incubator',
         'incubator': 'm_incubator',
         'wishlist': 'm_incubator',
+        'piggy banks': 'm_vaults',
+        'piggy': 'm_vaults',
+        'salvadanai': 'm_vaults',
+        'spending': 'm_analytics',
+        'spese': 'm_analytics',
+        'subscriptions': 'm_bills',
+        'abbonamenti': 'm_bills',
+        'movimenti': 'm_tx',
         'notes write': 'notes_write',
         'write': 'notes_write',
         'notes browse': 'notes_browse',

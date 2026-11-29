@@ -135,6 +135,9 @@
             .filter(r => r && (!r.endDate || r.endDate >= todayStr) && (!r.startDate || r.startDate <= limit))
             .map(r => ({ title: r.title, amount: Number(r.amount || 0), due: nextDueDate(r) }))
             .filter(b => b.due && b.due <= limit)
+            // plus the subscriptions Money spotted in your bank movements (js/modules/money.js)
+            .concat(typeof moneySpottedSubscriptions === 'function' ? moneySpottedSubscriptions(limit) : [])
+            .filter((b, i, all) => all.findIndex(x => x.title.toLowerCase() === b.title.toLowerCase()) === i)
             .sort((a, b) => a.due.localeCompare(b.due));
     }
 

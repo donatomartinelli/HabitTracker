@@ -113,7 +113,12 @@
                 break;
             case 'presence_state': onPresenceState(m.payload); break;
             case 'presence_diff': onPresenceDiff(m.payload); break;
-            case 'broadcast': if (m.payload && m.payload.event === 'changed') onChanged(m.payload.payload); break;
+            case 'broadcast':
+                if (!m.payload) break;
+                if (m.payload.event === 'changed') onChanged(m.payload.payload);
+                // anything else (e.g. 'bank-refresh', js/core/bank.js) goes to whoever listens
+                else document.dispatchEvent(new CustomEvent('cortex:live', { detail: { event: m.payload.event, payload: m.payload.payload || {} } }));
+                break;
             case 'phx_error': case 'phx_close': if (ws) ws.close(); break;
         }
     }
@@ -187,6 +192,8 @@
         key: () => liveKey,
         connected: () => joined,
         retrack: track,
+        // a message to the other open devices: document 'cortex:live' { event, payload } there
+        broadcast: (event, payload) => joined && send('broadcast', { type: 'broadcast', event, payload: Object.assign({ from: myId(), at: Date.now() }, payload || {}) }),
         // devices open now (this one included once joined): { deviceId: { label, kind } }
         online: () => Object.fromEntries(Object.entries(online).map(([k, v]) => [k, { label: v.label, kind: v.kind }]))
     };
