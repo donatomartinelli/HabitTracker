@@ -30,7 +30,7 @@
     justify-content: center;
     border: 1px solid rgba(255, 255, 255, 0.04);
     font-size: var(--font-sm);
-    color: #555;
+    color: var(--text-dim);
     cursor: pointer;
     transition: background 0.1s ease, border-color 0.1s ease;
     font-weight: bold;
@@ -40,12 +40,12 @@
 
 .month-day.in-month {
     color: var(--text-muted);
-    border-color: #222;
+    border-color: var(--border-color);
 }
 
 .month-day.in-month:hover {
     background-color: rgba(255, 255, 255, 0.06);
-    border-color: #666;
+    border-color: var(--border-bright);
 }
 
 .month-day.today {
@@ -55,7 +55,7 @@
 
 .month-day.selected {
     background-color: var(--text-main);
-    color: var(--bg-main);
+    color: var(--t-bg1);
     border-color: var(--text-main);
 }
 
@@ -132,10 +132,10 @@
 }
 
 .lvl-none { background: transparent; border-color: rgba(255, 255, 255, 0.06); }
-.lvl-1 { background: #383838; border-color: #4a4a4a; }
-.lvl-2 { background: #777777; border-color: #888888; }
-.lvl-3 { background: #bbbbbb; border-color: #cccccc; }
-.lvl-4 { background: #ffffff; border-color: #ffffff; }
+.lvl-1 { background: color-mix(in srgb, var(--text-main) 22%, var(--t-bg1)); border-color: color-mix(in srgb, var(--text-main) 29%, var(--t-bg1)); }
+.lvl-2 { background: color-mix(in srgb, var(--text-main) 47%, var(--t-bg1)); border-color: color-mix(in srgb, var(--text-main) 53%, var(--t-bg1)); }
+.lvl-3 { background: color-mix(in srgb, var(--text-main) 73%, var(--t-bg1)); border-color: color-mix(in srgb, var(--text-main) 80%, var(--t-bg1)); }
+.lvl-4 { background: var(--text-main); border-color: var(--text-main); }
 
 .tracker-strip-1d {
     display: flex;
@@ -202,7 +202,7 @@
 
 .task-title {
     font-size: var(--font-sm);
-    color: #eeeeee;
+    color: var(--text-main);
     word-break: break-word;
 }
 
@@ -300,7 +300,7 @@
 .flexible-task-badge {
     background: rgba(255, 255, 255, 0.06);
     border: 1px solid rgba(255, 255, 255, 0.08);
-    color: #ddd;
+    color: var(--text-muted);
     font-size: var(--font-xs);
     padding: 3px 5px;
     word-break: break-word;
@@ -397,7 +397,7 @@
     left: 0;
     right: 0;
     height: 0;
-    border-top: 2px solid #ffffff;
+    border-top: 2px solid var(--text-main);
     z-index: 50;
     pointer-events: none;
 }
@@ -446,7 +446,7 @@ input[type="number"].no-spinners {
     bottom: auto;
     width: 250px;
     height: 300px;
-    background: #040404;
+    background: var(--bg-sec);
     border: 1px solid var(--text-main);
     box-shadow: 0 15px 40px rgba(0, 0, 0, 0.95);
     z-index: 1000;
@@ -516,7 +516,7 @@ input[type="number"].no-spinners {
 
 .playlist-task-chip:hover {
     background: var(--text-main);
-    color: #000;
+    color: var(--t-bg1);
 }
 
 .playlist-item {
@@ -571,7 +571,7 @@ input[type="number"].no-spinners {
 .quick-add-task input {
     background: transparent;
     border: none;
-    border-bottom: 1px dashed #333;
+    border-bottom: 1px dashed var(--border-color);
     color: var(--text-main);
     font-size: var(--font-sm);
     flex: 1;
@@ -610,7 +610,7 @@ input[type="number"].no-spinners {
 
 .type-radio:has(input:checked) {
     background: var(--text-main);
-    color: #000;
+    color: var(--t-bg1);
     border-color: var(--text-main);
 }
 
@@ -619,7 +619,7 @@ input[type="number"].no-spinners {
     align-items: center;
     gap: 6px;
     font-size: var(--font-xs);
-    color: #ccc;
+    color: var(--text-muted);
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid var(--border-color);
     padding: 5px 8px;
@@ -685,8 +685,8 @@ input:checked + .notes-slider:before {
     z-index: 2;
 }
 
-input:not(:checked) + .notes-slider .t-label.write { color: #000; }
-input:checked + .notes-slider .t-label.browse { color: #000; }
+input:not(:checked) + .notes-slider .t-label.write { color: var(--t-bg1); }
+input:checked + .notes-slider .t-label.browse { color: var(--t-bg1); }
 
 /* --- BARRA PILLOLE SOTTOCATEGORIE (2B) --- */
 .notes-subcategories-bar {
@@ -718,7 +718,7 @@ input:checked + .notes-slider .t-label.browse { color: #000; }
 
 .note-subcat-pill.active {
     background: var(--text-main);
-    color: #000000;
+    color: var(--t-bg1);
     border-color: var(--text-main);
 }
 
@@ -755,7 +755,7 @@ input:checked + .notes-slider .t-label.browse { color: #000; }
     position: relative;
     background: rgba(255, 255, 255, 0.018);
     border: 1px solid var(--border-color);
-    border-left: 3px solid #444444;
+    border-left: 3px solid var(--border-bright);
     padding: 10px 12px;
     display: flex;
     flex-direction: column;
@@ -849,7 +849,7 @@ input:checked + .notes-slider .t-label.browse { color: #000; }
 
 .note-date-tag:hover {
     background: var(--text-main);
-    color: #000000;
+    color: var(--t-bg1);
 }
 
 .note-md-check-row {
@@ -955,7 +955,7 @@ input:checked + .notes-slider .t-label.browse { color: #000; }
 .ledger-bar-track {
     flex: 1;
     height: 6px;
-    background: #151515;
+    background: var(--track);
     margin: 0 14px;
     position: relative;
     overflow: hidden;
@@ -972,7 +972,7 @@ input:checked + .notes-slider .t-label.browse { color: #000; }
     justify-content: space-between;
     align-items: center;
     padding: 7px 12px;
-    background: #070707;
+    background: var(--bg-sec);
     border: 1px solid var(--text-main);
     gap: 10px;
     flex-wrap: wrap;

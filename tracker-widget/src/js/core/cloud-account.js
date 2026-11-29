@@ -150,10 +150,12 @@
         if (typeof showToast === 'function') showToast(`[☁ ACCOUNT] Signed in as ${userEmail()}`);
         if (typeof refreshSyncIndicatorFromState === 'function') refreshSyncIndicatorFromState();
         if (typeof syncNow === 'function') setTimeout(() => syncNow(true), 200);
+        if (window.CortexRealtime) setTimeout(() => CortexRealtime.start(), 1500);
         renderAccountPanel();
     }
 
     async function signOut() {
+        if (window.CortexRealtime) CortexRealtime.stop();
         try { if (session) await call('/auth/v1/logout', { method: 'POST', token: session.access_token }); } catch (e) { /* already gone */ }
         saveSession(null);
         if (typeof refreshSyncIndicatorFromState === 'function') refreshSyncIndicatorFromState();
@@ -394,7 +396,7 @@
         return call('/rest/v1/rpc/' + name, { method: 'POST', token: t, body: args });
     }
 
-    window.CortexAccount = { isSignedIn, userId, userEmail, sendSignInEmail, completeSignIn, signOut, fetchState, fetchVersion, saveState, deleteAccount, rpc, supabaseUrl: SB_URL };
+    window.CortexAccount = { isSignedIn, userId, userEmail, sendSignInEmail, completeSignIn, signOut, fetchState, fetchVersion, saveState, deleteAccount, rpc, supabaseUrl: SB_URL, apiKey: SB_KEY, accessToken: token };
     window.openAccountPanel = openAccountPanel;
 
     window.addEventListener('DOMContentLoaded', () => { handleRedirect(); });

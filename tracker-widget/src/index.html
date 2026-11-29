@@ -128,9 +128,10 @@
             <span data-tauri-drag-region id="hud-pod-clock" class="hud-pod-clock">00:00 // DAY 00</span>
             <div class="hud-pod-win-btns">
                 <button type="button" class="icon-btn win-ctrl-btn glass-toggle" data-glass-toggle onclick="toggleTransparent()" aria-label="Transparent window" title="Transparent (T)" hidden>◐</button>
+                <button type="button" class="icon-btn win-ctrl-btn" data-ghost-btn onclick="window.CortexDesktop && CortexDesktop.setGhost(true)" title="Ghost: only the timer, see-through, clicks pass through (Alt+Shift+G brings it back)" aria-label="Ghost HUD" hidden>◌</button>
                 <button type="button" class="icon-btn win-ctrl-btn" onclick="toggleHudMode(false); setTimeout(() => openSettingsPage('hud'), 80)" title="Choose what the HUD shows" aria-label="HUD settings">⚙</button>
-                <button type="button" class="icon-btn win-ctrl-btn" onclick="openQuickNoteModal()" title="Quick note">[+NOTE]</button>
-                <button type="button" class="icon-btn win-ctrl-btn" onclick="toggleHudMode(false)" title="Back to the whole app (H)">[FULL]</button>
+                <button type="button" class="icon-btn win-ctrl-btn" onclick="openQuickNoteModal()" title="Quick note" aria-label="Quick note">+</button>
+                <button type="button" class="icon-btn win-ctrl-btn" onclick="toggleHudMode(false)" title="Back to the whole app (H)" aria-label="Back to the whole app">⤢</button>
                 <button type="button" class="icon-btn win-ctrl-btn" onclick="if(window.__TAURI__?.window) window.__TAURI__.window.getCurrentWindow().minimize()" aria-label="Minimize">–</button>
                 <button type="button" class="icon-btn delete win-ctrl-btn" onclick="if(window.__TAURI__?.window) window.__TAURI__.window.getCurrentWindow().close(); else window.close();" aria-label="Close">×</button>
             </div>

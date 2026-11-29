@@ -44,7 +44,9 @@
     // ------------------------------------------------------------------
     // Undo toast
     // ------------------------------------------------------------------
-    function showUndoToast(message, snapshotBefore) {
+    // A message with one button (bottom of the screen, 7 s). Also used after you delete something
+    // with a click (js/core/state.js), so undo is one tap away on every device, not only Ctrl+Z.
+    function actionToast(message, onClick, label = '[UNDO]') {
         let el = document.getElementById('action-toast');
         if (!el) {
             el = document.createElement('div');
@@ -53,19 +55,23 @@
             el.setAttribute('role', 'status');
             document.body.appendChild(el);
         }
-        el.innerHTML = `<span>${esc(message)}</span><button type="button" class="btn btn-sm">[UNDO]</button>`;
+        el.innerHTML = `<span>${esc(message)}</span><button type="button" class="btn btn-sm">${esc(label)}</button>`;
         el.classList.add('show');
         clearTimeout(el._t);
         el._t = setTimeout(() => el.classList.remove('show'), 7000);
-        el.querySelector('button').onclick = () => {
+        el.querySelector('button').onclick = () => { el.classList.remove('show'); onClick(); };
+    }
+    window.cortexActionToast = actionToast;
+
+    function showUndoToast(message, snapshotBefore) {
+        actionToast(message, () => {
             if (typeof captureCurrentStateSnapshotString === 'function' && typeof redoStack !== 'undefined') {
                 redoStack.push(captureCurrentStateSnapshotString());
             }
             if (typeof applyStateSnapshotString === 'function') applyStateSnapshotString(snapshotBefore);
             if (typeof renderTodayModule === 'function') renderTodayModule();
-            el.classList.remove('show');
             if (typeof showToast === 'function') showToast('[UNDO] Command reverted');
-        };
+        });
     }
 
     // ------------------------------------------------------------------

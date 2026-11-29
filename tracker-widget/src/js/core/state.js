@@ -786,7 +786,9 @@ function captureCurrentStateSnapshotString() {
         journals,
         dailyPriorities,
         studyPlans,
-        dietLogs
+        dietLogs,
+        foodDb,
+        gymRoutine
     });
 }
 
@@ -798,10 +800,17 @@ function recordUndoHistoryBeforeSave() {
         return;
     }
     if (currentSnap !== lastCapturedSnapshotStr) {
+        // Something got noticeably smaller: you deleted something → an [UNDO] button for 7 s
+        // (not for changes arriving from another device, and not for small edits)
+        const removed = currentSnap.length < lastCapturedSnapshotStr.length - 40;
         undoStack.push(lastCapturedSnapshotStr);
         if (undoStack.length > 30) undoStack.shift();
         redoStack = [];
         lastCapturedSnapshotStr = currentSnap;
+        const fromSync = typeof isApplyingCloudPull !== 'undefined' && isApplyingCloudPull;
+        if (removed && !fromSync && typeof window.cortexActionToast === 'function') {
+            window.cortexActionToast('Deleted.', () => performGlobalUndo());
+        }
     }
 }
 
@@ -868,6 +877,8 @@ function applyStateSnapshotString(snapStr) {
         if (s.dailyPriorities && typeof s.dailyPriorities === 'object') dailyPriorities = s.dailyPriorities;
         if (s.studyPlans && typeof s.studyPlans === 'object') studyPlans = s.studyPlans;
         if (s.dietLogs && typeof s.dietLogs === 'object') dietLogs = s.dietLogs;
+        if (Array.isArray(s.foodDb)) foodDb = s.foodDb;
+        if (s.gymRoutine && typeof s.gymRoutine === 'object') gymRoutine = s.gymRoutine;
 
         lastCapturedSnapshotStr = snapStr;
         saveData();

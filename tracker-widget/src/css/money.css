@@ -169,7 +169,7 @@
     background: rgba(255, 255, 255, 0.015);
     border: 1px solid var(--border-color);
     padding: 7px 11px;
-    border-left: 3px solid #666;
+    border-left: 3px solid var(--border-bright);
     transition: background 0.15s, border-color 0.15s;
     gap: 10px;
 }
@@ -197,14 +197,14 @@
 .m-title {
     font-weight: bold;
     font-size: var(--font-sm);
-    color: #dddddd;
+    color: var(--text-muted);
 }
 
 .m-cat-badge {
     display: inline-block;
     font-size: var(--font-2xs);
     padding: 1px 5px;
-    border: 1px solid #444;
+    border: 1px solid var(--border-bright);
     color: var(--text-muted);
     text-transform: uppercase;
     margin-right: 6px;
@@ -316,6 +316,6 @@
     display: flex;
     gap: 4px;
     padding: 6px;
-    background: #020202;
+    background: var(--bg-sec);
     border-top: 1px solid var(--border-color);
 }

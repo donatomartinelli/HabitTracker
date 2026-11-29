@@ -45,6 +45,14 @@
         personalizzato: { eq: '', f: null }
     };
     const FIELD_NAMES = Object.keys(FIELDS);
+    // What Settings shows for each stored value (the values stay as they were: they are synced and saved)
+    const LABELS = {
+        pendolo: 'Pendulum', 'van-der-pol': 'Van der Pol', dipolo: 'Dipole', sella: 'Saddle', spirale: 'Spiral', lineare: 'Linear',
+        kepler: 'Kepler', newton: 'Newton', vortici: 'Vortices', onde: 'Waves', duffing: 'Duffing', 'lotka-volterra': 'Lotka–Volterra',
+        personalizzato: 'Your own', mono: 'One colour', 'velocità': 'By speed', direzione: 'By direction',
+        vortice: 'Vortex', 'vortice inverso': 'Reverse vortex', attrattore: 'Pull in', repulsore: 'Push away', nessuno: 'Nothing',
+        esplosione: 'Burst', 'inverti verso': 'Reverse the flow'
+    };
     const CYCLE_NAMES = FIELD_NAMES.filter(n => n !== 'personalizzato');
 
     // ------------------------------------------------------------------ settings (the shape of prefs.backdrop)
@@ -85,7 +93,7 @@
         { k: 'radius', t: 'range', l: 'Radius', min: 0.05, max: 1.5, step: 0.05, show: (c) => c.mouse !== 'nessuno' },
         { k: 'click', t: 'select', l: 'On click', o: ['esplosione', 'inverti verso', 'nessuno'] },
         { sec: 'Performance' },
-        { k: 'fps', t: 'range', l: 'Max frames per second', min: 15, max: 144, step: 1 }
+        { k: 'fps', t: 'range', l: 'Max frames per second', d: 'At most 20 while Cortex is not the window you are using, or on battery.', min: 15, max: 144, step: 1 }
     ];
 
     function normalize(raw) {
@@ -112,6 +120,46 @@
     let field = FIELDS.pendolo.f, fieldErr = '';
     let particles = [], palette = [], NB = 1;
     let ptrScreen = null, ptr = null, ptrK = 0, sign = 1;
+    let fadeK = 1, fadeStep = 0.12, fadeAcc = 0;
+    let probe = null, probeCtx = null, probeT = 0;
+    let onBattery = false;
+    if (navigator.getBattery) {
+        navigator.getBattery().then(b => {
+            const upd = () => { onBattery = !b.charging; };
+            upd();
+            b.addEventListener('chargingchange', upd);
+        }).catch(() => {});
+    }
+
+    // How bright the field is right now (0 – 1), every 2 s from a 32×20 copy of it. css/base.css
+    // thickens the frosted tint under your panels as it grows: with many particles and long
+    // trails the field can get very bright, and the text must stay readable whatever you set.
+    function measureLoad() {
+        if (!probe) {
+            probe = document.createElement('canvas');
+            probe.width = 32; probe.height = 20;
+            probeCtx = probe.getContext('2d', { willReadFrequently: true });
+        }
+        probeCtx.clearRect(0, 0, 32, 20);
+        probeCtx.drawImage(canvas, 0, 0, 32, 20);
+        const d = probeCtx.getImageData(0, 0, 32, 20).data;
+        let s = 0;
+        for (let i = 0; i < d.length; i += 4) s += (d[i + 3] / 255) * (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+        const load = min(1, (s / (d.length / 4)) * cfg.show);
+        document.documentElement.style.setProperty('--field-load', load.toFixed(3));
+    }
+
+    // Trails fade by "Trail fade" per frame. On an 8-bit canvas a small fade never reaches zero
+    // (a pixel at 8/255 × 0.94 rounds back to 8/255), so long trails piled up into a white haze
+    // that hid the app. Fading every k frames by the same total amount keeps each step big enough
+    // to round all the way down to nothing; the trails look the same.
+    const MIN_FADE_STEP = 0.12;
+    function setFade() {
+        const f = min(0.99, max(0.001, cfg.fade));
+        fadeK = f >= MIN_FADE_STEP ? 1 : Math.ceil(Math.log(1 - MIN_FADE_STEP) / Math.log(1 - f));
+        fadeStep = 1 - Math.pow(1 - f, fadeK);
+        fadeAcc = 0;
+    }
 
     const toWorld = (px, py) => [(px - W / 2) / U, -(py - H / 2) / U];
     const hexRgb = h => { const n = parseInt(String(h).replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -226,7 +274,9 @@
         if (!running) return;
         rafId = requestAnimationFrame(frame);
         if (document.hidden || !W) { last = now; return; }
-        if (now - last < 1000 / cfg.fps - 1) return;
+        // fewer frames while you work in another window (the HUD sits on top unfocused) or on battery
+        const fps = (!document.hasFocus() || onBattery) ? min(cfg.fps, 20) : cfg.fps;
+        if (now - last < 1000 / fps - 1) return;
         const dt = min(0.05, (now - last) / 1000);
         last = now; t += dt;
 
@@ -244,12 +294,16 @@
             set('field', CYCLE_NAMES[(i + 1) % CYCLE_NAMES.length], { save: false });
         }
 
-        // trails fade
-        ctx.globalCompositeOperation = 'destination-out';
-        ctx.fillStyle = `rgba(0,0,0,${cfg.fade})`;
-        ctx.fillRect(0, 0, W, H);
-        ctx.globalCompositeOperation = 'source-over';
-        if (cfg.arrows) drawArrows(0.16);
+        // trails fade (every fadeK frames, see setFade); the arrow grid is redrawn on those frames
+        // only, faint enough that it settles at the same strength instead of piling up
+        if (++fadeAcc >= fadeK) {
+            fadeAcc = 0;
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.fillStyle = `rgba(0,0,0,${fadeStep})`;
+            ctx.fillRect(0, 0, W, H);
+            ctx.globalCompositeOperation = 'source-over';
+            if (cfg.arrows) drawArrows(0.16 * fadeStep);
+        }
 
         const h = 0.6 * dt * cfg.speed, mode = cfg.themeColor ? 'mono' : cfg.colorMode;
         const paths = palette.map(() => new Path2D());
@@ -273,6 +327,7 @@
         ctx.lineWidth = cfg.width;
         ctx.lineCap = 'round';
         paths.forEach((pa, i) => { ctx.strokeStyle = palette[i]; ctx.stroke(pa); });
+        if ((probeT += dt) >= 2) { probeT = 0; measureLoad(); }
     }
 
     // ------------------------------------------------------------------ on / off
@@ -316,6 +371,7 @@
         if (!want) {
             running = false;
             cancelAnimationFrame(rafId);
+            document.documentElement.style.removeProperty('--field-load');
             if (canvas) { canvas.hidden = true; clear(); }
             updateLabel();
             return;
@@ -323,7 +379,7 @@
         ensureCanvas();
         canvas.hidden = false;
         canvas.style.opacity = String(cfg.show);
-        buildPalette(); resize(); setCount(); setField();
+        buildPalette(); resize(); setCount(); setField(); setFade();
         if (!running) {
             running = true;
             last = performance.now();
@@ -342,6 +398,7 @@
             case 'field': case 'fx': case 'fy': setField(); cycleT = 0; break;
             case 'particles': setCount(); break;
             case 'life': particles.forEach(respawn); break;
+            case 'fade': setFade(); break;
             case 'zoom': resize(); break;
             case 'color': case 'color2': case 'colorMode': case 'alpha': case 'themeColor': buildPalette(); break;
             case 'label': updateLabel(); break;
@@ -355,6 +412,7 @@
 
     window.CortexBackdrop = {
         SCHEMA, DEFAULTS, FIELD_NAMES, apply, set, themeChanged, normalize,
+        label: (v) => LABELS[v] || v,
         get: () => Object.assign({}, cfg),
         error: () => fieldErr,
         equation: (name) => (FIELDS[name] ? FIELDS[name].eq : '')

@@ -1735,19 +1735,120 @@ let savedNormalPhysicalSize = null;
 let savedNormalPhysicalPos = null;
 let savedHudPodPhysicalPos = null;
 
+// The window follows what it shows: as tall as its cards (up to most of the screen, then it
+// scrolls), and two columns side by side when one column would not fit. It re-fits when the
+// cards change, when the search results open, and when you switch compact on or off; a size you
+// set by dragging the edge stays until the cards change.
 const HUD_POD_WIDTH = 340;
+const HUD_WIDE_WIDTH = 660;
+let hudWide = false;
+let hudFitTimer = null;
+let hudFitPasses = 0;          // window resizes we asked for, after which we measure again
+
+// First guess, used while the HUD opens (the fit corrects it right after)
 function hudPodSize() {
     const compact = typeof getPref === 'function' && getPref('hudCompact');
-    return { width: HUD_POD_WIDTH, height: compact ? 236 : 600 };
+    return { width: hudWide && !compact ? HUD_WIDE_WIDTH : HUD_POD_WIDTH, height: compact ? 236 : 420 };
 }
+function hudMaxHeight() {
+    const avail = (window.screen && screen.availHeight) || 900;
+    return Math.max(300, Math.min(860, Math.round(avail * 0.86)));
+}
+// Bars on top + the cards at their natural height (the body is let loose for a moment to measure it)
+function hudMeasure() {
+    const pod = document.getElementById('hud-tactical-pod');
+    const body = document.getElementById('hud-pod-body');
+    if (!pod || !body) return null;
+    const bars = ['.hud-pod-topbar', '.hud-pod-search', '#hud-pod-staging']
+        .reduce((s, sel) => s + ((pod.querySelector(sel) || {}).offsetHeight || 0), 0) + 2;   // + the pod border
+    const prev = body.getAttribute('style');
+    body.style.flex = '0 0 auto'; body.style.height = 'auto'; body.style.overflow = 'visible';
+    const natural = body.offsetHeight;
+    const cs = getComputedStyle(body);
+    const kids = Array.from(body.children);
+    // one card under the other, whatever the layout is now: this decides one column or two
+    const stacked = kids.reduce((s, k) => s + k.offsetHeight, 0) + 10 * Math.max(0, kids.length - 1)
+        + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    if (prev === null) body.removeAttribute('style'); else body.setAttribute('style', prev);
+    const results = document.getElementById('hud-pod-results');
+    const resultsH = results && !results.hidden ? results.offsetHeight + 12 : 0;
+    return { bars, natural, stacked, count: kids.length, resultsH };
+}
+function scheduleHudFit(delay = 60) {
+    if (!window.__TAURI__) return;
+    clearTimeout(hudFitTimer);
+    hudFitTimer = setTimeout(fitHudWindow, delay);
+}
+function fitHudWindow() {
+    hudFitTimer = null;
+    if (!isHudMode || isHudTempExpanded) return;
+    const pod = document.getElementById('hud-tactical-pod');
+    const m = hudMeasure();
+    if (!pod || !m) return;
+    const maxH = hudMaxHeight();
+    const compact = typeof getPref === 'function' && getPref('hudCompact');
+    let wide = hudWide;
+    if (compact || m.count < 3) wide = false;
+    else if (!wide && m.bars + m.stacked > maxH) wide = true;
+    else if (wide && m.bars + m.stacked < maxH - 80) wide = false;      // some slack, so it does not flip back and forth
+    const width = wide ? HUD_WIDE_WIDTH : HUD_POD_WIDTH;
+    let height;
+    if (wide !== hudWide) {
+        // new layout: a first guess now, the real measure once the window has its new width
+        hudWide = wide;
+        pod.classList.toggle('is-wide', wide);
+        height = wide ? m.bars + Math.round(m.stacked * 0.55) : m.bars + m.stacked;
+        hudFitPasses = 2;
+    } else {
+        height = m.bars + m.natural;
+    }
+    // the search results drop over the cards: room for them while they are open (grow, never shrink while typing)
+    if (m.resultsH) height = Math.max(height, m.bars - ((document.getElementById('hud-pod-staging') || {}).offsetHeight || 0) + m.resultsH, window.innerHeight);
+    height = Math.max(150, Math.min(maxH, Math.round(height)));
+    if (Math.abs(height - window.innerHeight) <= 2 && Math.abs(width - window.innerWidth) <= 2) { hudFitPasses = 0; return; }
+    if (!hudFitPasses) hudFitPasses = 1;
+    setHudWindowSize(width, height);
+}
+async function setHudWindowSize(width, height) {
+    const t = window.__TAURI__;
+    const win = t && t.window && typeof t.window.getCurrentWindow === 'function' ? t.window.getCurrentWindow() : null;
+    if (!win) { hudFitPasses = 0; return; }
+    try {
+        const Size = (t.dpi && t.dpi.LogicalSize) || t.window.LogicalSize;
+        await win.setSize(Size ? new Size(Math.round(width), Math.round(height)) : { type: 'Logical', width: Math.round(width), height: Math.round(height) });
+        // growing must not push the bottom (or the right side) off the screen: all in physical pixels,
+        // from the window itself (the browser's screenX lags behind a move that just happened)
+        const mon = typeof win.currentMonitor === 'function' ? await win.currentMonitor().catch(() => null) : null;
+        const area = mon && (mon.workArea || { position: mon.position, size: mon.size });
+        if (!area || typeof win.outerPosition !== 'function') return;
+        const pos = await win.outerPosition();
+        const sf = mon.scaleFactor || 1, margin = 8 * sf;
+        const maxX = area.position.x + area.size.width - width * sf - margin;
+        const maxY = area.position.y + area.size.height - height * sf - margin;
+        const x = Math.round(Math.max(area.position.x, Math.min(pos.x, maxX)));
+        const y = Math.round(Math.max(area.position.y, Math.min(pos.y, maxY)));
+        if (x !== pos.x || y !== pos.y) {
+            const Pos = (t.dpi && t.dpi.PhysicalPosition) || t.window.PhysicalPosition;
+            await win.setPosition(Pos ? new Pos(x, y) : { type: 'Physical', x, y });
+        }
+    } catch (e) {
+        hudFitPasses = 0;
+        console.warn('[HUD] resize', e);
+    }
+}
+window.addEventListener('resize', () => {
+    if (!isHudMode || hudFitPasses <= 0) return;      // a size you dragged yourself stays
+    hudFitPasses--;
+    scheduleHudFit(40);
+});
 
 let hudPodStagedCommands = [];
 let hudLastSig = '';
-let hudLastCompact = null;
 
 function hudCardKeys() {
     if (typeof getPref !== 'function') return ['now', 'timeline', 'tasks'];
-    if (getPref('hudCompact')) return ['now'];
+    // ghost HUD (Alt+Shift+G, js/core/desktop.js): the timer only
+    if (getPref('hudCompact') || document.body.classList.contains('hud-ghost')) return ['now'];
     return (getPref('hudCards') || []).filter(c => c && c.on).map(c => c.key);
 }
 
@@ -1760,11 +1861,7 @@ function renderHudPod(opts = {}) {
 
     const compact = typeof getPref === 'function' && getPref('hudCompact');
     pod.classList.toggle('is-compact', Boolean(compact));
-    if (hudLastCompact !== null && compact !== hudLastCompact && !isHudTempExpanded) {
-        const sz = hudPodSize();
-        applyTauriWindowGeometry(sz.width, sz.height, true, null);
-    }
-    hudLastCompact = compact;
+    if (compact) { hudWide = false; pod.classList.remove('is-wide'); }
 
     const running = typeof focusPlaylist !== 'undefined' && focusPlaylist.length > 0 && currentPlaylistIndex < focusPlaylist.length;
     const keys = hudCardKeys();
@@ -1784,6 +1881,7 @@ function renderHudPod(opts = {}) {
     CortexToday.bindCards(body);
     body.scrollTop = keep;
     if (snap) CortexMotion.replay(body, snap);
+    scheduleHudFit();
 }
 
 // What needs the whole app leaves the HUD first
@@ -1822,7 +1920,7 @@ function renderHudResults() {
     const box = document.getElementById('hud-pod-results');
     if (!input || !box) return;
     const open = document.activeElement === input;
-    if (!open) { box.hidden = true; box.innerHTML = ''; hudItems = []; return; }
+    if (!open) { box.hidden = true; box.innerHTML = ''; hudItems = []; scheduleHudFit(160); return; }
     const groups = hudBuildGroups(input.value);
     hudItems = [];
     const esc = (x) => (typeof escapeHtml === 'function' ? escapeHtml(String(x ?? '')) : String(x ?? ''));
@@ -1837,6 +1935,7 @@ function renderHudResults() {
         }).join('')}`).join('');
     if (hudSel >= hudItems.length) hudSel = 0;
     box.hidden = !hudItems.length;
+    scheduleHudFit(30);
 }
 
 function paintHudSelection() {
@@ -1977,6 +2076,7 @@ function renderHudPodStaging() {
     const box = document.getElementById('hud-pod-staging');
     if (!box) return;
 
+    scheduleHudFit();
     if (hudPodStagedCommands.length === 0) {
         box.style.display = 'none';
         box.innerHTML = '';
@@ -2158,6 +2258,7 @@ async function toggleHudMode(forceState = null) {
 
         const sz = hudPodSize();
         await applyTauriWindowGeometry(sz.width, sz.height, true, savedHudPodPhysicalPos);
+        scheduleHudFit(30);
     } else if (!nextState && isHudMode) {
         if (appWin && typeof appWin.outerPosition === 'function') {
             try {
@@ -2168,6 +2269,7 @@ async function toggleHudMode(forceState = null) {
             } catch (e) {}
         }
 
+        if (window.CortexDesktop && CortexDesktop.ghost()) await CortexDesktop.setGhost(false);
         isHudMode = false;
         isHudTempExpanded = false;
         document.body.classList.remove('hud-mode', 'hud-temp-expanded');
@@ -2193,6 +2295,7 @@ async function setHudTemporaryExpansion(shouldExpand) {
         document.body.classList.remove('hud-temp-expanded');
         const sz = hudPodSize();
         await applyTauriWindowGeometry(sz.width, sz.height, true, savedHudPodPhysicalPos);
+        scheduleHudFit(30);
     }
 }
 

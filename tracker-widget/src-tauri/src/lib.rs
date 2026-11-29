@@ -196,10 +196,48 @@ fn poll_and_move_sony_audio(
     Ok(result)
 }
 
+// Windows 11 paints a window's acrylic only while the window is active: as soon as you click
+// another app it becomes a flat grey, so the glass HUD looked opaque most of the time. The window
+// is told it is always active (WM_NCACTIVATE with TRUE); it has no title bar, so nothing else changes.
+#[cfg(windows)]
+mod glass {
+    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+    use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
+    use windows::Win32::UI::WindowsAndMessaging::WM_NCACTIVATE;
+
+    unsafe extern "system" fn keep_active(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _id: usize, _data: usize) -> LRESULT {
+        if msg == WM_NCACTIVATE {
+            return unsafe { DefSubclassProc(hwnd, msg, WPARAM(1), lparam) };
+        }
+        unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
+    }
+
+    pub fn install(hwnd: HWND) {
+        unsafe {
+            let _ = SetWindowSubclass(hwnd, Some(keep_active), 0xC0A7, 0);
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .setup(|_app| {
+            #[cfg(windows)]
+            {
+                use tauri::Manager;
+                if let Some(w) = _app.get_webview_window("main") {
+                    if let Ok(hwnd) = w.hwnd() {
+                        glass::install(hwnd);
+                    }
+                }
+            }
+            Ok(())
+        })
         .plugin(tauri_plugin_opener::init())
+        // Shortcuts that work from any app (HUD, timer, ghost HUD) and system notifications: js/core/desktop.js
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![poll_and_move_sony_audio])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

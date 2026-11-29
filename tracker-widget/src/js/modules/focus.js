@@ -890,6 +890,8 @@ function runPomodoroTick() {
         const endedAt = phaseEndTimeMs;
         // Ended a while ago (app was closed, or another device ran it): catch up quietly
         const overdue = nowMs - endedAt > 5000;
+        // js/core/reminders.js: "session done" / "break over", also as a system notification when you are away
+        if (!overdue) document.dispatchEvent(new CustomEvent('cortex:phase-end', { detail: { phase, next: focusPlaylist[currentPlaylistIndex + 1] || null } }));
 
         if (phase.type === 'task') {
             if (window.sysAudio && focusSoundOn() && !overdue) window.sysAudio.playSweep(); // <-- SUONO SWEEP

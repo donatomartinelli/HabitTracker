@@ -22,7 +22,7 @@
     left: 0;
     width: 100%;
     z-index: 2100;
-    background: rgba(0, 0, 0, 0.85);
+    background: var(--chrome-bg);
     border-bottom: 1px solid var(--border-color);
 }
 
@@ -292,7 +292,7 @@ body.terminal-open .app-header,
     flex-direction: column;
     max-height: 230px;
     overflow-y: auto;
-    background: #040404;
+    background: var(--bg-sec);
     border-bottom: 1px solid var(--border-color);
 }
 
@@ -519,7 +519,7 @@ body.layout-edit-mode .layout {
     padding: 6px 12px;
     font-size: var(--font-xs);
     cursor: pointer;
-    border-bottom: 1px solid #141414;
+    border-bottom: 1px solid var(--border-faint);
     color: var(--text-muted);
 }
 
@@ -552,7 +552,7 @@ body.layout-edit-mode .layout {
 
 .startup-star-btn.active {
     background: var(--text-main);
-    color: #000000;
+    color: var(--t-bg1);
     border-color: var(--text-main);
 }
 
@@ -624,7 +624,7 @@ body.is-resizing-split .quadrant-cell {
     justify-content: space-between;
     align-items: center;
     padding: 0 10px;
-    background: #0e0e0e;
+    background: var(--bg-elevated);
     border-bottom: 1px dashed var(--border-bright);
     font-size: var(--font-xs);
     user-select: none;
@@ -809,7 +809,7 @@ body.layout-edit-mode .quadrant-title-static {
 
 .section-sub-hint {
     font-size: var(--font-xs);
-    color: #444444;
+    color: var(--text-dim);
 }
 
 .sub-column-header {
@@ -842,7 +842,7 @@ body.layout-edit-mode .quadrant-title-static {
 }
 
 .modal-content {
-    background: #040404;
+    background: var(--bg-sec);
     border: 1px solid var(--border-bright);
     padding: 30px;
     width: 500px;
@@ -1019,7 +1019,7 @@ body.layout-edit-mode .quadrant-title-static {
     flex: 1;
     background: transparent;
     border: none;
-    border-bottom: 1px dashed #444;
+    border-bottom: 1px dashed var(--border-bright);
     color: var(--text-main);
     font-size: var(--font-sm);
     font-weight: bold;
@@ -1041,7 +1041,7 @@ body.layout-edit-mode .quadrant-title-static {
     justify-content: space-between;
     align-items: center;
     padding-top: 6px;
-    border-top: 1px dotted #222;
+    border-top: 1px dotted var(--border-color);
     gap: 10px;
 }
 
@@ -1079,7 +1079,8 @@ body.hud-mode:not(.hud-temp-expanded) #hud-tactical-pod {
     flex-shrink: 0;
     user-select: none;
 }
-.hud-pod-clock { font-size: var(--font-xs); font-weight: bold; color: var(--text-main); font-variant-numeric: tabular-nums; }
+.hud-pod-clock { font-size: var(--font-xs); font-weight: bold; color: var(--text-main); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.hud-pod-win-btns .win-ctrl-btn { min-width: 22px; text-align: center; }
 .hud-pod-win-btns { display: flex; gap: 2px; align-items: center; }
 
 /* search / command box, results drop over the cards */
@@ -1097,7 +1098,7 @@ body.hud-mode:not(.hud-temp-expanded) #hud-tactical-pod {
 .hud-pod-input:focus { border-color: var(--accent); }
 .hud-pod-results {
     position: absolute; left: 10px; right: 10px; top: calc(100% - 4px); z-index: 20;
-    max-height: 60vh; overflow-y: auto;
+    max-height: 320px; overflow-y: auto;      /* fixed: the HUD window grows to make room (js/core/workspace.js) */
     background: var(--bg-main); border: 1px solid var(--border-bright);
     display: flex; flex-direction: column; padding: 4px 0;
 }
@@ -1122,6 +1123,19 @@ body.hud-mode:not(.hud-temp-expanded) #hud-tactical-pod {
 .hud-pod-body .today-meal-what { display: none; }
 .hud-pod-body .today-meal-row { grid-template-columns: minmax(0, 1fr) auto; }
 .hud-tactical-pod.is-compact .hud-pod-body { padding-top: 6px; overflow: hidden; }
+
+/* Many cards: two columns side by side instead of one long column (the window widens to fit) */
+.hud-tactical-pod.is-wide .hud-pod-body { display: block; column-count: 2; column-gap: 10px; }
+.hud-tactical-pod.is-wide .hud-pod-body > * { break-inside: avoid; margin-bottom: 10px; }
+.hud-tactical-pod.is-wide .hud-pod-body > [data-card="now"] { column-span: all; }
+
+/* Glass (transparent window or the field): each card is its own pane, the timer card included */
+:root:is([data-transparent="1"], [data-backdrop]) .hud-tactical-pod { border-color: var(--glass-edge); border-top-color: var(--glass-edge-hi); }
+:root:is([data-transparent="1"], [data-backdrop]) :is(.hud-pod-topbar, .hud-pod-search) { background: var(--chrome-bg); }
+:root:is([data-transparent="1"], [data-backdrop]) .hud-pod-body .hud-card { padding: var(--space-2) var(--space-3); }
+:root:is([data-transparent="1"], [data-backdrop]) .hud-pod-body .hud-card .today-now { border: 0; background: none; box-shadow: none; backdrop-filter: none; padding: 0; animation: none; }
+:root:is([data-transparent="1"], [data-backdrop]) .hud-pod-body .hud-card:has(.today-now.is-live) { border-color: var(--accent); }
+:root:is([data-transparent="1"], [data-backdrop]) .hud-pod-body .hud-card .study-card { backdrop-filter: none; box-shadow: none; }
 
 .hud-pod-staging {
     border-bottom: 1px solid var(--text-main);
@@ -1412,7 +1426,7 @@ body.mobile-view-mode .module-body-padded {
     width: 100% !important;
     height: 52px;
     min-height: 52px;
-    background: #040404;
+    background: var(--chrome-bg);
     border-top: 1px solid var(--border-bright);
     align-items: stretch;
     justify-content: space-between;
@@ -1425,7 +1439,7 @@ body.mobile-view-mode .module-body-padded {
     flex: 1 1 0%;
     background: transparent;
     border: none;
-    border-right: 1px solid #1a1a1a;
+    border-right: 1px solid var(--border-faint);
     color: var(--text-dim);
     font-size: var(--font-2xs);
     font-weight: bold;
@@ -1443,7 +1457,7 @@ body.mobile-view-mode .module-body-padded {
 
 .mob-nav-tab.active {
     background: var(--text-main);
-    color: #000000;
+    color: var(--t-bg1);
 }
 
 .mob-nav-views {
@@ -1573,3 +1587,16 @@ body.mobile-view-mode .gym-input {
     font-weight: bold !important;
     padding: 1px 0 !important;
 }
+/* Ghost HUD (Alt+Shift+G, js/core/desktop.js): the timer only, see-through; clicks pass to the window below */
+body.hud-ghost { background: color-mix(in srgb, var(--t-bg1) 30%, transparent) !important; box-shadow: none !important; }
+body.hud-ghost :is(.hud-pod-search, .hud-pod-win-btns, #hud-pod-staging) { display: none !important; }
+body.hud-ghost .hud-tactical-pod { opacity: 0.78; border-color: transparent; background: transparent; }
+body.hud-ghost .hud-pod-body .today-now-actions { display: none; }
+body.hud-ghost .hud-pod-topbar { border-bottom-color: transparent; background: transparent; }
+
+/* HUD card: the next exam */
+.hud-exam { display: flex; flex-direction: column; gap: var(--space-1); border-left: 3px solid var(--link-color, var(--accent)); padding-left: var(--space-2); }
+.hud-exam-row { display: flex; justify-content: space-between; align-items: baseline; }
+.hud-exam-days { font-family: var(--font-display) !important; font-size: 1.4rem; color: var(--text-main); font-variant-numeric: tabular-nums; }
+.hud-exam-name { color: var(--text-main); font-size: var(--font-sm); }
+.hud-exam-sub { font-size: var(--font-2xs); }

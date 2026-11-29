@@ -10,11 +10,20 @@
 //   focusSound → a tone when a focus session ends
 //   backdrop            → the vector field behind the app, on/off and its settings (js/modules/backdrop.js)
 //   theme               → the colours (terminal, amber, phosphor, ice, graphite, glass)
-//   transparent / glassLevel → desktop app: frosted-glass window on/off (T), and how much tint it keeps
+//   transparent / glassLevel / glassBlur → desktop app: glass window on/off (T), how much tint it keeps,
+//                         and whether Windows blurs what is behind (acrylic) or it shows sharp
 //   hudCards / hudCompact → what the desktop HUD (H) shows, in which order; compact = timer and search only
+//
+// Two halves: DEVICE_PREF_KEYS (how this device looks: theme, colours, layout, background, glass, HUD)
+// stay on this device ('cortex_prefs_device', never synced), so the phone, the tablet and the computer
+// can each look their own way. The rest (day hours, Today cards, study memory…) syncs with your data.
 // Loaded right after state.js, before the modules that draw timelines.
 
 const PREFS_KEY = 'cortex_prefs';
+const DEVICE_PREFS_KEY = 'cortex_prefs_device';
+const DEVICE_PREF_KEYS = ['theme', 'accent', 'width', 'density', 'transparent', 'glassLevel', 'glassBlur', 'backdrop', 'hudCards', 'hudCompact', 'notify'];
+const pickPrefs = (obj, keys) => { const o = {}; keys.forEach(k => { if (obj && obj[k] !== undefined) o[k] = obj[k]; }); return o; };
+const omitPrefs = (obj, keys) => { const o = Object.assign({}, obj || {}); keys.forEach(k => delete o[k]); return o; };
 
 const TODAY_CARD_DEFS = [
     { key: 'week',     label: 'Week priorities', desc: 'The three things you picked for this week' },
@@ -35,7 +44,8 @@ const HUD_CARD_DEFS = [
     { key: 'study',    label: 'Study windows',   desc: 'Where and when you study today, with how far you are', def: false },
     { key: 'tasks',    label: 'Tasks',           desc: 'Everything active today, with its progress', def: true },
     { key: 'meals',    label: 'Meals',           desc: 'Eaten or not, one meal at a time', def: false },
-    { key: 'routines', label: 'Routines',        desc: 'Routine checklists', def: false }
+    { key: 'routines', label: 'Routines',        desc: 'Routine checklists', def: false },
+    { key: 'exam',     label: 'Next exam',       desc: 'Days left to the next exam and how much you studied for it', def: true }
 ];
 
 // Themes: all dark, all terminal. accent = the accent colour the theme comes with
@@ -68,11 +78,13 @@ const PREFS_DEFAULTS = {
     studyLenPicks: {},          // session length (30/45/60) → how many times you picked it (js/modules/study.js)
     studySplitMemo: {},         // set of tasks → how you split the time last time
     focusSound: true,
+    notify: true,               // reminders (study window soon, session done, break over): js/core/reminders.js — per device
     hudCards: HUD_CARD_DEFS.map(c => ({ key: c.key, on: c.def })),
     hudCompact: false,
     theme: 'terminal',
-    transparent: false,         // desktop app: frosted-glass window
-    glassLevel: 0.55,           // how much of the theme's tint stays when transparent (0.25 – 0.9)
+    transparent: false,         // desktop app: glass window
+    glassLevel: 0.35,           // how much of the theme's tint stays when transparent (0.1 – 0.9)
+    glassBlur: true,            // true = Windows acrylic blurs what is behind; false = it shows sharp through the tint
     backdrop: { on: false }     // the vector field behind the app (js/modules/backdrop.js fills in the rest)
 };
 
@@ -80,9 +92,17 @@ const PREFS_DEFAULTS = {
 var CORTEX_DAY = { start: 6.5, end: 24 };
 
 let cortexPrefs = (function () {
-    let saved = {};
-    try { saved = JSON.parse(cortexStore.getItem(PREFS_KEY) || '{}') || {}; } catch (e) { saved = {}; }
-    return normalizePrefs(Object.assign({}, PREFS_DEFAULTS, saved));
+    const read = (key) => { try { return JSON.parse(cortexStore.getItem(key) || 'null'); } catch (e) { return null; } };
+    const synced = read(PREFS_KEY) || {};
+    let device = read(DEVICE_PREFS_KEY);
+    if (!device || typeof device !== 'object') {
+        // first start with per-device looks: keep what this device showed until now
+        device = pickPrefs(synced, DEVICE_PREF_KEYS);
+        // the old default tint looked opaque: the new glass starts lighter (a level you picked stays)
+        if (device.glassLevel === 0.55) delete device.glassLevel;
+        cortexStore.setItem(DEVICE_PREFS_KEY, JSON.stringify(device));
+    }
+    return normalizePrefs(Object.assign({}, PREFS_DEFAULTS, omitPrefs(synced, DEVICE_PREF_KEYS), device));
 })();
 
 function normalizePrefs(p) {
@@ -105,10 +125,13 @@ function normalizePrefs(p) {
     HUD_CARD_DEFS.forEach(def => { if (!hud.some(c => c.key === def.key)) hud.push({ key: def.key, on: def.def }); });
     out.hudCards = hud.map(c => ({ key: c.key, on: c.on !== false }));
     out.hudCompact = out.hudCompact === true;
+    out.notify = out.notify !== false;
     if (!THEMES.some(t => t.id === out.theme)) out.theme = PREFS_DEFAULTS.theme;
     out.transparent = out.transparent === true;
     const gl = Number(out.glassLevel);
-    out.glassLevel = Number.isFinite(gl) ? Math.max(0.25, Math.min(0.9, Math.round(gl * 100) / 100)) : PREFS_DEFAULTS.glassLevel;
+    out.glassLevel = Number.isFinite(gl) ? Math.max(0.1, Math.min(0.9, Math.round(gl * 100) / 100)) : PREFS_DEFAULTS.glassLevel;
+    out.glassBlur = out.glassBlur !== false;
+    delete out.glassStyle;          // a test build had 'clear' / 'frosted' here
     if (!/^#[0-9a-f]{6}$/i.test(String(out.accent || ''))) out.accent = PREFS_DEFAULTS.accent;
     if (!['centered', 'full'].includes(out.width)) out.width = PREFS_DEFAULTS.width;
     if (!['comfortable', 'compact'].includes(out.density)) out.density = PREFS_DEFAULTS.density;
@@ -132,18 +155,25 @@ function setPref(key, value, opts = {}) {
     applyPrefs({ rerender: opts.rerender !== false });
 }
 
+// The synced half (what other devices get) and this device's half
+const syncedPrefs = () => omitPrefs(cortexPrefs, DEVICE_PREF_KEYS);
+const isDevicePref = (key) => DEVICE_PREF_KEYS.includes(key);
+
 function savePrefs() {
-    cortexStore.setItem(PREFS_KEY, JSON.stringify(cortexPrefs));
-    if (typeof markLocalChangeForCloud === 'function') markLocalChangeForCloud();
+    const synced = JSON.stringify(syncedPrefs());
+    const changedForOthers = synced !== cortexStore.getItem(PREFS_KEY);
+    cortexStore.setItem(PREFS_KEY, synced);
+    cortexStore.setItem(DEVICE_PREFS_KEY, JSON.stringify(pickPrefs(cortexPrefs, DEVICE_PREF_KEYS)));
+    // a new theme or background on this device is nobody else's business: no sync for it
+    if (changedForOthers && typeof markLocalChangeForCloud === 'function') markLocalChangeForCloud();
 }
 
-// Called by cloud sync when another device changed the preferences
+// Called by cloud sync when another device changed the preferences: only the synced half applies here
 function applySyncedPrefs(obj) {
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return;
-    cortexPrefs = normalizePrefs(Object.assign({}, cortexPrefs, obj));
-    cortexStore.setItem(PREFS_KEY, JSON.stringify(cortexPrefs));
+    cortexPrefs = normalizePrefs(Object.assign({}, cortexPrefs, omitPrefs(obj, DEVICE_PREF_KEYS)));
+    cortexStore.setItem(PREFS_KEY, JSON.stringify(syncedPrefs()));
     applyPrefs({ rerender: true });
-    if (window.CortexBackdrop) CortexBackdrop.apply();
 }
 
 function hhmmToDec(str, fallback) {
@@ -191,16 +221,22 @@ const isDesktopApp = () => Boolean(window.__TAURI__);
 // Transparent only means something in the desktop app (a web page has nothing behind it)
 function isTransparentOn() { return isDesktopApp() && getPref('transparent') === true; }
 
+// What Windows draws behind the glass window: its acrylic (the desktop blurred, also while you work
+// in another window), or nothing (the desktop shows sharp through the app's tint). The older 'blur'
+// effect is not used: on Windows 11 24H2+ it paints a flat grey, which is what looked opaque.
+// The window is told it is dark, so acrylic never turns milky white under a dark theme.
 let lastWindowEffect = null;
-function applyWindowEffect(on) {
-    if (!isDesktopApp() || lastWindowEffect === on) return;
-    lastWindowEffect = on;
+async function applyWindowEffect(on, blur) {
+    const key = on ? (blur ? 'acrylic' : 'clear') : 'off';
+    if (!isDesktopApp() || lastWindowEffect === key) return;
+    lastWindowEffect = key;
     try {
         const w = window.__TAURI__.window && window.__TAURI__.window.getCurrentWindow ? window.__TAURI__.window.getCurrentWindow() : null;
         if (!w) return;
-        // Windows acrylic = frosted glass behind the window; off = nothing behind (the app is opaque)
-        if (on && typeof w.setEffects === 'function') w.setEffects({ effects: ['acrylic'] }).catch(e => console.warn('[prefs] glass effect', e));
-        if (!on && typeof w.clearEffects === 'function') w.clearEffects().catch(() => {});
+        if (typeof w.clearEffects === 'function') await w.clearEffects().catch(() => {});
+        if (!on || !blur || typeof w.setEffects !== 'function') return;
+        if (typeof w.setTheme === 'function') await w.setTheme('dark').catch(() => {});
+        await w.setEffects({ effects: ['acrylic'] });
     } catch (e) { console.warn('[prefs] glass effect', e); }
 }
 
@@ -230,7 +266,7 @@ function applyPrefs(opts = {}) {
     const glass = isTransparentOn();
     if (glass) root.dataset.transparent = '1'; else delete root.dataset.transparent;
     root.style.setProperty('--bg-opacity', glass ? String(getPref('glassLevel')) : '1');
-    applyWindowEffect(glass);
+    applyWindowEffect(glass, getPref('glassBlur') !== false);
     if (window.CortexBackdrop) CortexBackdrop.themeChanged();
     document.querySelectorAll('[data-glass-toggle]').forEach(b => {
         b.hidden = !isDesktopApp();
@@ -254,7 +290,8 @@ function applyPrefs(opts = {}) {
 window.getPref = getPref;
 window.setPref = setPref;
 window.applySyncedPrefs = applySyncedPrefs;
-window.getCortexPrefs = () => cortexPrefs;
+window.getCortexPrefs = syncedPrefs;          // what goes into the cloud: never this device's looks
+window.isDevicePref = isDevicePref;
 window.toggleTransparent = toggleTransparent;
 window.setTheme = setTheme;
 

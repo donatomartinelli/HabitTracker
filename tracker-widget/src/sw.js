@@ -9,7 +9,7 @@
 // IMPORTANTE: quando aggiungi un nuovo file JS/CSS all'app, aggiungilo anche qui
 // e aumenta il numero di CACHE_NAME.
 
-const CACHE_NAME = 'cortex-os-cache-v35';
+const CACHE_NAME = 'cortex-os-cache-v36';
 
 const CORE_ASSETS = [
     './',
@@ -40,6 +40,10 @@ const CORE_ASSETS = [
     './js/core/sync-merge.js',
     './js/core/cloud-sync.js',
     './js/core/cloud-account.js',
+    './js/core/devices.js',
+    './js/core/realtime.js',
+    './js/core/desktop.js',
+    './js/core/reminders.js',
     './js/core/workspace.js',
     './js/core/dsl.js',
     './js/core/nl-parser.js',

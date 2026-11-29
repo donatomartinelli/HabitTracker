@@ -13,15 +13,17 @@
 // Quando parte da sola:
 //   all'avvio · 3s dopo una modifica · quando torni sull'app · quando torna la rete ·
 //   ogni 60s se l'app è aperta · subito quando chiudi/nascondi l'app con modifiche in sospeso.
-//   Con l'account: ogni ~8s un controllo leggerissimo (solo il numero di versione) e, se un altro
-//   dispositivo ha scritto, una sync completa. Così una sessione di focus avviata sul telefono
-//   compare sul tablet già aperto in pochi secondi.
+//   Con l'account: il canale live (js/core/realtime.js) avvisa gli altri dispositivi appena uno
+//   scrive, e loro si sincronizzano subito (~1-2 s in tutto). Se il canale non è connesso resta
+//   il controllo leggerissimo ogni ~8s (solo il numero di versione), poi una sync completa.
 
 const GIST_FILENAME = 'cortex_cloud_state.json';
 const SYNC_PAYLOAD_VERSION = 3;
 const SYNC_BASE_KEY = 'cortex_sync_base';
 const SYNC_CONFLICTS_KEY = 'cortex_sync_conflicts';
 const SYNC_CHANGE_DEBOUNCE_MS = 3000;
+const SYNC_LIVE_DEBOUNCE_MS = 1000;       // the same, with the live channel connected (js/core/realtime.js)
+const SYNC_LIVE_FALLBACK_MS = 30000;      // version check while the live channel is connected (it tells us anyway)
 const SYNC_POLL_MS = 60000;
 const SYNC_LIVE_CHECK_MS = 8000;
 const SYNC_FOCUS_THROTTLE_MS = 10000;
@@ -266,6 +268,9 @@ function buildFullCortexCloudPayload(timestampMs) {
             // The running focus session, shared by every device (js/modules/focus.js)
             focusSession: typeof getFocusSessionForSync === 'function' ? getFocusSessionForSync() : null,
             calendarFeeds: typeof calendarFeeds !== 'undefined' ? calendarFeeds : [],
+            // Where you use Cortex (js/core/devices.js) and the secret name of the live channel (js/core/realtime.js)
+            devices: typeof cortexDevices !== 'undefined' ? cortexDevices : {},
+            liveKey: window.CortexRealtime ? CortexRealtime.key() : '',
             timeZone: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })()
         }
     };
@@ -358,6 +363,8 @@ function applyFullCortexCloudPayload(payloadObj) {
             applyFocusSessionFromSync(typeof d.focusSession === 'string' ? d.focusSession : null);
         }
         if (Array.isArray(d.calendarFeeds) && typeof applyCalendarFeeds === 'function') applyCalendarFeeds(d.calendarFeeds);
+        if (d.devices && typeof d.devices === 'object' && !Array.isArray(d.devices) && window.CortexDevices) CortexDevices.applySynced(d.devices);
+        if (typeof d.liveKey === 'string' && d.liveKey && window.CortexRealtime) CortexRealtime.applyKey(d.liveKey);
 
         saveData();
         saveMoneyData();
@@ -736,6 +743,8 @@ async function syncNow(isManual = false) {
 
         isCloudSyncInProgress = false;
         if (typeof settleFocusBoot === 'function') settleFocusBoot();
+        // js/core/realtime.js: when this device wrote, the others are told to sync now
+        document.dispatchEvent(new CustomEvent('cortex:synced', { detail: { wrote: Boolean(changedRemote) } }));
         setCloudSyncHeaderIndicator(hasLocalChangesPending() ? 'queued' : 'ok');
         updateCloudSyncSettingsUI();
         if (isManual && typeof showToast === 'function') showToast('[☁ SYNC] Everything is in sync');
@@ -756,8 +765,11 @@ async function syncNow(isManual = false) {
     return true;
 }
 
+// With the live channel on, the other devices hear about a change at once: a shorter wait is worth it
+const liveSyncOn = () => Boolean(window.CortexRealtime && CortexRealtime.connected());
 function scheduleSyncSoon(delayMs = SYNC_CHANGE_DEBOUNCE_MS) {
     if (!isCloudSyncConfigured()) return;
+    if (delayMs === SYNC_CHANGE_DEBOUNCE_MS && liveSyncOn()) delayMs = SYNC_LIVE_DEBOUNCE_MS;
     if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
     syncDebounceTimer = setTimeout(() => {
         syncDebounceTimer = null;
@@ -912,7 +924,7 @@ window.addEventListener('DOMContentLoaded', () => {
     setInterval(async () => {
         if (document.visibilityState !== 'visible' || !isAccountSignedIn() || !navigator.onLine || isCloudSyncInProgress || liveCheckInFlight) return;
         const now = Date.now();
-        if (now - lastLiveCheckMs < SYNC_LIVE_CHECK_MS - 300) return;
+        if (now - lastLiveCheckMs < (liveSyncOn() ? SYNC_LIVE_FALLBACK_MS : SYNC_LIVE_CHECK_MS) - 300) return;
         if (now - lastSyncAttemptMs < 3000) return;          // a full sync just ran
         if (typeof CortexAccount.fetchVersion !== 'function') return;
         lastLiveCheckMs = now;

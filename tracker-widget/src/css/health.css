@@ -180,7 +180,7 @@
 
 .gym-ex-row:last-child { border-bottom: none; }
 .gym-ex-info { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-.gym-ex-name { color: #eeeeee; font-size: var(--font-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gym-ex-name { color: var(--text-main); font-size: var(--font-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gym-ex-reps { color: var(--text-dim); font-size: var(--font-xs); margin-top: 2px; }
 
 .gym-sets-container {
@@ -208,12 +208,12 @@
     background: rgba(255, 255, 255, 0.06);
 }
 
-.gym-input::placeholder { color: #333; }
+.gym-input::placeholder { color: var(--text-dim); }
 
 .gym-edit-input {
     background: rgba(255, 255, 255, 0.04);
-    border: 1px solid #444;
-    color: white;
+    border: 1px solid var(--border-bright);
+    color: var(--text-main);
     font-size: var(--font-xs);
     padding: 4px 6px;
 }

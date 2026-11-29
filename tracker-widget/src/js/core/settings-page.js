@@ -97,6 +97,10 @@
             : '<div class="cx-empty">No saved views. Arrange tiles, then save the layout here.</div>';
         return `
             ${group('Start', row('Start screen', 'What Cortex opens when you launch it.', startSel))}
+            ${group('Day hours', `
+                ${row('Day starts at', 'Top of the day and week timelines.', `<select class="cx-select" data-pref-select="dayStart">${timeOptions(240, 600, 30, getPref('dayStart'))}</select>`)}
+                ${row('Day ends at', 'Bottom of the timelines.', `<select class="cx-select" data-pref-select="dayEnd">${timeOptions(1200, 1440, 30, getPref('dayEnd'))}</select>`)}
+            `, 'The day phases (early morning, late morning, afternoon, evening) keep their times and stretch to these limits. The same on all your devices.')}
             ${isPhone() ? '' : group('Tile layouts', `
                 ${row('Edit the layout', 'Drag panels side by side in Tiles mode. Shortcut: E.', button('Edit layout', 'data-act="edit-layout"'))}
                 ${row('Save current layout', 'Keep the tiles you have now as a named view.', `<span class="cx-inline"><input type="text" class="cx-input" id="cx-view-name" placeholder="View name" maxlength="40">${button('Save', 'data-act="save-view"')}</span>`)}
@@ -134,10 +138,12 @@
         const glassOn = getPref('transparent') === true;
         const level = Math.round(getPref('glassLevel') * 100);
         return `
+            ${group('Your devices', '<div class="cx-devices" data-devices></div>', 'Your data (tasks, notes, study, timer…) reaches every device in a second or two. How it looks — everything on this page, the background and the HUD — is set on each device on its own.')}
             ${group('Theme', row('Theme', 'All dark, all terminal. Glass is made for the transparent window.', themes, { stack: true }))}
             ${isTauri() ? group('Transparency', `
-                ${row('Transparent window', 'Frosted glass: the desktop shows through, blurred. Switch it any time with T or the ◐ button.', toggle('cx-glass', glassOn))}
-                ${row('How much tint stays', 'Fixed once: the transparent window always uses this.', `<span class="cx-inline"><input type="range" min="25" max="90" step="5" value="${level}" data-glass-level class="cx-range"><span class="cx-range-val" data-glass-val>${level}%</span></span>`)}
+                ${row('Transparent window', 'Glass: the desktop shows through, blurred. Switch it any time with T or the ◐ button.', toggle('cx-glass', glassOn))}
+                ${row('Blur what is behind', 'On: Windows blurs the desktop under the glass (easier to read). Off: it shows sharp through the tint.', toggle('cx-glass-blur', getPref('glassBlur') !== false))}
+                ${row('How much tint stays', 'Low = more glass, high = easier to read on a busy desktop.', `<span class="cx-inline"><input type="range" min="10" max="90" step="5" value="${level}" data-glass-level class="cx-range"><span class="cx-range-val" data-glass-val>${level}%</span></span>`)}
             `, 'Off, the window is fully opaque.') : ''}
             ${group('Colours', `
                 ${row('Accent colour', 'Primary buttons, active tabs, the line that marks now, live study windows.', swatches)}
@@ -148,10 +154,6 @@
                 ${isPhone() ? '' : row('Content width', 'Centred keeps lines readable on a wide screen; full width uses all of it.', seg('width', [{ value: 'centered', label: 'Centred' }, { value: 'full', label: 'Full width' }], getPref('width')))}
                 ${row('Density', 'Compact fits more rows on screen.', seg('density', [{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }], getPref('density')))}
             `)}
-            ${group('Day hours', `
-                ${row('Day starts at', 'Top of the day and week timelines.', `<select class="cx-select" data-pref-select="dayStart">${timeOptions(240, 600, 30, getPref('dayStart'))}</select>`)}
-                ${row('Day ends at', 'Bottom of the timelines.', `<select class="cx-select" data-pref-select="dayEnd">${timeOptions(1200, 1440, 30, getPref('dayEnd'))}</select>`)}
-            `, 'The day phases (early morning, late morning, afternoon, evening) keep their times and stretch to these limits.')}
         `;
     }
 
@@ -197,7 +199,23 @@
                 ${row('Tasks and routines', 'Subjects, habits, routines and medicines.', button('Open', 'data-act="tasks"'))}
             `)}
             ${group('Timer', row('Sound at the end of a session', 'A short tone when a session or a break ends.', toggle('cx-sound', getPref('focusSound') !== false)))}
+            ${group('Reminders', `
+                ${row('Reminders', 'A study window starts in 5 minutes (and when it starts), a session is done, a break is over. Inside Cortex always; as a notification when you are in another window.', toggle('cx-notify', getPref('notify') !== false))}
+                ${notifyRow()}
+            `, 'Set on each device. They come while Cortex is open (on the phone: open or in the background for a short while).')}
         `;
+    }
+
+    // Browser notifications need a yes from you; the desktop app has Windows' own
+    function notifyRow() {
+        const R = window.CortexReminders;
+        if (!R) return '';
+        const st = R.state();
+        if (isTauri()) return row('Windows notifications', 'They appear in the corner and in the notification centre.', button('Send a test', 'data-act="notify-test"', 'is-quiet'));
+        if (st === 'unsupported') return row('Notifications', 'This browser cannot show them: reminders stay inside Cortex.', '');
+        if (st === 'denied') return row('Notifications', 'Blocked for this site in the browser settings: allow them there, then come back.', '');
+        if (st === 'granted') return row('Notifications', 'Allowed on this device.', button('Send a test', 'data-act="notify-test"', 'is-quiet'));
+        return row('Notifications', 'Let the browser show reminders when Cortex is in the background.', button('Allow', 'data-act="notify-allow"', 'is-primary'));
     }
 
     function sectionHud() {
@@ -224,7 +242,10 @@
                 ${row('What it is', 'A small window that stays on top of the others (press H in the desktop app). On top: search and commands, like the command bar. Below: the cards you choose here.', '')}
                 ${row('Compact', 'Only the timer (or what comes next) and the search box: the smallest window.', toggle('cx-hud-compact', compact))}
             `)}
-            ${group('Cards in the HUD', `<div class="cx-order">${list}</div>`, compact ? 'Compact is on: only the timer shows. Switch it off to use these cards.' : 'The same cards as Today, in this order.')}
+            ${isTauri() && window.CortexDesktop ? group('Shortcuts from any app', CortexDesktop.shortcuts().map(s =>
+                row(`<kbd class="cx-kbd">${esc(s.keys)}</kbd>`, esc(s.label) + (s.status === 'taken' ? ' <span class="study-warn">Another program already uses it.</span>' : ''), '')).join(''),
+                'They work even when Cortex is minimised or behind other windows.') : ''}
+            ${group('Cards in the HUD', `<div class="cx-order">${list}</div>`, compact ? 'Compact is on: only the timer shows. Switch it off to use these cards.' : 'The same cards as Today, in this order. The window fits them: one column, or two when they would not fit.')}
             <div class="cx-actions">${button('Reset to default', 'data-act="reset-hud"', 'is-quiet')}</div>
         `;
     }
@@ -237,7 +258,7 @@
         const fmt = (it, v) => it.pct ? `${Math.round(v * 100)}%` : (it.step < 1 ? (+v).toFixed(it.step < 0.01 ? 3 : 2) : String(v)) + (it.unit || '');
         const control = (it) => {
             const v = c[it.k];
-            if (it.t === 'select') return `<select class="cx-select" data-bd="${it.k}">${it.o.map(o => `<option value="${esc(o)}" ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+            if (it.t === 'select') return `<select class="cx-select" data-bd="${it.k}">${it.o.map(o => `<option value="${esc(o)}" ${o === v ? 'selected' : ''}>${esc(B.label ? B.label(o) : o)}</option>`).join('')}</select>`;
             if (it.t === 'check') return toggle(`cx-bd-${it.k}`, v, `data-bd="${it.k}"`);
             if (it.t === 'color') return `<input type="color" class="cx-color" value="${esc(v)}" data-bd="${it.k}">`;
             if (it.t === 'text') return `<input type="text" class="cx-input is-wide" value="${esc(v)}" data-bd="${it.k}" spellcheck="false">`;
@@ -254,7 +275,7 @@
             cur.rows.push(row(esc(it.l), desc, control(it), { stack: it.t === 'text' }));
         });
         return `
-            ${group('Background', row('Vector field', 'Particles flowing along a field, behind the whole app. Your cards turn into veils so it shows through. It stops when the window is hidden.', toggle('cx-bd-on', c.on, 'data-bd="on"')), c.on ? '' : 'Off: nothing runs.')}
+            ${group('Background', row('Vector field', 'Particles flowing along a field, behind the whole app. Your cards turn into veils so it shows through. It stops when the window is hidden.', toggle('cx-bd-on', c.on, 'data-bd="on"')), c.on ? 'Set on this device only.' : 'Off: nothing runs. Set on this device only.')}
             ${c.on ? groups.map(g => group(esc(g.title), g.rows.join(''))).join('') : ''}
             ${c.on ? `<div class="cx-actions">${button('Reset the field', 'data-act="reset-backdrop"', 'is-quiet')}</div>` : ''}
         `;
@@ -281,6 +302,7 @@
                    ${row('Sync', `Status: ${esc(status)} · last sync ${esc(last)}`, button('Sync now', 'data-act="sync"'))}
                    ${row('Saved conflicts', 'When two devices changed the same thing, the newest wins and the other is kept here.', button('Show', 'data-act="conflicts"'))}`
                 : row('Not signed in', 'Sign in with your email to keep Cortex in sync on your laptop, phone and desktop app. No password.', button('Sign in', 'data-act="account"', 'is-primary')))}
+            ${signed ? group('Your devices', '<div class="cx-devices" data-devices></div>', 'Data syncs on all of them; how each one looks is its own (Appearance).') : ''}
             <details class="cx-details" ${gistOn ? 'open' : ''}>
                 <summary>Advanced: sync through a private GitHub Gist</summary>
                 <div class="cx-group-body">
@@ -394,6 +416,7 @@
         page.classList.toggle('is-peek', current === 'background');
         page.classList.toggle('is-detail', phoneDetail);
         const title = (SECTIONS.find(s => s.key === current) || {}).label || 'Settings';
+        const refocus = focusKey(page);
         page.innerHTML = `
             <div class="cx-settings">
                 <header class="cx-head">
@@ -410,7 +433,24 @@
                 </div>
             </div>`;
         if (keepScroll) page.querySelector('.cx-main').scrollTop = keepScroll;
+        // the control you just used keeps the keyboard focus (the page is redrawn after every change)
+        if (refocus) { try { page.querySelector(refocus)?.focus({ preventScroll: true }); } catch (e) { /* selector gone */ } }
         afterRender(page);
+    }
+
+    // A selector that finds the focused control again after the page is redrawn
+    function focusKey(page) {
+        const f = document.activeElement;
+        if (!f || f === page || !page.contains(f)) return '';
+        if (f.id) return '#' + CSS.escape(f.id);
+        const attrs = ['data-sec', 'data-value', 'data-pref-select', 'data-bd', 'data-theme-pick', 'data-accent', 'data-hud-on', 'data-card-on',
+            'data-mod', 'data-act', 'data-glass-level', 'data-card-move', 'data-hud-move', 'data-dev-rename'];
+        const own = attrs.filter(a => f.hasAttribute(a)).map(a => `[${a}="${CSS.escape(f.getAttribute(a))}"]`).join('');
+        if (!own) return '';
+        const seg = f.closest('[data-seg]');
+        const row = f.closest('[data-card], [data-hud-card]');
+        const scope = seg ? `[data-seg="${CSS.escape(seg.dataset.seg)}"] ` : row ? `[${row.hasAttribute('data-card') ? 'data-card' : 'data-hud-card'}="${CSS.escape(row.dataset.card || row.dataset.hudCard)}"] ` : '';
+        return scope + f.tagName.toLowerCase() + own;
     }
 
     // Fill in the controls owned by other files
@@ -418,6 +458,8 @@
         try {
             if (current === 'commands' && typeof renderCustomAliasesSettingsUI === 'function') renderCustomAliasesSettingsUI();
             if (current === 'account' && typeof updateCloudSyncSettingsUI === 'function') updateCloudSyncSettingsUI();
+            const devBox = page.querySelector('[data-devices]');
+            if (devBox && window.CortexDevices) CortexDevices.fill(devBox);
             if (current === 'labs') {
                 if (typeof updateGeminiKeyStatusUI === 'function') updateGeminiKeyStatusUI();
                 if (typeof updateGeminiAudioKeyStatusUI === 'function') updateGeminiAudioKeyStatusUI();
@@ -499,6 +541,8 @@
             else if (a === 'conflicts') { close(); if (typeof showSyncConflictsModal === 'function') showSyncConflictsModal(); }
             else if (a === 'notes-md') { (window.exportNotesMarkdown || (typeof exportNotesMarkdown === 'function' ? exportNotesMarkdown : null))?.(); }
             else if (a === 'feedback') { close(); if (typeof openFeedback === 'function') openFeedback(); }
+            else if (a === 'notify-allow') { if (window.CortexReminders) CortexReminders.allow().then(render); }
+            else if (a === 'notify-test') { if (window.CortexReminders) CortexReminders.test(); }
         });
         page.addEventListener('change', (e) => {
             const t = e.target;
@@ -507,7 +551,9 @@
             if (t.matches('[data-accent-custom]')) { setPref('accent', t.value); render(); return; }
             if (t.id === 'cx-red') { if (typeof toggleRedMode === 'function') toggleRedMode(t.checked); return; }
             if (t.id === 'cx-sound') { setPref('focusSound', t.checked); return; }
+            if (t.id === 'cx-notify') { setPref('notify', t.checked, { rerender: false }); return; }
             if (t.id === 'cx-glass') { if (typeof toggleTransparent === 'function') toggleTransparent(t.checked); return; }
+            if (t.id === 'cx-glass-blur') { setPref('glassBlur', t.checked, { rerender: false }); return; }
             if (t.matches('input[type="range"][data-bd]') && window.CortexBackdrop) {
                 // live while dragging; saved on release (change)
                 CortexBackdrop.set(t.dataset.bd, parseFloat(t.value), { save: false });

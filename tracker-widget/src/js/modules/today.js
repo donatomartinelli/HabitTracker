@@ -671,12 +671,30 @@
         return `${head}<div class="today-timeline hud-timeline">${rows}${nowDrawn ? '' : `<div class="today-tl-now"><span>${fmtMins(cur)}</span></div>`}</div>`;
     }
 
+    // HUD: the next exam, big — days left, how much is studied, what is left for today
+    function hudExamHtml() {
+        if (typeof isModuleEnabled === 'function' && !isModuleEnabled('uni')) return '';
+        const p = (window.CortexLinks ? CortexLinks.getStudyPlan() : []).find(x => x.daysLeft >= 0);
+        if (!p) return '';
+        const pct = p.targetMin ? Math.min(100, Math.round((p.studiedMin / p.targetMin) * 100)) : 0;
+        const big = p.daysLeft === 0 ? 'TODAY' : p.daysLeft === 1 ? '1 day' : `${p.daysLeft} days`;
+        const todayLine = p.daysLeft === 0 ? 'good luck' : p.todayLeftMin > 0 ? `~${fmtH(p.todayLeftMin)} left today` : 'on track today ✓';
+        return `
+            <div class="hud-exam" style="--link-color:${esc(p.color)}">
+                <div class="hud-exam-row"><span class="today-now-label">NEXT EXAM</span><span class="hud-exam-days">${esc(big)}</span></div>
+                <div class="hud-exam-name">${esc(p.name)}</div>
+                <div class="today-link-bar"><span style="width:${pct}%"></span></div>
+                <div class="hud-exam-sub dim">${fmtH(p.studiedMin)} / ${fmtH(p.targetMin)} studied · ${esc(todayLine)}</div>
+            </div>`;
+    }
+
     function hudCardHtml(key) {
         if (key === 'now') return renderNowCard();
         if (key === 'timeline') return hudTimelineHtml();
         if (key === 'study') return window.CortexStudy ? CortexStudy.renderTodayCard(todayStr) : '';
         if (key === 'meals') return window.CortexMeals ? CortexMeals.renderTodayCard(todayStr) : '';
         if (key === 'routines') return renderRoutines();
+        if (key === 'exam') return hudExamHtml();
         if (key === 'tasks') {
             const items = getTodayTasks();
             return `<div class="today-section-head"><span>TODAY</span><span class="dim">${items.filter(i => i.done).length} / ${items.length}</span></div>
