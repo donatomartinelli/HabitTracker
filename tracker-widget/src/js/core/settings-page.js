@@ -523,7 +523,7 @@
             const act = t.closest('[data-act]');
             if (!act) return;
             const a = act.dataset.act;
-            if (a === 'edit-layout') { close(); if (typeof navigateToTiles === 'function') navigateToTiles(); if (typeof toggleLayoutEditMode === 'function') toggleLayoutEditMode(true); }
+            if (a === 'edit-layout') { close(); if (typeof toggleLayoutEditMode === 'function') toggleLayoutEditMode(true); }
             else if (a === 'save-view') {
                 const inp = page.querySelector('#cx-view-name');
                 if (inp && inp.value.trim() && typeof saveCurrentWorkspacePreset === 'function') { saveCurrentWorkspacePreset('cx-view-name'); render(); }

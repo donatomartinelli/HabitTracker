@@ -150,9 +150,11 @@
     <div id="edit-dock-bar" class="edit-dock-bar">
         <div id="edit-dock-chips" class="edit-dock-chips"></div>
         <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-            <input type="text" id="dock-preset-name" class="form-control form-control-sm" style="width:140px;" placeholder="View name..." onkeydown="if(event.key==='Enter'){event.preventDefault(); saveCurrentWorkspacePreset('dock-preset-name');}">
-            <button class="btn btn-primary btn-sm" onclick="saveCurrentWorkspacePreset('dock-preset-name')">[SAVE VIEW]</button>
-            <button class="btn btn-sm" onclick="toggleLayoutEditMode(false)">[DONE]</button>
+            <span class="edit-dock-section-only edit-dock-hint">Saved as you go</span>
+            <button class="btn btn-sm edit-dock-section-only" onclick="resetSectionLayout()" title="Back to how this tab was at the start">Reset</button>
+            <input type="text" id="dock-preset-name" class="form-control form-control-sm edit-dock-views" style="width:140px;" placeholder="View name..." onkeydown="if(event.key==='Enter'){event.preventDefault(); saveCurrentWorkspacePreset('dock-preset-name');}">
+            <button class="btn btn-primary btn-sm edit-dock-views" onclick="saveCurrentWorkspacePreset('dock-preset-name')">[SAVE VIEW]</button>
+            <button class="btn btn-sm btn-primary" onclick="toggleLayoutEditMode(false)">[DONE]</button>
         </div>
     </div>
 

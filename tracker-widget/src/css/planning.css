@@ -671,6 +671,24 @@ body.mobile-view-mode .tv-row > .check-box { width: 22px; height: 22px; }
 .section-compose { margin-left: auto; background: transparent; border: 1px solid var(--border-color); color: var(--text-muted); font: inherit; font-size: var(--font-xs); padding: 2px var(--space-2); cursor: pointer; flex-shrink: 0; }
 .section-compose:hover { color: var(--text-main); border-color: var(--border-bright); }
 .section-subtabs + .section-compose { margin-left: var(--space-2); }
+.section-compose.active { background: var(--text-main); color: var(--t-bg1, #000); border-color: var(--text-main); }
+
+/* Edit (E) inside a section: that section's modules first, the rest on request (js/core/workspace.js) */
+.edit-dock-section-only { display: none; }
+body.edit-dock-section .edit-dock-section-only { display: inline-flex; }
+body.edit-dock-section .edit-dock-views { display: none; }
+.edit-dock-title { font-size: var(--font-2xs); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--text-dim); margin-right: var(--space-1); flex-shrink: 0; }
+.edit-dock-more { flex-shrink: 0; margin-left: var(--space-2); }
+.edit-dock-hint { font-size: var(--font-2xs); color: var(--text-dim); align-items: center; white-space: nowrap; }
+/* while arranging, the dock takes the place of the section tabs (its [DONE] closes it) */
+body.layout-edit-mode:not(.tiles-mode) #section-tabs { visibility: hidden; }
+body.layout-edit-mode .edit-dock-bar { background: var(--t-bg2, #0a0a0a); }
+.edit-dock-others {
+    position: fixed; z-index: 9500; width: 540px; max-width: calc(100vw - 16px); max-height: 70vh; overflow-y: auto;
+    background: var(--t-bg1, #060606); border: 1px solid var(--border-bright); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.8);
+    padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-3);
+}
+.edit-dock-others-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .compose-overlay { z-index: 2600; }
 .compose-list { display: flex; flex-direction: column; border-top: 1px solid var(--border-color); }
 .compose-row { display: flex; justify-content: space-between; align-items: center; padding: var(--space-2) 0; border-bottom: 1px solid var(--border-faint); }

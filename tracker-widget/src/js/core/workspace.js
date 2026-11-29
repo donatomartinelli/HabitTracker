@@ -500,12 +500,19 @@ function openFloatingDockPopover(anchorBtn, modKey) {
         subRow.innerHTML = `<span>${subMounted ? '✓ ' : '+ '}${escapeHtml(cleanSubName)}</span>`;
 
         bindCustomPointerDragSource(subRow, sk, null, () => {
-            addModuleToTilingLayout(sk);
+            addModuleToTilingLayout(sk, { asPane: true });
             closeFloatingDockPopover();
+            renderEditDockChips();
         });
         menu.appendChild(subRow);
     });
 
+    // in a section the layout is saved on its own: no "set as default" there
+    if (typeof editDockSectionScope === 'function' && editDockSectionScope()) {
+        document.body.appendChild(menu);
+        floatingDockPopoverEl = menu;
+        return;
+    }
     const setDefBtn = document.createElement('button');
     setDefBtn.type = 'button';
     setDefBtn.className = 'btn btn-primary btn-sm';
@@ -764,10 +771,79 @@ function returnAllModulesToRegistry() {
 }
 
 function toggleLayoutEditMode(forceState = null) {
-    isLayoutEditMode = forceState !== null ? Boolean(forceState) : !isLayoutEditMode;
+    const next = forceState !== null ? Boolean(forceState) : !isLayoutEditMode;
+    if (next === isLayoutEditMode) { renderEditDockChips(); return; }
+    // Leaving: what you arranged in a section is kept as that tab's layout (js/core/navigator.js)
+    if (!next && typeof persistSectionLayout === 'function') persistSectionLayout();
+    // Entering in a section: you edit the tab's overview, not one of its single views
+    if (next && typeof prepareSectionEdit === 'function') prepareSectionEdit();
+    isLayoutEditMode = next;
     document.body.classList.toggle('layout-edit-mode', isLayoutEditMode);
     if (!isLayoutEditMode) closeFloatingDockPopover();
     renderEditDockChips();
+    if (typeof renderSectionTabs === 'function') renderSectionTabs();
+}
+
+// E in a section (Money, Plan…): the dock shows that section's modules first; the others on request
+
+function editDockSectionScope() {
+    if (typeof navState === 'undefined' || navState.mode !== 'section') return null;
+    if (typeof isMobileViewMode !== 'undefined' && isMobileViewMode) return null;
+    if (typeof NAV_SECTIONS === 'undefined' || !NAV_SECTIONS[navState.section]) return null;
+    const tab = navState.lastTab && navState.lastTab[navState.section];
+    if (!tab) return null;
+    const tabs = (typeof visibleTabs === 'function' ? visibleTabs(navState.section) : NAV_SECTIONS[navState.section].tabs).map(t => t.key);
+    const subsOf = (k) => (MACRO_SUBMODULES_MAP[k] || []).filter(s => s !== k && dashboardModules[s]);
+    const own = [];
+    [tab, ...tabs.filter(k => k !== tab)].forEach(k => {
+        const subs = subsOf(k);
+        (subs.length ? subs : [k]).forEach(s => { if (dashboardModules[s] && !own.includes(s)) own.push(s); });
+    });
+    return { section: navState.section, tab, tabs, own, subsOf };
+}
+
+function buildDockChip(label, inUse, onPick, dragKey) {
+    const chip = document.createElement('div');
+    chip.className = `draggable-mod-chip ${inUse ? 'in-use' : ''}`;
+    chip.textContent = `${inUse ? '✓ ' : '+ '}${label}`;
+    chip.title = inUse ? 'Click to remove it · drag it onto a pane to move it there' : 'Click to add it · drag it onto a pane to place it';
+    if (dragKey) bindCustomPointerDragSource(chip, dragKey, null, onPick);
+    else chip.onclick = onPick;
+    return chip;
+}
+
+// "+ Other modules": every other section with its views, to click or drag into this tab
+function openOtherModulesPopover(anchor, scope, activeLeafMods) {
+    if (floatingDockPopoverEl && floatingDockPopoverEl.dataset.modKey === '__others') { closeFloatingDockPopover(); return; }
+    closeFloatingDockPopover();
+    const rect = anchor.getBoundingClientRect();
+    const menu = document.createElement('div');
+    menu.dataset.modKey = '__others';
+    menu.className = 'edit-dock-others';
+    menu.style.top = Math.round(rect.bottom + 4) + 'px';
+    menu.style.left = Math.round(Math.max(8, Math.min(window.innerWidth - 560, rect.left - 200))) + 'px';
+    const sections = (typeof NAV_ORDER !== 'undefined' ? NAV_ORDER : []).filter(k => k !== scope.section && (typeof isSectionEnabled !== 'function' || isSectionEnabled(k)));
+    sections.forEach(secKey => {
+        const tabs = (typeof visibleTabs === 'function' ? visibleTabs(secKey) : NAV_SECTIONS[secKey].tabs).map(t => t.key);
+        const keys = [];
+        tabs.forEach(t => { const subs = scope.subsOf(t); (subs.length ? subs : [t]).forEach(k => { if (dashboardModules[k] && !keys.includes(k)) keys.push(k); }); });
+        if (!keys.length) return;
+        const group = document.createElement('div');
+        group.className = 'edit-dock-others-group';
+        group.innerHTML = `<div class="edit-dock-title">${escapeHtml(NAV_SECTIONS[secKey].label)}</div>`;
+        const row = document.createElement('div');
+        row.className = 'edit-dock-others-row';
+        const short = (k) => dashboardModules[k].name.replace(/^.*?:\s*/, '');
+        keys.forEach(k => {
+            // two views called "Today" in Health: then the full name (Diet: Today, Gym: Today…)
+            const name = keys.filter(x => short(x) === short(k)).length > 1 ? dashboardModules[k].name : short(k);
+            row.appendChild(buildDockChip(name, activeLeafMods.has(k), () => { addModuleToTilingLayout(k, { asPane: true }); closeFloatingDockPopover(); renderEditDockChips(); }, k));
+        });
+        group.appendChild(row);
+        menu.appendChild(group);
+    });
+    document.body.appendChild(menu);
+    floatingDockPopoverEl = menu;
 }
 
 function renderEditDockChips() {
@@ -776,6 +852,27 @@ function renderEditDockChips() {
     cont.innerHTML = '';
 
     const activeLeafMods = new Set(collectLeafPanes(layoutTree).map(p => p.module));
+    const scope = editDockSectionScope();
+    document.body.classList.toggle('edit-dock-section', Boolean(scope));
+
+    if (scope) {
+        const title = document.createElement('span');
+        title.className = 'edit-dock-title';
+        title.textContent = NAV_SECTIONS[scope.section].label;
+        cont.appendChild(title);
+        scope.own.forEach(k => {
+            const name = dashboardModules[k].name.replace(/^.*?:\s*/, '');
+            cont.appendChild(buildDockChip(name, activeLeafMods.has(k), () => addModuleToTilingLayout(k, { asPane: true }), k));
+        });
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'btn btn-sm edit-dock-more dock-sub-drop-btn';
+        more.textContent = '+ Other ▾';
+        more.title = 'Modules from the other sections';
+        more.onclick = (e) => { e.stopPropagation(); openOtherModulesPopover(more, scope, activeLeafMods); };
+        cont.appendChild(more);
+        return;
+    }
 
     PRIMARY_MODULE_KEYS.forEach(modKey => {
         const subKeys = MACRO_SUBMODULES_MAP[modKey] || [modKey];
@@ -809,10 +906,10 @@ function renderEditDockChips() {
     });
 }
 
-function addModuleToTilingLayout(modKey) {
+function addModuleToTilingLayout(modKey, opts = {}) {
     if (!dashboardModules[modKey]) return;
 
-    if (isMacroContainerKey(modKey)) {
+    if (!opts.asPane && isMacroContainerKey(modKey)) {
         layoutTree = getMacroDefaultSubtree(modKey);
         renderQuadrantLayout();
         return;
@@ -824,6 +921,7 @@ function addModuleToTilingLayout(modKey) {
         if (isLayoutEditMode && leaves.length > 1) {
             layoutTree = removePaneByModule(layoutTree, modKey);
             renderQuadrantLayout();
+            renderEditDockChips();
         } else {
             dashboardModules[modKey].render();
         }
@@ -857,6 +955,7 @@ function addModuleToTilingLayout(modKey) {
     });
 
     renderQuadrantLayout();
+    if (isLayoutEditMode) renderEditDockChips();
 }
 
 function renderQuadrantLayout() {
