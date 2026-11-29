@@ -4,6 +4,7 @@
 //   Alt+Shift+H      show Cortex as the HUD, on top of everything (again: back to the whole app)
 //   Alt+Shift+Space  pause / resume the focus timer; if none is running, start what comes next
 //   Alt+Shift+G      ghost HUD: only the timer, see-through, and clicks go to the window below
+//   Alt+Shift+R      start / stop a voice note (js/modules/voice.js)
 //
 // Registered with Windows through tauri-plugin-global-shortcut (src-tauri/src/lib.rs). A shortcut
 // another program already owns is reported in Settings → HUD instead of failing silently.
@@ -15,7 +16,8 @@
     const SHORTCUTS = [
         { keys: 'Alt+Shift+H', label: 'Show the HUD on top of everything (again: back to the whole app)' },
         { keys: 'Alt+Shift+Space', label: 'Pause or resume the timer; with none running, start what comes next' },
-        { keys: 'Alt+Shift+G', label: 'Ghost HUD: only the timer, see-through, clicks go to the window below' }
+        { keys: 'Alt+Shift+G', label: 'Ghost HUD: only the timer, see-through, clicks go to the window below' },
+        { keys: 'Alt+Shift+R', label: 'Start / stop a voice note: Cortex proposes what to add (Today → Voice)' }
     ];
     const status = {};               // keys → 'on' | 'taken'
     let ghost = false;
@@ -68,7 +70,7 @@
         say(on ? '[◌] Ghost HUD: clicks go through it. Alt+Shift+G brings it back.' : '[◌] HUD back');
     }
 
-    const RUN = { 'Alt+Shift+H': hudKey, 'Alt+Shift+Space': timerKey, 'Alt+Shift+G': () => setGhost(!ghost) };
+    const RUN = { 'Alt+Shift+H': hudKey, 'Alt+Shift+Space': timerKey, 'Alt+Shift+G': () => setGhost(!ghost), 'Alt+Shift+R': () => window.CortexVoice && CortexVoice.toggle() };
 
     async function registerAll() {
         const gs = T.globalShortcut;

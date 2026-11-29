@@ -64,6 +64,7 @@
         'js/modules/links.js',
         'js/modules/today.js',
         'js/modules/review.js',
+        'js/modules/voice.js',
         'js/ai/gemini-agent.js',
         'js/ai/terminal-ui.js',
         'js/ai/palette.js',

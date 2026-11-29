@@ -451,6 +451,7 @@
                 <section class="today-main">
                     <div class="today-date">${esc(dateLabel)}</div>
                     ${renderReviewInvite()}
+                    ${window.CortexVoice && (typeof isModuleEnabled !== 'function' || isModuleEnabled('voice')) ? CortexVoice.todayCardHtml() : ''}
                     ${mainHtml || '<div class="today-empty">Every card is hidden. Choose what Today shows in Settings → Today.</div>'}
                 </section>
                 ${timelineOn && !isPhone ? `<section class="today-side">${timelineHtml()}</section>` : ''}
@@ -476,6 +477,7 @@
         }
 
         bindCards(root);
+        if (window.CortexVoice) CortexVoice.bindToday(root);
         if (M) M.replay(root, motionSnap);
     }
 

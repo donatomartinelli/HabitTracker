@@ -243,6 +243,7 @@ function buildFullCortexCloudPayload(timestampMs) {
             mBank: typeof mBank !== 'undefined' ? mBank : {},
             mCatRules: typeof mCatRules !== 'undefined' ? mCatRules : [],
             mBudgets: typeof mBudgets !== 'undefined' ? mBudgets : {},
+            voiceInbox: typeof voiceInbox !== 'undefined' ? voiceInbox : [],
             nextWorkoutDay: typeof nextWorkoutDay !== 'undefined' ? nextWorkoutDay : 1,
             savedGymWeights: typeof savedGymWeights !== 'undefined' ? savedGymWeights : {},
             dietData: typeof dietData !== 'undefined' ? dietData : [],
@@ -319,6 +320,7 @@ function applyFullCortexCloudPayload(payloadObj) {
         if (d.mBank && typeof d.mBank === 'object' && !Array.isArray(d.mBank)) mBank = d.mBank;
         if (Array.isArray(d.mCatRules)) mCatRules = d.mCatRules;
         if (d.mBudgets && typeof d.mBudgets === 'object' && !Array.isArray(d.mBudgets)) mBudgets = d.mBudgets;
+        if (Array.isArray(d.voiceInbox)) { voiceInbox = d.voiceInbox; cortexStore.setItem('cortex_voice_inbox', JSON.stringify(voiceInbox)); }
 
         if (d.nextWorkoutDay !== undefined) nextWorkoutDay = d.nextWorkoutDay;
         if (d.savedGymWeights && typeof d.savedGymWeights === 'object') savedGymWeights = d.savedGymWeights;
@@ -460,7 +462,7 @@ const SYNC_SECTION_LABELS = {
     studyPlans: 'Study windows', dietLogs: 'Meals eaten',
     routineLogs: 'Routine history', focusLogs: 'Focus sessions', mBalance: 'Balance', mTransactions: 'Transactions',
     mRecurring: 'Bills', mWishlist: 'Wishlist', mVaults: 'Piggy banks', mCategories: 'Spending categories',
-    mBank: 'Bank connection', mCatRules: 'Category rules', mBudgets: 'Budgets',
+    mBank: 'Bank connection', mCatRules: 'Category rules', mBudgets: 'Budgets', voiceInbox: 'Voice notes',
     savedGymWeights: 'Gym weights', dietData: 'Diet', dietRules: 'Diet rules', foodDb: 'Foods',
     bodyLogs: 'Body weight', gymPlan: 'Gym plan', gymRoutine: 'Gym routine', uniData: 'University',
     mathHubState: 'Math', workspacePresets: 'Saved views', customAliases: 'Custom commands',

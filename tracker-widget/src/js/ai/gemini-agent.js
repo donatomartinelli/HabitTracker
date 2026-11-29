@@ -405,6 +405,8 @@ async function checkAndSyncSonyUsbVoiceA(isManualClick = false) {
 
                     saveData();
                     successCount++;
+                    // and the actions in it, to review in Today → Voice (js/modules/voice.js)
+                    if (window.CortexVoice) CortexVoice.fromTranscript(transcribedText, { src: 'recorder', name: item.name, at: new Date(item.last_modified_ms || Date.now()).toISOString() });
 
                     if (typeof openRegistrazioniInBrowseMode === 'function') {
                         openRegistrazioniInBrowseMode();
@@ -500,6 +502,7 @@ async function handleSonyAudioSelection(event) {
                 processedAudioFiles.push(`${file.name}_${file.size}`);
                 saveData();
                 successCount++;
+                if (window.CortexVoice) CortexVoice.fromTranscript(transcribedText, { src: 'recorder', name: file.name, at: new Date(file.lastModified || Date.now()).toISOString() });
             }
         } catch (err) {
             if (typeof showToast === 'function') showToast(`[ERROR ${file.name}] ${err.message}`);

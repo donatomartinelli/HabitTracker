@@ -210,7 +210,7 @@ const ALL_STORAGE_KEYS = [
     'tracker_category_order', 'tracker_references', 'ref_toggles',
     'tracker_ephemeral', 'tracker_general_todo', 'tracker_planner_exceptions',
     'tracker_focus_logs', 'tracker_daily_priorities',
-    'm_balance', 'm_trans', 'm_rec', 'm_wish', 'm_vaults', 'm_categories', 'm_bank', 'm_cat_rules', 'm_budgets',
+    'm_balance', 'm_trans', 'm_rec', 'm_wish', 'm_vaults', 'm_categories', 'm_bank', 'm_cat_rules', 'm_budgets', 'cortex_voice_inbox',
     'tracker_gym_next', 'tracker_gym_weights', 'gym_start_date', 'gym_end_date',
     'tracker_diet_data', 'tracker_diet_rules', 'tracker_gym_plan', 'tracker_gym_routine', 'tracker_food_db', 'tracker_body_logs',
     'tracker_uni_data',
@@ -384,6 +384,9 @@ let mCatRules = safeJsonParse(cortexStore.getItem('m_cat_rules'), []);
 if (!Array.isArray(mCatRules)) mCatRules = [];
 // Monthly spending limit per category: { category: euros }
 let mBudgets = safeJsonParse(cortexStore.getItem('m_budgets'), {});
+// Voice notes and the actions Cortex proposes from them (js/modules/voice.js)
+let voiceInbox = safeJsonParse(cortexStore.getItem('cortex_voice_inbox'), []);
+if (!Array.isArray(voiceInbox)) voiceInbox = [];
 if (!mBudgets || typeof mBudgets !== 'object' || Array.isArray(mBudgets)) mBudgets = {};
 // University fees get their own category, except on a fresh install (added when the uni module is used)
 if (!CORTEX_STARTER_USER && !mCategories.includes('Tasse Uni')) mCategories.push('Tasse Uni');

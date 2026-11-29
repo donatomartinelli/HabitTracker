@@ -91,6 +91,7 @@
 
         <div class="header-right">
             <button type="button" class="hdr-icon glass-toggle" data-glass-toggle onclick="toggleTransparent()" aria-label="Transparent window" title="Transparent (T)" hidden>◐</button>
+            <button type="button" class="hdr-icon vx-hdr" data-voice-rec onclick="window.CortexVoice && CortexVoice.toggle()" aria-label="Record a voice note" title="Record a voice note (Alt+Shift+R on the computer)"><span data-voice-label>●</span></button>
             <button id="btn-cloud-sync-hdr" class="hdr-icon" onclick="triggerManualCloudSync()" aria-label="Sync now">☁</button>
             <button id="btn-settings-app" class="hdr-icon" onclick="openSettingsModal()" aria-label="Settings" title="Settings">⚙</button>
             <span class="hdr-win-controls">
@@ -198,6 +199,7 @@
         <!-- 0. TODAY (schermata principale, js/modules/today.js) -->
         <div id="module-today" class="module-container"></div>
         <div id="module-review" class="module-container"></div>
+        <div id="module-voice" class="module-container"></div>
 
         <!-- 1. CALENDAR & SOTTO-MODULI (cal_grid, cal_agenda) -->
         <div id="module-calendar" class="module-container">

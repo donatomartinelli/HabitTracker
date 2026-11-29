@@ -100,7 +100,9 @@
             try { await Notification.requestPermission(); } catch (e) { /* old browsers */ }
             return webState();
         },
-        test: () => system('Cortex', 'Notifications are on: this is how a reminder looks.', 'test')
+        test: () => system('Cortex', 'Notifications are on: this is how a reminder looks.', 'test'),
+        // others (js/modules/voice.js): a notification if they are on for this device
+        notify: (title, body, tag) => (enabled() ? system(title, body, tag) : Promise.resolve(false))
     };
     window.addEventListener('DOMContentLoaded', () => {
         setTimeout(checkWindows, 5000);

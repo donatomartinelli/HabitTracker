@@ -11,7 +11,7 @@
 // so every module keeps working unchanged.
 
 const NAV_SECTIONS = {
-    today:  { label: 'Today',  tabs: [{ key: 'today', label: 'Overview' }, { key: 'tasks', label: 'Tasks' }, { key: 'review', label: 'Weekly review' }] },
+    today:  { label: 'Today',  tabs: [{ key: 'today', label: 'Overview' }, { key: 'tasks', label: 'Tasks' }, { key: 'voice', label: 'Voice' }, { key: 'review', label: 'Weekly review' }] },
     plan:   { label: 'Plan',   tabs: [{ key: 'plan', label: 'Day' }, { key: 'planner', label: 'Week' }, { key: 'calendar', label: 'Calendar' }] },
     notes:  { label: 'Notes',  tabs: [{ key: 'notes', label: 'Notes' }] },
     study:  { label: 'Study',  tabs: [{ key: 'uni', label: 'University' }, { key: 'math', label: 'Math' }] },
@@ -48,6 +48,7 @@ function shortModuleName(key) {
 // ------------------------------------------------------------------
 const MODULES_KEY = 'cortex_modules';
 const OPTIONAL_MODULES = [
+    { key: 'voice', section: 'today', label: 'Voice notes', desc: 'Record, Cortex transcribes and proposes tasks, events, expenses to add' },
     { key: 'plan', section: 'plan', label: 'Day plan', desc: 'Timeline of your day with fixed blocks and routines' },
     { key: 'planner', section: 'plan', label: 'Week planner', desc: 'Seven days side by side, with ghost layers' },
     { key: 'calendar', section: 'plan', label: 'Calendar', desc: 'Month grid and events' },

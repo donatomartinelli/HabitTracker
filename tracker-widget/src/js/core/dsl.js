@@ -1288,10 +1288,15 @@ function executeTerminalCommand(raw) {
         let rawDesc = m[2].trim();
         let category = 'Generale';
 
-        const catMatch = rawDesc.match(/#([a-zA-Z0-9_À-ÿ]+)/);
+        const catMatch = rawDesc.match(/#([a-zA-Z0-9_À-ÿ&]+)/);
         if (catMatch) {
             category = catMatch[1].charAt(0).toUpperCase() + catMatch[1].slice(1);
             rawDesc = rawDesc.replace(catMatch[0], '').trim();
+            // #Ristoranti_e_bar → your "Ristoranti e bar" (categories with spaces)
+            const spaced = catMatch[1].replace(/_/g, ' ').toLowerCase();
+            const own = (typeof mCategories !== 'undefined' ? mCategories : []).find(c => c.toLowerCase() === spaced);
+            if (own) category = own;
+            else if (catMatch[1].includes('_')) category = catMatch[1].replace(/_/g, ' ');
         }
 
         const desc = rawDesc || category;
