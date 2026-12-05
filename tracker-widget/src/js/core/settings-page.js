@@ -303,6 +303,9 @@
                    ${row('Saved conflicts', 'When two devices changed the same thing, the newest wins and the other is kept here.', button('Show', 'data-act="conflicts"'))}`
                 : row('Not signed in', 'Sign in with your email to keep Cortex in sync on your laptop, phone and desktop app. No password.', button('Sign in', 'data-act="account"', 'is-primary')))}
             ${signed ? group('Your devices', '<div class="cx-devices" data-devices></div>', 'Data syncs on all of them; how each one looks is its own (Appearance).') : ''}
+            ${group('Calendars', row('Apple Calendar and others', esc(window.CortexApple && CortexApple.state().on
+                ? `Apple Calendar: on${CortexApple.state().lastSync ? '' : ' (first sync pending)'}${CortexApple.state().lastError ? ' · ' + CortexApple.state().lastError : ''}`
+                : 'Everything timed in Cortex on your iPhone and Watch with its alerts, and changes made there back in Cortex. Google and Outlook by address.'), button('Open', 'data-act="calendars"')))}
             <details class="cx-details" ${gistOn ? 'open' : ''}>
                 <summary>Advanced: sync through a private GitHub Gist</summary>
                 <div class="cx-group-body">
@@ -539,6 +542,7 @@
             else if (a === 'account') { close(); if (typeof openAccountPanel === 'function') openAccountPanel(); }
             else if (a === 'sync') { if (typeof triggerManualCloudSync === 'function') triggerManualCloudSync(); setTimeout(render, 1500); }
             else if (a === 'conflicts') { close(); if (typeof showSyncConflictsModal === 'function') showSyncConflictsModal(); }
+            else if (a === 'calendars') { close(); if (typeof openCalendarConnect === 'function') openCalendarConnect(); }
             else if (a === 'notes-md') { (window.exportNotesMarkdown || (typeof exportNotesMarkdown === 'function' ? exportNotesMarkdown : null))?.(); }
             else if (a === 'feedback') { close(); if (typeof openFeedback === 'function') openFeedback(); }
             else if (a === 'notify-allow') { if (window.CortexReminders) CortexReminders.allow().then(render); }

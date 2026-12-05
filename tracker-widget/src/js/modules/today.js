@@ -100,7 +100,7 @@
             t.timeWindows.forEach(w => {
                 if (w && w.days && w.days.includes(dayIdx) && w.start && w.end) {
                     if (typeof plannerExceptions !== 'undefined' && plannerExceptions[`${t.id}_${todayStr}_${w.start}`]) return;
-                    blocks.push({ start: toMins(w.start), end: toMins(w.end), title: t.title, color: t.color, kind: 'task' });
+                    blocks.push({ start: toMins(w.start), end: toMins(w.end), title: taskTitleOn(t, todayStr), color: t.color, kind: 'task' });
                 }
             });
         });
@@ -544,7 +544,7 @@
             });
         });
         root.querySelector('[data-gym-done]')?.addEventListener('click', () => {
-            if (typeof openGymWorkoutReviewModal === 'function') openGymWorkoutReviewModal(todayStr, nextWorkoutDay);
+            if (typeof openGymWorkoutReviewModal === 'function') openGymWorkoutReviewModal(todayStr);
         });
         root.querySelectorAll('[data-now-study]').forEach(el => el.addEventListener('click', () => {
             if (window.CortexStudy) { CortexStudy.startWindow(todayStr, el.dataset.nowStudy); renderTodayModule(); }
@@ -552,6 +552,7 @@
         // Study card + timeline window headers; meal card + timeline meals
         if (window.CortexStudy) CortexStudy.bindTodayCard(root, todayStr);
         if (window.CortexMeals) CortexMeals.bindTodayCard(root, todayStr);
+        if (window.CortexReading) CortexReading.bindToday(root);
     }
 
     // ------------------------------------------------------------------
@@ -598,13 +599,19 @@
             rows.push(`
                 <div class="today-link ${gym.done ? 'is-done' : ''}">
                     <span class="today-link-kind">GYM</span>
-                    <span class="today-link-main">${esc(gym.label)}<span class="dim"> · ${gym.exercises} exercises</span></span>
+                    <span class="today-link-main">${esc(gym.label)}<span class="dim">${gym.time ? ` · ${esc(gym.time.start)}–${esc(gym.time.end)}` : ''} · ${gym.exercises} exercises</span></span>
                     <span class="today-link-actions">
                         ${gym.done ? '<span class="dim">done ✓</span>' : `
                             <button type="button" class="ghost-btn" data-nav="health" data-tab="gym">Open</button>
                             <button type="button" class="btn btn-sm" data-gym-done>[DONE]</button>`}
                     </span>
                 </div>`);
+        }
+
+        // Reading: where you stopped last night (js/modules/reading.js)
+        if (window.CortexReading) {
+            const rd = CortexReading.todayRowHtml();
+            if (rd) rows.push(rd);
         }
 
         // Study (nearest appeals)
@@ -753,7 +760,9 @@
         if (document.getElementById('study-editor') || document.getElementById('meal-sheet')) return;
         const running = typeof focusPlaylist !== 'undefined' && focusPlaylist.length > 0 && currentPlaylistIndex < focusPlaylist.length;
         const m = new Date().getMinutes();
-        const typing = document.activeElement && document.activeElement.id === 'today-add-input';
+        // never redraw under what you are typing (the to-do box, the page you reached last night…)
+        const ae = document.activeElement;
+        const typing = Boolean(ae && (ae.id === 'today-add-input' || (el.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))));
         if (running) {
             const ok = liveTick(el);
             if ((!ok || m !== lastMinute) && !typing) { lastMinute = m; renderTodayModule(); }

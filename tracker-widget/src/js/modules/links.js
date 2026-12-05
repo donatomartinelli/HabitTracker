@@ -145,13 +145,14 @@
     // Gym → Today
     // ------------------------------------------------------------------
     function getTodayGym() {
-        if (typeof isGymTrainingScheduledOnDate !== 'function' || !isGymTrainingScheduledOnDate(todayStr)) return null;
-        const day = typeof nextWorkoutDay !== 'undefined' ? nextWorkoutDay : 1;
-        const info = typeof getSplitDayMusclesInfo === 'function' ? getSplitDayMusclesInfo(day) : { acronym: `S${day}`, fullLabel: `Split ${day}` };
+        if (typeof gymInfoOn !== 'function') return null;
+        const g = gymInfoOn(todayStr);
+        if (!g) return null;
+        const day = g.split;
+        const info = getSplitDayMusclesInfo(day);
         const exercises = (typeof gymPlan !== 'undefined' && Array.isArray(gymPlan[day])) ? gymPlan[day].length : 0;
-        const gymTask = (typeof templates !== 'undefined' ? templates : []).find(t => typeof isGymRoutineTask === 'function' && isGymRoutineTask(t));
-        const done = !!(gymTask && logs[todayStr] && logs[todayStr][gymTask.id] && logs[todayStr][gymTask.id].some(Boolean));
-        return { day, label: info.fullLabel || info.acronym, acronym: info.acronym, exercises, done };
+        const time = typeof gymTimeOn === 'function' ? gymTimeOn(todayStr) : null;
+        return { day, label: `${info.letter} · ${info.name}`, acronym: info.acronym, exercises, done: g.status === 'done', time };
     }
 
     // ------------------------------------------------------------------

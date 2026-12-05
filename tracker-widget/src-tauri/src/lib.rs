@@ -353,6 +353,58 @@ mod bank {
     }
 }
 
+// APPLE CALENDAR (js/core/apple-calendar.js): your Apple ID and an app-specific password for iCloud
+// calendars (CalDAV). Like the bank key they stay in Cortex's own folder on this computer, never in the
+// synced data. The page reaches caldav.icloud.com through tauri-plugin-http (capabilities: *.icloud.com).
+mod apple {
+    use serde::{Deserialize, Serialize};
+    use std::fs;
+    use std::path::PathBuf;
+    use tauri::{AppHandle, Manager};
+
+    #[derive(Serialize, Deserialize)]
+    pub struct AppleCred {
+        pub apple_id: String,
+        pub password: String,
+    }
+
+    fn file(app: &AppHandle) -> Result<PathBuf, String> {
+        let d = app.path().app_config_dir().map_err(|e| e.to_string())?.join("apple");
+        fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+        Ok(d.join("icloud.json"))
+    }
+
+    #[tauri::command]
+    pub fn apple_cred_load(app: AppHandle) -> Result<Option<AppleCred>, String> {
+        let f = file(&app)?;
+        let raw = match fs::read_to_string(&f) {
+            Ok(r) => r,
+            Err(_) => return Ok(None),
+        };
+        match serde_json::from_str::<AppleCred>(&raw) {
+            Ok(c) if !c.apple_id.trim().is_empty() && !c.password.trim().is_empty() => Ok(Some(c)),
+            _ => Ok(None),
+        }
+    }
+
+    #[tauri::command]
+    pub fn apple_cred_save(app: AppHandle, apple_id: String, password: String) -> Result<(), String> {
+        let apple_id = apple_id.trim().to_string();
+        let password = password.trim().to_string();
+        if !apple_id.contains('@') || password.len() < 16 {
+            return Err("Apple ID or app-specific password missing".into());
+        }
+        let raw = serde_json::to_string(&AppleCred { apple_id, password }).map_err(|e| e.to_string())?;
+        fs::write(file(&app)?, raw).map_err(|e| e.to_string())
+    }
+
+    #[tauri::command]
+    pub fn apple_cred_forget(app: AppHandle) -> Result<(), String> {
+        let _ = fs::remove_file(file(&app)?);
+        Ok(())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -372,14 +424,18 @@ pub fn run() {
         // Shortcuts that work from any app (HUD, timer, ghost HUD) and system notifications: js/core/desktop.js
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
-        // Requests to the bank service (no browser CORS here); only api.enablebanking.com is allowed (capabilities)
+        // Requests to the bank service and to iCloud calendars (no browser CORS here); only
+        // api.enablebanking.com and *.icloud.com are allowed (capabilities/default.json)
         .plugin(tauri_plugin_http::init())
         .invoke_handler(tauri::generate_handler![
             poll_and_move_sony_audio,
             bank::bank_key_load,
             bank::bank_key_import,
             bank::bank_key_forget,
-            bank::bank_auth_window
+            bank::bank_auth_window,
+            apple::apple_cred_load,
+            apple::apple_cred_save,
+            apple::apple_cred_forget
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

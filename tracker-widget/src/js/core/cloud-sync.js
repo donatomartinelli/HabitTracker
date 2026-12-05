@@ -254,6 +254,9 @@ function buildFullCortexCloudPayload(timestampMs) {
             gymRoutine: typeof gymRoutine !== 'undefined' ? gymRoutine : {},
             gymStartDate: typeof gymStartDate !== 'undefined' ? gymStartDate : '',
             gymEndDate: typeof gymEndDate !== 'undefined' ? gymEndDate : '',
+            gymSessions: typeof gymSessions !== 'undefined' ? gymSessions : {},
+            readingData: typeof readingData !== 'undefined' ? readingData : {},
+            appleSync: typeof appleSync !== 'undefined' ? appleSync : {},
             uniData: typeof uniData !== 'undefined' ? uniData : {},
             mathHubState: typeof mathHubState !== 'undefined' ? mathHubState : {},
             mentalMathWeights: typeof mentalMathWeights !== 'undefined' ? mentalMathWeights : {},
@@ -332,6 +335,15 @@ function applyFullCortexCloudPayload(payloadObj) {
         if (d.gymRoutine && typeof d.gymRoutine === 'object') gymRoutine = d.gymRoutine;
         if (typeof d.gymStartDate === 'string') gymStartDate = d.gymStartDate;
         if (typeof d.gymEndDate === 'string') gymEndDate = d.gymEndDate;
+        if (d.gymSessions && typeof d.gymSessions === 'object' && !Array.isArray(d.gymSessions)) gymSessions = d.gymSessions;
+        if (d.readingData && typeof d.readingData === 'object' && !Array.isArray(d.readingData) && typeof normalizeReadingData === 'function') {
+            readingData = normalizeReadingData(d.readingData);
+            cortexStore.setItem('tracker_reading', JSON.stringify(readingData));
+        }
+        if (d.appleSync && typeof d.appleSync === 'object' && !Array.isArray(d.appleSync)) {
+            appleSync = d.appleSync;
+            cortexStore.setItem('cortex_apple_sync', JSON.stringify(appleSync));
+        }
 
         if (d.uniData && typeof d.uniData === 'object') uniData = d.uniData;
         if (d.mathHubState && typeof d.mathHubState === 'object' && Object.keys(d.mathHubState).length) mathHubState = d.mathHubState;
@@ -399,7 +411,7 @@ function rerenderAllAfterSync() {
     const calls = [
         'refreshActivePanesInPlace', 'renderTasks', 'renderCalendar', 'renderWeeklyPlanner',
         'renderDayPlannerModule', 'renderDiet', 'renderGymDashboard', 'renderMoneyDashboard',
-        'renderUniDashboard', 'renderNoteCategories', 'syncMobileModeUI', 'renderTodayModule',
+        'renderUniDashboard', 'renderNoteCategories', 'syncMobileModeUI', 'renderTodayModule', 'renderReadingModule',
         'updateWorkspaceDropdownUI', 'updateExternalBridgeSettingsUI'
     ];
     for (const fn of calls) {
@@ -464,7 +476,8 @@ const SYNC_SECTION_LABELS = {
     mRecurring: 'Bills', mWishlist: 'Wishlist', mVaults: 'Piggy banks', mCategories: 'Spending categories',
     mBank: 'Bank connection', mCatRules: 'Category rules', mBudgets: 'Budgets', voiceInbox: 'Voice notes',
     savedGymWeights: 'Gym weights', dietData: 'Diet', dietRules: 'Diet rules', foodDb: 'Foods',
-    bodyLogs: 'Body weight', gymPlan: 'Gym plan', gymRoutine: 'Gym routine', uniData: 'University',
+    bodyLogs: 'Body weight', gymPlan: 'Gym plan', gymRoutine: 'Gym routine', gymSessions: 'Workouts', uniData: 'University',
+    readingData: 'Reading', appleSync: 'Apple Calendar',
     mathHubState: 'Math', workspacePresets: 'Saved views', customAliases: 'Custom commands',
     nlLearning: 'Command bar learning'
 };
@@ -897,7 +910,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const linkedFromHash = checkUrlHashForMagicSyncSetup();
 
     // Ogni funzione di salvataggio segnala la modifica alla sincronizzazione
-    ['saveData', 'saveMoneyData', 'saveHealthData', 'saveUniData', 'saveWorkspaceState', 'saveCustomAliases'].forEach(fnName => {
+    ['saveData', 'saveMoneyData', 'saveHealthData', 'saveUniData', 'saveWorkspaceState', 'saveCustomAliases', 'saveReadingData', 'saveAppleSync'].forEach(fnName => {
         const origFn = window[fnName];
         if (typeof origFn === 'function' && !origFn.__cortexSyncWrapped) {
             const wrapped = function (...args) {

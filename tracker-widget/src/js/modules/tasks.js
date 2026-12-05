@@ -63,9 +63,14 @@ function toggleTask(templateId, instanceIndex) {
 
     const wasChecked = Boolean(logs[selectedDateStr][templateId][instanceIndex]);
 
-    if (!wasChecked && typeof isGymRoutineTask === 'function' && isGymRoutineTask(targetTemplate)) {
-        if (typeof openGymWorkoutReviewModal === 'function') {
-            openGymWorkoutReviewModal(selectedDateStr, nextWorkoutDay);
+    if (typeof isGymRoutineTask === 'function' && isGymRoutineTask(targetTemplate)) {
+        // Ticking the gym opens the workout log (which split, which weights); un-ticking undoes it
+        if (!wasChecked && typeof openGymWorkoutReviewModal === 'function') {
+            openGymWorkoutReviewModal(selectedDateStr);
+            return;
+        }
+        if (wasChecked && typeof gymMarkNotDone === 'function') {
+            gymMarkNotDone(selectedDateStr);
             return;
         }
     }
@@ -1473,7 +1478,7 @@ function renderTasks() {
             timed.push({
                 start: tvMin(tw.start),
                 el: tvRow({
-                    color: t.color, time: `${tw.start}–${tw.end}`, title: t.title, done,
+                    color: t.color, time: `${tw.start}–${tw.end}`, title: taskTitleOn(t, date), done,
                     sub: `<span class="tv-kind">${tvEsc(t.category || '')}</span>`,
                     meta: inst > 1 ? `${ticks}/${inst}` : '',
                     check: { checked: done, partial: !done && ticks > 0, onClick: () => toggleTaskSmart(t.id, date) },
@@ -1497,7 +1502,7 @@ function renderTasks() {
             timed.push({
                 start: tvMin(b.start),
                 el: tvRow({
-                    color: tpl.color, time: `${b.start}–${b.end}`, title: tpl.title, done,
+                    color: tpl.color, time: `${b.start}–${b.end}`, title: taskTitleOn(tpl, date), done,
                     sub: `<span class="tv-kind">${tvEsc(tpl.category || '')} · moved</span>`,
                     check: { checked: done, partial: !done && ticks > 0, onClick: () => toggleTaskSmart(tpl.id, date) }
                 })
@@ -2859,7 +2864,7 @@ function renderDayPlannerTimelineCanvas(targetDate) {
                     timelineBlocks.push({
                         kind: 'fixed_task',
                         id: t.id,
-                        title: t.title,
+                        title: taskTitleOn(t, targetDate),
                         category: t.category,
                         color: t.color || '#ffffff',
                         start: tw.start,

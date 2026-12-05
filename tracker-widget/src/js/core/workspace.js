@@ -284,6 +284,14 @@ const dashboardModules = {
             else if (typeof renderUniDashboard === 'function') renderUniDashboard();
         }
     },
+    // 12. READING (js/modules/reading.js)
+    'reading': {
+        name: 'Reading',
+        id: 'module-reading',
+        minW: () => 260,
+        minH: () => 200,
+        render: () => { if (typeof renderReadingModule === 'function') renderReadingModule(); }
+    },
     // 11. MATH-HUB & SUB-MODULES
     'math': {
         name: 'Math-Hub',
@@ -295,7 +303,7 @@ const dashboardModules = {
 };
 
 // Aggiungi 'math' in queste due liste
-const PRIMARY_MODULE_KEYS = ['calendar', 'tasks', 'notes', 'planner', 'plan', 'diet', 'gym', 'money', 'streak', 'uni', 'math'];
+const PRIMARY_MODULE_KEYS = ['calendar', 'tasks', 'notes', 'planner', 'plan', 'diet', 'gym', 'money', 'streak', 'uni', 'math', 'reading'];
 const ALL_MODULE_KEYS = Object.keys(dashboardModules); // Se math è in dashboardModules, viene pescato da qui.
 
 // Assicurati che math sia nel dizionario dei sotto-moduli
@@ -310,7 +318,8 @@ const MACRO_SUBMODULES_MAP = {
     'money':    ['m_summary', 'm_tx', 'm_analytics', 'm_vaults', 'm_chart', 'm_bills', 'm_incubator'],
     'streak':   ['streak_grid', 'streak_ledger'],
     'uni':      ['uni_roadmap', 'uni_lectures', 'uni_appeals', 'uni_libretto'],
-    'math':     ['math'] // <-- AGGIUNGI QUESTO
+    'math':     ['math'],
+    'reading':  ['reading']
 };
 
 let macroDefaultTrees = safeJsonParse(cortexStore.getItem('tracker_macro_default_trees'), {});
@@ -1768,6 +1777,10 @@ function resolveModuleKeyFromText(rawText) {
         'browse': 'notes_browse',
         'notes graph': 'notes_graph',
         'graph': 'notes_graph',
+        'reading': 'reading',
+        'books': 'reading',
+        'libri': 'reading',
+        'lettura': 'reading',
         'math': 'math', // <-- Aggiungi
         'drill': 'math', // <-- Aggiungi
         'problems': 'math' // <-- Aggiungi

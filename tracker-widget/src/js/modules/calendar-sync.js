@@ -317,8 +317,9 @@ async function refreshCalendarFeeds({ manual = false } = {}) {
 
 function explainImportedEvent(ev) {
     const feed = calendarFeeds.find(f => f.id === ev.extFeed);
+    const apple = window.CortexApple ? CortexApple.sourceName(ev.extFeed) : '';
     if (typeof showToast === 'function') {
-        showToast(`[CALENDAR] "${ev.title}" comes from ${feed ? feed.name : 'another calendar'}. Change it there; Cortex updates within 30 minutes.`);
+        showToast(`[CALENDAR] "${ev.title}" comes from ${feed ? feed.name : (apple || 'another calendar')}. Change it there; Cortex updates within ${apple ? '10' : '30'} minutes.`);
     }
 }
 
@@ -406,8 +407,10 @@ function renderCalendarConnect() {
                 <button type="button" class="hdr-icon" data-close aria-label="Close">×</button>
             </div>
 
+            ${window.CortexApple ? CortexApple.panelHtml() : ''}
+
             <div class="modules-group">
-                <div class="modules-group-title">1 · Show your calendars in Cortex</div>
+                <div class="modules-group-title">Other calendars in Cortex (Google, Outlook…) by address</div>
                 ${feedsHtml}
                 <details class="cal-help">
                     <summary>Where do I find the address?</summary>
@@ -428,16 +431,17 @@ function renderCalendarConnect() {
                     <button type="button" class="btn btn-primary btn-sm" data-act="add">[CONNECT]</button>
                     ${calendarFeeds.length ? '<button type="button" class="btn btn-sm" data-act="refresh">[REFRESH NOW]</button>' : ''}
                 </div>
-                <p class="account-note">Read-only: to change those events, use Google or Apple. Cortex re-reads them every 30 minutes.</p>
+                <p class="account-note">Read-only: to change those events, use Google or Outlook. Cortex re-reads them every 30 minutes. For iCloud calendars use Apple Calendar above (private, no public link).</p>
             </div>
 
             <div class="modules-group">
-                <div class="modules-group-title">2 · Show Cortex events in Google or Apple</div>
+                <div class="modules-group-title">Cortex events in Google Calendar (by link, one-way)</div>
                 ${outHtml}
             </div>
         </div>`;
 
     const act = (n) => wrap.querySelector(`[data-act="${n}"]`);
+    if (window.CortexApple) CortexApple.bindPanel(wrap);
     act('add')?.addEventListener('click', addCalendarFeedFromPanel);
     wrap.querySelector('#cal-feed-url')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') addCalendarFeedFromPanel(); });
     act('refresh')?.addEventListener('click', () => refreshCalendarFeeds({ manual: true }));
@@ -510,3 +514,4 @@ window.refreshCalendarFeeds = refreshCalendarFeeds;
 window.applyCalendarFeeds = applyCalendarFeeds;
 window.explainImportedEvent = explainImportedEvent;
 window.__cortexIcs = { parseIcs, icsToCortexEvents, expandIcsEvent }; // for tests
+window.__cortexZoned = zonedToDate;   // js/core/apple-caldav.js reads iPhone events with a time zone

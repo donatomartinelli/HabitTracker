@@ -14,7 +14,7 @@ const NAV_SECTIONS = {
     today:  { label: 'Today',  tabs: [{ key: 'today', label: 'Overview' }, { key: 'tasks', label: 'Tasks' }, { key: 'voice', label: 'Voice' }, { key: 'review', label: 'Weekly review' }] },
     plan:   { label: 'Plan',   tabs: [{ key: 'plan', label: 'Day' }, { key: 'planner', label: 'Week' }, { key: 'calendar', label: 'Calendar' }] },
     notes:  { label: 'Notes',  tabs: [{ key: 'notes', label: 'Notes' }] },
-    study:  { label: 'Study',  tabs: [{ key: 'uni', label: 'University' }, { key: 'math', label: 'Math' }] },
+    study:  { label: 'Study',  tabs: [{ key: 'uni', label: 'University' }, { key: 'math', label: 'Math' }, { key: 'reading', label: 'Reading' }] },
     money:  { label: 'Money',  tabs: [{ key: 'money', label: 'Money' }] },
     health: { label: 'Health', tabs: [{ key: 'gym', label: 'Gym' }, { key: 'diet', label: 'Diet' }, { key: 'streak', label: 'Streak' }] }
 };
@@ -55,6 +55,7 @@ const OPTIONAL_MODULES = [
     { key: 'notes', section: 'notes', label: 'Notes', desc: 'Folders, quick capture, voice notes' },
     { key: 'uni', section: 'study', label: 'University', desc: 'Exams, credits, exam dates, study pace' },
     { key: 'math', section: 'study', label: 'Math practice', desc: 'Problem sets and mental math drills' },
+    { key: 'reading', section: 'study', label: 'Reading', desc: 'The book you are reading, pages per night, reading goals' },
     { key: 'money', section: 'money', label: 'Money', desc: 'Your bank balance and movements, piggy banks, spending analysis, subscriptions' },
     { key: 'gym', section: 'health', label: 'Gym', desc: 'Workout splits and progressive weights' },
     { key: 'diet', section: 'health', label: 'Diet', desc: 'Meals, macros and body weight' },
@@ -531,7 +532,7 @@ function toggleMoreSheet() {
     if (!sheet.hidden) { closeMoreSheet(); return; }
     const item = (attrs, label, hint = '') =>
         `<button type="button" class="more-item" ${attrs}><span>${label}</span>${hint ? `<span class="dim">${hint}</span>` : ''}</button>`;
-    const hints = { plan: 'Day · week · calendar', notes: 'Folders · voice notes', study: 'University · math', money: 'Balance · bills', health: 'Gym · diet · streak' };
+    const hints = { plan: 'Day · week · calendar', notes: 'Folders · voice notes', study: 'University · math · reading', money: 'Balance · bills', health: 'Gym · diet · streak' };
     const inMore = visibleSections().filter(k => k !== 'today').slice(2);
     sheet.innerHTML = `
         <div class="more-panel" role="dialog" aria-label="More">

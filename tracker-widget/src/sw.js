@@ -9,7 +9,7 @@
 // IMPORTANTE: quando aggiungi un nuovo file JS/CSS all'app, aggiungilo anche qui
 // e aumenta il numero di CACHE_NAME.
 
-const CACHE_NAME = 'cortex-os-cache-v38';
+const CACHE_NAME = 'cortex-os-cache-v39';
 
 const CORE_ASSETS = [
     './',
@@ -45,6 +45,8 @@ const CORE_ASSETS = [
     './js/core/desktop.js',
     './js/core/reminders.js',
     './js/core/bank.js',
+    './js/core/apple-caldav.js',
+    './js/core/apple-calendar.js',
     './js/core/workspace.js',
     './js/core/dsl.js',
     './js/core/nl-parser.js',
@@ -70,6 +72,7 @@ const CORE_ASSETS = [
     './js/modules/uni.js',
     './js/modules/math.js',
     './js/modules/links.js',
+    './js/modules/reading.js',
     './js/modules/today.js',
     './js/modules/review.js',
     './js/modules/voice.js',

@@ -217,7 +217,7 @@ const ALL_STORAGE_KEYS = [
     'tracker_gemini_key', 'tracker_gemini_audio_key', 'tracker_processed_audio', 'tracker_extracted_notes',
     'tracker_opacity', 'tracker_red_mode', 'tracker_layout_tree', 'tracker_workspace_presets', 'tracker_startup_view',
     'tracker_custom_aliases', 'tracker_routines', 'tracker_routine_logs', 'tracker_nl_learning',
-    'tracker_study_plans', 'tracker_diet_logs'
+    'tracker_study_plans', 'tracker_diet_logs', 'tracker_gym_sessions', 'tracker_reading', 'cortex_apple_sync'
 ];
 
 function safeJsonParse(rawStr, fallbackVal) {
@@ -402,6 +402,43 @@ let gymPlan = safeJsonParse(cortexStore.getItem('tracker_gym_plan'), DEFAULT_GYM
 let gymRoutine = Object.assign({}, DEFAULT_GYM_ROUTINE, safeJsonParse(cortexStore.getItem('tracker_gym_routine'), {}));
 let foodDb = safeJsonParse(cortexStore.getItem('tracker_food_db'), DEFAULT_FOOD_DB);
 let bodyLogs = safeJsonParse(cortexStore.getItem('tracker_body_logs'), []);
+// Every workout, by day (js/modules/gym.js): { 'YYYY-MM-DD': { split, done, at, ex: { exId: { kg: [], reps } }, extra } }
+// The split of each future day is worked out from these and the weekly schedule, never stored.
+let gymSessions = safeJsonParse(cortexStore.getItem('tracker_gym_sessions'), {});
+if (!gymSessions || typeof gymSessions !== 'object' || Array.isArray(gymSessions)) gymSessions = {};
+
+// Reading (js/modules/reading.js): books, pages read per day, goals
+const DEFAULT_READING_DATA = { books: [], log: {}, goal: { pagesPerDay: 20, booksPerYear: 0, time: '', minutes: 30 } };
+function normalizeReadingData(v) {
+    const r = (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+    return {
+        books: Array.isArray(r.books) ? r.books.filter(b => b && b.id) : [],
+        log: (r.log && typeof r.log === 'object' && !Array.isArray(r.log)) ? r.log : {},
+        goal: Object.assign({}, DEFAULT_READING_DATA.goal, (r.goal && typeof r.goal === 'object') ? r.goal : {})
+    };
+}
+let readingData = normalizeReadingData(safeJsonParse(cortexStore.getItem('tracker_reading'), DEFAULT_READING_DATA));
+
+function saveReadingData() {
+    persistKeysMap({ 'tracker_reading': readingData });
+}
+
+// Apple Calendar (js/core/apple-calendar.js): what goes to iCloud and how. The Apple ID password
+// never lives here: the desktop app keeps it in its own folder (src-tauri/src/lib.rs).
+let appleSync = safeJsonParse(cortexStore.getItem('cortex_apple_sync'), {});
+if (!appleSync || typeof appleSync !== 'object' || Array.isArray(appleSync)) appleSync = {};
+
+function saveAppleSync() {
+    persistKeysMap({ 'cortex_apple_sync': appleSync });
+}
+
+// The title a recurring task shows on a given day: the gym says which workout it is
+function taskTitleOn(t, dateStr) {
+    if (t && typeof isGymRoutineTask === 'function' && isGymRoutineTask(t) && typeof gymTitleForDate === 'function') {
+        try { return gymTitleForDate(dateStr) || t.title; } catch (e) { return t.title; }
+    }
+    return t ? t.title : '';
+}
 
 // University
 let uniData = Object.assign({}, DEFAULT_UNI_DATA, safeJsonParse(cortexStore.getItem('tracker_uni_data'), {}));
@@ -502,7 +539,8 @@ function saveHealthData() {
         'tracker_gym_routine': gymRoutine,
         'tracker_food_db': foodDb,
         'tracker_body_logs': bodyLogs,
-        'tracker_diet_logs': dietLogs
+        'tracker_diet_logs': dietLogs,
+        'tracker_gym_sessions': gymSessions
     });
 }
 
@@ -715,7 +753,10 @@ function buildBackupObject() {
         'tracker_routines': JSON.stringify(routinesData),
         'tracker_routine_logs': JSON.stringify(routineLogs),
         'tracker_study_plans': JSON.stringify(studyPlans),
-        'tracker_diet_logs': JSON.stringify(dietLogs)
+        'tracker_diet_logs': JSON.stringify(dietLogs),
+        'tracker_gym_sessions': JSON.stringify(gymSessions),
+        'tracker_reading': JSON.stringify(readingData),
+        'cortex_apple_sync': JSON.stringify(appleSync)
     };
 }
 
@@ -808,7 +849,9 @@ function captureCurrentStateSnapshotString() {
         studyPlans,
         dietLogs,
         foodDb,
-        gymRoutine
+        gymRoutine,
+        gymSessions,
+        readingData
     });
 }
 
@@ -901,12 +944,15 @@ function applyStateSnapshotString(snapStr) {
         if (s.dietLogs && typeof s.dietLogs === 'object') dietLogs = s.dietLogs;
         if (Array.isArray(s.foodDb)) foodDb = s.foodDb;
         if (s.gymRoutine && typeof s.gymRoutine === 'object') gymRoutine = s.gymRoutine;
+        if (s.gymSessions && typeof s.gymSessions === 'object') gymSessions = s.gymSessions;
+        if (s.readingData && typeof s.readingData === 'object') readingData = normalizeReadingData(s.readingData);
 
         lastCapturedSnapshotStr = snapStr;
         saveData();
         saveMoneyData();
         saveHealthData();
         saveUniData();
+        saveReadingData();
 
         // Aggiorna i moduli sul posto senza svuotare il DOM (zero lampo nero!)
         refreshActivePanesInPlace();
@@ -946,7 +992,7 @@ window.addEventListener('DOMContentLoaded', () => {
         lastCapturedSnapshotStr = captureCurrentStateSnapshotString();
     }, 300);
 
-    ['saveData', 'saveMoneyData', 'saveHealthData', 'saveUniData'].forEach(fnName => {
+    ['saveData', 'saveMoneyData', 'saveHealthData', 'saveUniData', 'saveReadingData'].forEach(fnName => {
         const origFn = window[fnName];
         if (typeof origFn === 'function') {
             window[fnName] = function(...args) {

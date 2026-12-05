@@ -272,6 +272,9 @@ function isValidDslCommand(raw) {
         case 'sony':
         case 'audio':
         case 'workout':
+        case 'read':
+        case 'letto':
+        case 'lettura':
         case 'swap':
         case 'settings':
         case 'cfg':
@@ -616,8 +619,8 @@ function getCommandPreview(raw) {
             return `[INSPECT DIET] Meals & macros for ${targetDate}`;
         }
         case 'gym':
-            if (rest.toLowerCase() === 'done') return `[GYM] Complete active workout (Day ${nextWorkoutDay})`;
-            return `[INSPECT GYM] Active Workout Split (Day ${nextWorkoutDay})`;
+            if (rest.toLowerCase() === 'done') return `[GYM] Log the workout of ${selectedDateStr}`;
+            return `[INSPECT GYM] Workout of ${selectedDateStr}`;
         case 'today':
         case 'oggi':
             return `[INSPECT] Schedule for TODAY (${todayStr})`;
@@ -703,7 +706,11 @@ function getCommandPreview(raw) {
             return `[FOCUS] Start ${freeMins}m free session${freeTitle ? ` on "${freeTitle}"` : ''}`;
         }
         case 'workout':
-            return `[GYM] Complete workout (Day ${nextWorkoutDay})`;
+            return `[GYM] Log the workout of ${selectedDateStr}`;
+        case 'read':
+        case 'letto':
+        case 'lettura':
+            return window.CortexReading ? CortexReading.describeCommand(rest) : '[READING]';
         case 'summon':
         case 'view':
         case 'show':
@@ -851,7 +858,7 @@ function renderInstantDietSummary(targetDateStr) {
 }
 
 function renderInstantGymSummary() {
-    const activeDay = nextWorkoutDay;
+    const activeDay = typeof gymSplitFor === 'function' ? gymSplitFor(selectedDateStr) : nextWorkoutDay;
     const list = gymPlan[activeDay] || [];
 
     let rowsHtml = '';
@@ -1121,10 +1128,15 @@ function executeTerminalCommand(raw) {
         return false;
     }
 
+    if (cmd === 'read' || cmd === 'letto' || cmd === 'lettura') {
+        if (typeof closeTerminal === 'function') closeTerminal();
+        return window.CortexReading ? CortexReading.fromCommand(rest) : false;
+    }
+
     if (cmd === 'workout' || (cmd === 'gym' && rest.toLowerCase() === 'done')) {
         if (typeof closeTerminal === 'function') closeTerminal();
         if (typeof openGymWorkoutReviewModal === 'function') {
-            openGymWorkoutReviewModal(selectedDateStr, nextWorkoutDay);
+            openGymWorkoutReviewModal(selectedDateStr);
             return true;
         }
         return false;

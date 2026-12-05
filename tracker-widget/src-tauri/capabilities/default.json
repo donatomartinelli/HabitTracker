@@ -34,6 +34,12 @@
       "allow": [
         {
           "url": "https://api.enablebanking.com/*"
+        },
+        {
+          "url": "https://caldav.icloud.com/*"
+        },
+        {
+          "url": "https://*.icloud.com/*"
         }
       ]
     }

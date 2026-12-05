@@ -408,7 +408,7 @@ function renderWeeklyPlanner() {
                             const height = Math.max(timeToPx(tw.end) - top, 7);
                             if (top + height > 0) {
                                 dayBlocks.push({
-                                    kind: 'task', id: t.id, title: t.title, category: t.category,
+                                    kind: 'task', id: t.id, title: taskTitleOn(t, loopDateStr), category: t.category,
                                     color: t.color || '#ffffff', start: tw.start, end: tw.end,
                                     top, height, bottom: top + height
                                 });
