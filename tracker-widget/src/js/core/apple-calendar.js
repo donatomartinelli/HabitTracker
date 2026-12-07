@@ -91,9 +91,10 @@
         };
     }
 
-    function buildAgenda(from, to) {
+    // opts.include overrides what goes in (the iPhone brief wants every kind, whatever goes to iCloud)
+    function buildAgenda(from, to, opts = {}) {
         const c = cfg();
-        const inc = c.include;
+        const inc = opts.include ? Object.assign({}, c.include, opts.include) : c.include;
         const items = [];
         const add = (it) => { if (it.date >= from && it.date <= to && it.title) items.push(Object.assign({ uid: `cortex-${safe(it.key)}` }, it)); };
 

@@ -314,7 +314,10 @@
                 saveMoneyData();
             } finally { window.cortexQuietSave = false; }
             setBusy('');
-            if (typeof renderMoneyAllActivePanes === 'function') renderMoneyAllActivePanes();
+            if (typeof renderMoneyAllActivePanes === 'function') {
+                if (window.CortexKeys && CortexKeys.isWriting()) CortexKeys.afterTyping('bank', renderMoneyAllActivePanes);
+                else renderMoneyAllActivePanes();
+            }
             const fresh = added.filter(t => !t.pending).length;
             if (opts.reason === 'connect') say(`[BANK] Connected: ${fresh} movements imported${matched ? `, ${matched} of yours matched` : ''}.`);
             else if (fresh || opts.reason === 'manual') say(fresh ? `[BANK] ${fresh} new movement${fresh === 1 ? '' : 's'}${matched ? ` (${matched} matched with yours)` : ''}` : '[BANK] Up to date');

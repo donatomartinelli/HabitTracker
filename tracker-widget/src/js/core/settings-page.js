@@ -21,6 +21,7 @@
         { key: 'background', label: 'Background' },
         { key: 'modules',    label: 'Modules' },
         { key: 'account',    label: 'Account & sync' },
+        { key: 'iphone',     label: 'iPhone' },
         { key: 'data',       label: 'Data' },
         { key: 'commands',   label: 'Commands' },
         { key: 'labs',       label: 'Labs', lab: true },
@@ -105,7 +106,7 @@
                 ${row('Edit the layout', 'Drag panels side by side in Tiles mode. Shortcut: E.', button('Edit layout', 'data-act="edit-layout"'))}
                 ${row('Save current layout', 'Keep the tiles you have now as a named view.', `<span class="cx-inline"><input type="text" class="cx-input" id="cx-view-name" placeholder="View name" maxlength="40">${button('Save', 'data-act="save-view"')}</span>`)}
                 <div class="cx-list">${viewsHtml}</div>`)}
-            ${group('Keyboard', row('Shortcuts and commands', 'Everything you can type in the command bar, and the keys.', button('Open the guide', 'data-act="shortcuts"')))}
+            ${group('Help', row('Everything Cortex does', 'Sections and modules, what you can type, the keys and every setting. Shortcut: ?', button('Open Help', 'data-act="shortcuts"')))}
         `;
     }
 
@@ -318,6 +319,11 @@
         `;
     }
 
+    // Alarm, Reminders, Notes and Siri through Apple Shortcuts (js/core/iphone-bridge.js)
+    function sectionIPhone() {
+        return window.CortexIPhone ? CortexIPhone.sectionHtml({ row, group, button }) : group('iPhone', row('Not available', 'Reload Cortex.', ''));
+    }
+
     function sectionData() {
         return `
             ${group('Backup', `
@@ -332,7 +338,7 @@
     function sectionCommands() {
         return `
             ${group('Your commands', '<div id="settings-aliases-container" class="cx-aliases"></div>', 'One word that runs several commands, separated by “;”. Type the word in the command bar.')}
-            ${group('', row('All commands and shortcuts', 'The full guide of the command bar.', button('Open the guide', 'data-act="shortcuts"')))}
+            ${group('', row('All commands', 'Sentences and exact commands, with examples, in Help.', button('Open Help', 'data-act="help-commands"')))}
         `;
     }
 
@@ -368,7 +374,7 @@
 
     const RENDER = {
         general: sectionGeneral, appearance: sectionAppearance, today: sectionToday, study: sectionStudy, hud: sectionHud, background: sectionBackground,
-        modules: sectionModules, account: sectionAccount, data: sectionData, commands: sectionCommands,
+        modules: sectionModules, account: sectionAccount, iphone: sectionIPhone, data: sectionData, commands: sectionCommands,
         labs: sectionLabs, about: sectionAbout
     };
 
@@ -532,7 +538,7 @@
                 if (inp && inp.value.trim() && typeof saveCurrentWorkspacePreset === 'function') { saveCurrentWorkspacePreset('cx-view-name'); render(); }
                 else inp?.focus();
             }
-            else if (a === 'shortcuts') { close(); if (typeof openShortcutsHelp === 'function') openShortcutsHelp(); }
+            else if (a === 'shortcuts' || a === 'help-commands') { close(); if (typeof openShortcutsHelp === 'function') openShortcutsHelp(a === 'help-commands' ? 'commands' : null); }
             else if (a === 'reset-cards') { setPref('todayCards', TODAY_CARD_DEFS.map(c => ({ key: c.key, on: true }))); render(); }
             else if (a === 'reset-backdrop') { setPref('backdrop', Object.assign({}, CortexBackdrop.DEFAULTS, { on: true }), { rerender: false }); CortexBackdrop.apply(); render(); }
             else if (a === 'reset-hud') { setPref('hudCards', HUD_CARD_DEFS.map(c => ({ key: c.key, on: c.def }))); setPref('hudCompact', false); render(); }
@@ -547,6 +553,7 @@
             else if (a === 'feedback') { close(); if (typeof openFeedback === 'function') openFeedback(); }
             else if (a === 'notify-allow') { if (window.CortexReminders) CortexReminders.allow().then(render); }
             else if (a === 'notify-test') { if (window.CortexReminders) CortexReminders.test(); }
+            else if (a.startsWith('iphone-') && window.CortexIPhone) { CortexIPhone.act(a, act, page, render); }
         });
         page.addEventListener('change', (e) => {
             const t = e.target;

@@ -257,6 +257,7 @@ function buildFullCortexCloudPayload(timestampMs) {
             gymSessions: typeof gymSessions !== 'undefined' ? gymSessions : {},
             readingData: typeof readingData !== 'undefined' ? readingData : {},
             appleSync: typeof appleSync !== 'undefined' ? appleSync : {},
+            appleShortcuts: typeof appleShortcuts !== 'undefined' ? appleShortcuts : {},
             uniData: typeof uniData !== 'undefined' ? uniData : {},
             mathHubState: typeof mathHubState !== 'undefined' ? mathHubState : {},
             mentalMathWeights: typeof mentalMathWeights !== 'undefined' ? mentalMathWeights : {},
@@ -344,6 +345,10 @@ function applyFullCortexCloudPayload(payloadObj) {
             appleSync = d.appleSync;
             cortexStore.setItem('cortex_apple_sync', JSON.stringify(appleSync));
         }
+        if (d.appleShortcuts && typeof d.appleShortcuts === 'object' && !Array.isArray(d.appleShortcuts)) {
+            appleShortcuts = d.appleShortcuts;
+            cortexStore.setItem('cortex_apple_shortcuts', JSON.stringify(appleShortcuts));
+        }
 
         if (d.uniData && typeof d.uniData === 'object') uniData = d.uniData;
         if (d.mathHubState && typeof d.mathHubState === 'object' && Object.keys(d.mathHubState).length) mathHubState = d.mathHubState;
@@ -408,6 +413,8 @@ function applyFullCortexCloudPayload(payloadObj) {
 }
 
 function rerenderAllAfterSync() {
+    // the data is already in; the screen catches up when you leave the field (js/core/keyguard.js)
+    if (window.CortexKeys && CortexKeys.isWriting()) { CortexKeys.afterTyping('sync', rerenderAllAfterSync); return; }
     const calls = [
         'refreshActivePanesInPlace', 'renderTasks', 'renderCalendar', 'renderWeeklyPlanner',
         'renderDayPlannerModule', 'renderDiet', 'renderGymDashboard', 'renderMoneyDashboard',
@@ -477,7 +484,7 @@ const SYNC_SECTION_LABELS = {
     mBank: 'Bank connection', mCatRules: 'Category rules', mBudgets: 'Budgets', voiceInbox: 'Voice notes',
     savedGymWeights: 'Gym weights', dietData: 'Diet', dietRules: 'Diet rules', foodDb: 'Foods',
     bodyLogs: 'Body weight', gymPlan: 'Gym plan', gymRoutine: 'Gym routine', gymSessions: 'Workouts', uniData: 'University',
-    readingData: 'Reading', appleSync: 'Apple Calendar',
+    readingData: 'Reading', appleSync: 'Apple Calendar', appleShortcuts: 'iPhone (Shortcuts)',
     mathHubState: 'Math', workspacePresets: 'Saved views', customAliases: 'Custom commands',
     nlLearning: 'Command bar learning'
 };

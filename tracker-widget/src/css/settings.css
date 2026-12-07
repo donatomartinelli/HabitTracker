@@ -322,3 +322,53 @@ body.mobile-view-mode .cx-inline { justify-content: flex-start; width: 100%; }
 .cx-dev-live { margin-left: var(--space-2); font-size: var(--font-2xs); color: var(--text-dim); letter-spacing: var(--tracking-label); text-transform: uppercase; }
 .cx-dev-live.is-on { color: var(--accent-green); }
 .cx-kbd { display: inline-block; border: 1px solid var(--border-bright); padding: 1px 6px; font-size: var(--font-xs); color: var(--text-main); white-space: nowrap; }
+
+/* Settings → iPhone (js/core/iphone-bridge.js): the two links and the Shortcuts guide */
+.cx-input.iph-link { width: min(420px, 100%); font-size: var(--font-2xs); }
+.iph-test { margin: var(--space-2) 0; padding: var(--space-2) var(--space-3); border: 1px dashed var(--border-color); font-size: var(--font-xs); }
+.iph-note { white-space: pre-wrap; margin: var(--space-2) 0 0; font-size: var(--font-2xs); color: var(--text-dim); max-height: 180px; overflow: auto; }
+.iph-guide { font-size: var(--font-xs); line-height: 1.55; color: var(--text-dim); }
+.iph-guide h4 { margin: var(--space-4) 0 var(--space-2); font-size: var(--font-xs); color: var(--text-main); letter-spacing: 0.04em; }
+.iph-guide ol { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-1); }
+.iph-guide b, .iph-guide code { color: var(--text-main); }
+.iph-guide p { margin: var(--space-2) 0; }
+
+/* Help (js/core/help.js): same frame as Settings; one row per thing, with what you can type */
+.cx-help-overlay .cx-head { flex-wrap: wrap; }
+.hx-search { width: 260px; }
+.cx-nav-item.is-dim { opacity: 0.4; }
+.hx-intro { margin: 0 0 var(--space-4); max-width: 72ch; font-size: var(--font-sm); line-height: var(--line-normal); color: var(--text-muted); }
+.hx-row {
+    display: grid;
+    grid-template-columns: minmax(150px, 210px) minmax(0, 1fr);
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--border-faint);
+    font-size: var(--font-sm);
+    line-height: var(--line-normal);
+}
+.hx-row:last-child { border-bottom: none; }
+.hx-k { color: var(--text-main); min-width: 0; overflow-wrap: anywhere; }
+.hx-d { color: var(--text-muted); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-width: 0; }
+.hx-row code, .hx-intro code, .cx-help-overlay .cx-group-note code { font: inherit; color: var(--text-main); background: var(--bg-elevated); padding: 0 4px; }
+.hx-k code { background: transparent; padding: 0; }
+.hx-row .cx-kbd, .hx-intro .cx-kbd { padding: 0 5px; font-size: var(--font-2xs); }
+.hx-aka { font-size: var(--font-xs); color: var(--text-dim); }
+.hx-aka code { background: transparent; color: var(--text-muted); padding: 0 2px; }
+.hx-ex { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
+.hx-try {
+    font: inherit;
+    font-size: var(--font-xs);
+    color: var(--text-main);
+    background: transparent;
+    border: 1px dashed var(--border-color);
+    padding: 2px 8px;
+    cursor: pointer;
+    text-align: left;
+}
+.hx-try::before { content: '› '; color: var(--text-dim); }
+.hx-try:hover, .hx-try:focus-visible { border-style: solid; border-color: var(--accent); outline: none; }
+body.mobile-view-mode .hx-search { order: 5; flex: 1 0 100%; width: 100%; }
+body.mobile-view-mode .hx-row { grid-template-columns: 1fr; gap: var(--space-1); padding: var(--space-3); }
+body.mobile-view-mode .hx-intro { font-size: var(--font-xs); }
+.cx-help-overlay:focus { outline: none; }

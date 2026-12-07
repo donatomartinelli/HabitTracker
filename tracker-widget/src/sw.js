@@ -9,7 +9,7 @@
 // IMPORTANTE: quando aggiungi un nuovo file JS/CSS all'app, aggiungilo anche qui
 // e aumenta il numero di CACHE_NAME.
 
-const CACHE_NAME = 'cortex-os-cache-v39';
+const CACHE_NAME = 'cortex-os-cache-v41';
 
 const CORE_ASSETS = [
     './',
@@ -33,6 +33,7 @@ const CORE_ASSETS = [
     './css/planning.css',
     './css/settings.css',
     './js/core/boot.js',
+    './js/core/keyguard.js',
     './js/core/audio.js',
     './js/core/state.js',
     './js/core/prefs.js',
@@ -76,8 +77,10 @@ const CORE_ASSETS = [
     './js/modules/today.js',
     './js/modules/review.js',
     './js/modules/voice.js',
+    './js/core/iphone-bridge.js',
     './js/core/navigator.js',
     './js/core/settings-page.js',
+    './js/core/help.js',
     './js/core/onboarding.js',
     './js/core/feedback.js',
     './css/shell.css',

@@ -109,11 +109,10 @@ function triggerMobileTerminalRun() {
     termInput.dispatchEvent(enterEv);
 }
 
-function openShortcutsHelp() {
+// ? and "help" open the Help page (js/core/help.js)
+function openShortcutsHelp(chapterId, query) {
     closeTerminal();
-    closeModals();
-    const modal = document.getElementById('shortcutsHelpModal');
-    if (modal) modal.style.display = 'flex';
+    if (window.CortexHelp) window.CortexHelp.open(chapterId, query);
 }
 
 function hideSuggestionsAndPreview() {
@@ -296,7 +295,7 @@ function confirmStagingCommands() {
     let executedCount = 0;
     let shouldKeepBarOpen = false;
     let openedModal = false;
-    const modalCommands = ['?', 'help', 'ledger', 'stats', 'food', 'macros', 'vault', 'settings', 'cfg'];
+    const modalCommands = ['?', 'help', 'aiuto', 'guida', 'ledger', 'stats', 'food', 'macros', 'vault', 'settings', 'cfg'];
 
     validCmds.forEach(cmd => {
         const firstWord = cmd.split(/\s+/)[0].toLowerCase();
@@ -513,7 +512,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
                 const isInspection = typeof isInspectionOnlyCommand === 'function' && isInspectionOnlyCommand(rawVal);
                 const firstWord = rawVal.split(/\s+/)[0].toLowerCase();
-                const modalCommands = ['?', 'help', 'ledger', 'stats', 'food', 'macros', 'vault', 'settings', 'cfg'];
+                const modalCommands = ['?', 'help', 'aiuto', 'guida', 'ledger', 'stats', 'food', 'macros', 'vault', 'settings', 'cfg'];
 
                 const ok = typeof executeTerminalCommand === 'function' ? executeTerminalCommand(rawVal) : false;
                 
@@ -612,10 +611,8 @@ document.addEventListener('keydown', (e) => {
         return;
     }
 
-    const activeTag = document.activeElement ? document.activeElement.tagName : '';
-    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag) || (document.activeElement && document.activeElement.isContentEditable)) {
-        return;
-    }
+    // typing (or a field that just vanished under your fingers): keys are text, not shortcuts
+    if (CortexKeys.isTyping(e)) return;
 
     const anyModalOpen = Array.from(document.querySelectorAll('.modal-overlay')).some(m => m.style.display === 'flex');
     const pomoOverlay = document.getElementById('pomodoroOverlay');
@@ -631,10 +628,6 @@ document.addEventListener('keydown', (e) => {
         case 'R':
             e.preventDefault();
             if (typeof toggleRedMode === 'function') toggleRedMode();
-            break;
-        case '0':
-            e.preventDefault();
-            if (typeof setQuadrantCount === 'function') setQuadrantCount(0);
             break;
         case 'ArrowLeft':
             e.preventDefault(); 

@@ -26,6 +26,7 @@
 
     // Ordine di caricamento degli script dell'app (prima era nei tag <script> di index.html)
     const APP_SCRIPTS = [
+        'js/core/keyguard.js',
         'js/core/audio.js',
         'js/core/state.js',
         'js/core/prefs.js',
@@ -68,12 +69,14 @@
         'js/modules/today.js',
         'js/modules/review.js',
         'js/modules/voice.js',
+        'js/core/iphone-bridge.js',
         'js/ai/gemini-agent.js',
         'js/ai/terminal-ui.js',
         'js/ai/palette.js',
         'js/core/mobile-touch.js',
         'js/core/navigator.js',
         'js/core/settings-page.js',
+        'js/core/help.js',
         'js/core/onboarding.js',
         'js/core/feedback.js'
     ];

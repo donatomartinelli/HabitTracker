@@ -1554,8 +1554,7 @@ function openQuickNoteModal() {
 
 document.addEventListener('keydown', (e) => {
     if (e.altKey && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); openQuickNoteModal(); return; }
-    const activeTag = document.activeElement ? document.activeElement.tagName : '';
-    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag) || (document.activeElement && document.activeElement.isContentEditable)) return;
+    if (CortexKeys.isTyping(e)) return;
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     const anyModalOpen = Array.from(document.querySelectorAll('.modal-overlay')).some(m => m.style.display === 'flex');
     if (anyModalOpen) return;

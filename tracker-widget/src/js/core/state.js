@@ -432,6 +432,16 @@ function saveAppleSync() {
     persistKeysMap({ 'cortex_apple_sync': appleSync });
 }
 
+// iPhone through Apple Shortcuts (js/core/iphone-bridge.js): { on, key, brief }. The key is the secret
+// in the Shortcuts' link; the brief is the next days as the iPhone reads them (wake-up, what is timed,
+// the to-dos), written by whichever device changed something, read by the "apple" Edge Function.
+let appleShortcuts = safeJsonParse(cortexStore.getItem('cortex_apple_shortcuts'), {});
+if (!appleShortcuts || typeof appleShortcuts !== 'object' || Array.isArray(appleShortcuts)) appleShortcuts = {};
+
+function saveAppleShortcuts() {
+    persistKeysMap({ 'cortex_apple_shortcuts': appleShortcuts });
+}
+
 // The title a recurring task shows on a given day: the gym says which workout it is
 function taskTitleOn(t, dateStr) {
     if (t && typeof isGymRoutineTask === 'function' && isGymRoutineTask(t) && typeof gymTitleForDate === 'function') {
@@ -756,7 +766,8 @@ function buildBackupObject() {
         'tracker_diet_logs': JSON.stringify(dietLogs),
         'tracker_gym_sessions': JSON.stringify(gymSessions),
         'tracker_reading': JSON.stringify(readingData),
-        'cortex_apple_sync': JSON.stringify(appleSync)
+        'cortex_apple_sync': JSON.stringify(appleSync),
+        'cortex_apple_shortcuts': JSON.stringify(appleShortcuts)
     };
 }
 
@@ -1003,8 +1014,7 @@ window.addEventListener('DOMContentLoaded', () => {
     });
 
     document.addEventListener('keydown', (e) => {
-        const activeTag = document.activeElement ? document.activeElement.tagName : '';
-        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag) || (document.activeElement && document.activeElement.isContentEditable)) {
+        if (CortexKeys.isTyping(e)) {
             return; // Lascia il Ctrl+Z nativo del testo quando stai scrivendo in un campo
         }
 

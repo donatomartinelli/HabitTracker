@@ -131,6 +131,11 @@ async function callGeminiWithFallback(userParts, baseGenConfig = { temperature: 
         : [...ACTIVE_GEMINI_MODELS];
 
     let primaryError = '';
+    // A model that never answers must not leave the caller waiting forever (a Siri note stuck on
+    // "finding actions…"): give up on it and try the next. Audio needs far longer than text.
+    const withAudio = userParts.some(p => p && (p.inlineData || p.inline_data || p.fileData || p.file_data));
+    const timeoutMs = withAudio ? 10 * 60e3 : 45e3;
+    const timeoutSignal = () => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined);
 
     for (const apiKey of apiKeys) {
         for (let attempt = 0; attempt < 2; attempt++) {
@@ -147,7 +152,8 @@ async function callGeminiWithFallback(userParts, baseGenConfig = { temperature: 
                         body: JSON.stringify({
                             contents: [{ parts: userParts }],
                             generationConfig: genConfig
-                        })
+                        }),
+                        signal: timeoutSignal()
                     });
 
                     if (res.ok) {
@@ -186,7 +192,8 @@ async function callGeminiWithFallback(userParts, baseGenConfig = { temperature: 
                         }
                     }
                 } catch (netErr) {
-                    if (!primaryError) primaryError = netErr.message || 'Network error';
+                    const timedOut = netErr && (netErr.name === 'TimeoutError' || netErr.name === 'AbortError');
+                    if (!primaryError) primaryError = timedOut ? `[${normalizedPath.replace('models/', '')}] no answer in ${Math.round(timeoutMs / 1000)}s` : (netErr.message || 'Network error');
                 }
             }
 

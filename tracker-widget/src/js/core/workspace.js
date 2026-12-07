@@ -1691,8 +1691,7 @@ window.onclick = function(event) {
 };
 
 document.addEventListener('keydown', (e) => {
-    const activeTag = document.activeElement ? document.activeElement.tagName : '';
-    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag) || (document.activeElement && document.activeElement.isContentEditable)) return;
+    if (CortexKeys.isTyping(e)) return;
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     const anyModalOpen = Array.from(document.querySelectorAll('.modal-overlay')).some(m => m.style.display === 'flex');
     const termOverlay = document.getElementById('terminalOverlay');
@@ -1991,6 +1990,12 @@ function renderHudPod(opts = {}) {
         if (running) CortexToday.liveTick(body);
         return;
     }
+    // never rebuild the cards under a field you are typing in: once you leave it
+    if (CortexKeys.isWriting() && body.contains(document.activeElement)) {
+        if (running) CortexToday.liveTick(body);
+        CortexKeys.afterTyping('hud', () => renderHudPod({ force: true }));
+        return;
+    }
     hudLastSig = sig;
     const keep = body.scrollTop;
     const snap = window.CortexMotion ? CortexMotion.snapshot(body) : null;
@@ -2184,8 +2189,7 @@ function wireHudPod() {
     // In the HUD, Ctrl+K and / go to its own search box
     window.addEventListener('keydown', (e) => {
         if (!isHudMode || isHudTempExpanded) return;
-        const inField = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement ? document.activeElement.tagName : '');
-        if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !inField)) {
+        if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !CortexKeys.isTyping(e))) {
             e.preventDefault();
             e.stopImmediatePropagation();
             input.focus();
@@ -2427,8 +2431,7 @@ document.addEventListener('keydown', (e) => {
         return;
     }
 
-    const activeTag = document.activeElement ? document.activeElement.tagName : '';
-    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag) || (document.activeElement && document.activeElement.isContentEditable)) return;
+    if (CortexKeys.isTyping(e)) return;
     if (e.ctrlKey || e.altKey || e.metaKey) return;
 
     const termOverlay = document.getElementById('terminalOverlay');

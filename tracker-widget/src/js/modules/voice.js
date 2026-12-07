@@ -281,6 +281,36 @@ Rispondi SOLO con JSON: {"title": "...", "actions": [{"cmd": "...", "quote": "..
         } finally { working.delete(id); }
     }
 
+    // Said to Siri on the iPhone ("Aggiungi a Cortex", supabase/functions/apple): already text, it waits
+    // here as 'queued' until a device reads it — with Gemini like a voice note, or offline with the
+    // command-bar parser (js/core/nl-parser.js); if neither understands it, it becomes a to-do.
+    function processQueued() {
+        inbox().filter(it => it.status === 'queued' && it.text && !working.has(it.id)).forEach(it => {
+            if (hasKey()) { patch(it.id, { by: myDevice() }); think(it.id); }
+            else readLocally(it.id);
+        });
+    }
+    function readLocally(id) {
+        const it = find(id);
+        if (!it) return;
+        let res = [];
+        try {
+            res = window.CortexNL ? CortexNL.interpret(it.text, {
+                today: todayStr,
+                noteCategories: typeof noteCategories !== 'undefined' ? noteCategories : [],
+                learning: typeof nlLearning !== 'undefined' ? nlLearning : null
+            }) : [];
+        } catch (e) { res = []; }
+        const best = (res || []).find(r => r && r.cmd && (typeof isValidDslCommand !== 'function' || isValidDslCommand(r.cmd)));
+        const cmd = best ? best.cmd : `todo ${it.text}`;
+        patch(id, {
+            status: 'ready', title: it.text.slice(0, 48), readyAt: new Date().toISOString(),
+            actions: [{ id: newId('va_'), cmd, quote: it.text.slice(0, 160), st: 'new' }]
+        });
+        markSeen(id);
+        announce(find(id), true);
+    }
+
     // ------------------------------------------------------------------ proposals
     function addAction(itemId, actionId, cmdOverride) {
         const item = find(itemId);
@@ -340,6 +370,7 @@ Rispondi SOLO con JSON: {"title": "...", "actions": [{"cmd": "...", "quote": "..
 
     // proposals made on another device arrive with sync: say it here too (once)
     document.addEventListener('cortex:synced', () => {
+        processQueued();
         const s = seen();
         inbox().forEach(it => {
             if (it.status === 'ready' && !s.has(it.id) && (it.actions || []).some(a => a.st === 'new')) {
@@ -448,11 +479,12 @@ Rispondi SOLO con JSON: {"title": "...", "actions": [{"cmd": "...", "quote": "..
         return { kind: 'Command', text: typeof getCommandPreview === 'function' ? getCommandPreview(c) : c };
     }
 
-    const SRC = { phone: 'Phone', computer: 'Computer', recorder: 'Recorder', file: 'File' };
+    const SRC = { phone: 'Phone', computer: 'Computer', recorder: 'Recorder', file: 'File', siri: 'Siri' };
     function itemHead(it) {
         const d = new Date(it.at);
         const when = `${(it.at || '').slice(0, 10) === todayStr ? 'Today' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-        const status = it.status === 'transcribing' ? '<span class="vx-busy">transcribing…</span>'
+        const status = it.status === 'queued' ? '<span class="vx-busy">from the iPhone, reading it…</span>'
+            : it.status === 'transcribing' ? '<span class="vx-busy">transcribing…</span>'
             : it.status === 'thinking' ? '<span class="vx-busy">finding actions…</span>'
             : it.status === 'error' ? `<span class="u-red">${esc(it.error || 'failed')}</span>` : '';
         return `<div class="vx-head">
@@ -562,7 +594,7 @@ Rispondi SOLO con JSON: {"title": "...", "actions": [{"cmd": "...", "quote": "..
     window.renderVoiceModule = renderVoiceModule;
     window.CortexVoice = {
         start, stop, toggle, recording: () => Boolean(rec),
-        addAudio, fromTranscript, pendingCount, todayCardHtml,
+        addAudio, fromTranscript, pendingCount, todayCardHtml, processQueued,
         bindToday: (root) => { const card = root.querySelector('[data-voice-card]'); if (card) bind(card); },
         _extract: extractActions,
         _humanize: humanize
@@ -577,6 +609,7 @@ Rispondi SOLO con JSON: {"title": "...", "actions": [{"cmd": "...", "quote": "..
     window.addEventListener('DOMContentLoaded', () => {
         sweepStale();
         tick();
+        setTimeout(processQueued, 3000);
         // the ones that failed on this device while Cortex was closed (no connection, Gemini limit) wait for Retry
         setInterval(sweepStale, 5 * 60e3);
     });

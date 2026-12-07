@@ -302,11 +302,15 @@ async function refreshCalendarFeeds({ manual = false } = {}) {
     cortexStore.setItem('cortex_calendar_last_refresh', String(Date.now()));
     if (changed) {
         if (typeof saveData === 'function') saveData();
-        if (typeof renderCalendar === 'function') renderCalendar();
-        if (typeof renderWeeklyPlanner === 'function') renderWeeklyPlanner();
-        if (typeof renderDayPlannerModule === 'function') renderDayPlannerModule();
-        if (typeof renderTasks === 'function') renderTasks();
-        if (typeof renderToday === 'function') renderToday();
+        const redraw = () => {
+            if (typeof renderCalendar === 'function') renderCalendar();
+            if (typeof renderWeeklyPlanner === 'function') renderWeeklyPlanner();
+            if (typeof renderDayPlannerModule === 'function') renderDayPlannerModule();
+            if (typeof renderTasks === 'function') renderTasks();
+            if (typeof renderToday === 'function') renderToday();
+        };
+        if (window.CortexKeys && CortexKeys.isWriting()) CortexKeys.afterTyping('calendar-feeds', redraw);
+        else redraw();
     }
     calendarRefreshRunning = false;
     if (manual && typeof showToast === 'function') {

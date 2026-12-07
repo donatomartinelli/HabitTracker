@@ -422,11 +422,13 @@ function renderRail() {
         <div class="rail-group rail-bottom">
             <button type="button" class="rail-item rail-quiet" data-modules title="Choose which modules you use">Modules</button>
             <button type="button" class="rail-item rail-quiet" data-account title="Sign in and sync your devices">Account</button>
+            <button type="button" class="rail-item rail-quiet" data-help title="Everything Cortex does (?)">Help</button>
         </div>`;
     rail.querySelectorAll('[data-sec]').forEach(b => b.addEventListener('click', () => navigateToSection(b.dataset.sec)));
     rail.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => openSavedView(b.dataset.preset)));
     rail.querySelector('[data-modules]')?.addEventListener('click', openModulesPanel);
     rail.querySelector('[data-account]')?.addEventListener('click', () => { if (typeof openAccountPanel === 'function') openAccountPanel(); });
+    rail.querySelector('[data-help]')?.addEventListener('click', () => { if (typeof openShortcutsHelp === 'function') openShortcutsHelp(); });
 }
 
 function renderSectionTabs() {
@@ -544,6 +546,7 @@ function toggleMoreSheet() {
             ${item('data-act="note"', 'Quick note')}
             ${item('data-act="rec"', 'Record voice note')}
             ${item('data-act="settings"', 'Settings')}
+            ${item('data-act="help"', 'Help', 'Everything Cortex does')}
         </div>`;
     sheet.hidden = false;
     sheet.querySelectorAll('[data-sec]').forEach(b => b.addEventListener('click', () => navigateToSection(b.dataset.sec)));
@@ -552,6 +555,7 @@ function toggleMoreSheet() {
         note: () => { closeMoreSheet(); if (typeof openQuickNoteModal === 'function') openQuickNoteModal(); },
         rec: () => { closeMoreSheet(); if (typeof toggleLiveMicRecording === 'function') toggleLiveMicRecording(); },
         settings: () => { closeMoreSheet(); if (typeof openSettingsModal === 'function') openSettingsModal(); },
+        help: () => { closeMoreSheet(); if (typeof openShortcutsHelp === 'function') openShortcutsHelp(); },
         modules: () => openModulesPanel(),
         account: () => { closeMoreSheet(); if (typeof openAccountPanel === 'function') openAccountPanel(); }
     };

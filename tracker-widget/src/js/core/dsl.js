@@ -216,15 +216,24 @@ const DSL_COMMAND_SPECS = [
     { verb: 'goto', syntax: 'goto [@oggi|@domani|YYYY-MM-DD]', fill: 'goto ', desc: 'Jump calendar to target date' },
     { verb: 'settings', syntax: 'settings', fill: 'settings', desc: 'Open System Settings' },
     { verb: 'export', syntax: 'export', fill: 'export', desc: 'Download full JSON database backup' },
-    { verb: '?', syntax: '? / help', fill: '?', desc: 'Open Cortex Manual' }
+    { verb: '?', syntax: '? / help [word]', fill: '?', desc: 'Open Help: everything Cortex does (a word searches it)' }
 ];
+
+// ? · help · aiuto · guida, optionally with words to search the Help page: "help siri" → "siri".
+// null when it is not a help command, '' for the plain page.
+function parseHelpCommand(raw) {
+    const str = (raw || '').trim();
+    if (str === '?') return '';
+    const m = str.match(/^(help|aiuto|guida)(?:\s+(.*))?$/i);
+    return m ? (m[2] || '').trim() : null;
+}
 
 // Verifica se una stringa è un comando DSL deterministico valido (altrimenti passa al traduttore AI -> Staging)
 function isValidDslCommand(raw) {
     const str = (raw || '').trim();
     if (!str) return false;
-    if (str === '?' || str.toLowerCase() === 'help') return true;
     if (str.includes(' ;; ')) return str.split(' ;; ').every(p => isValidDslCommand(p));
+    if (parseHelpCommand(str) !== null) return true;
 
     const lowerStr = str.toLowerCase();
     if (typeof customAliases !== 'undefined' && customAliases[lowerStr]) return true;
@@ -248,22 +257,16 @@ function isValidDslCommand(raw) {
     const rest = str.slice(parts[0].length).trim();
 
     switch (cmd) {
-        case 'hud':
-        case 'uni':
-        case 'diet':
-        case 'gym':
+        // Words that stand alone or take one known argument. With anything else after them the line
+        // is a sentence for the interpreter: "gym every monday at 6pm", "domani dentista alle 15".
         case 'today':
         case 'oggi':
         case 'tomorrow':
         case 'domani':
-        case 'schedule':
         case 'bal':
         case 'money':
         case 'balance':
-        case 'red':
-        case 'redmode':
         case 'zero':
-        case 'plan':
         case 'ledger':
         case 'stats':
         case 'food':
@@ -272,14 +275,28 @@ function isValidDslCommand(raw) {
         case 'sony':
         case 'audio':
         case 'workout':
-        case 'read':
-        case 'letto':
-        case 'lettura':
         case 'swap':
         case 'settings':
         case 'cfg':
         case 'export':
         case 'backup':
+            return !rest;
+        case 'hud':
+        case 'red':
+        case 'redmode':
+            return !rest || /^(on|off)$/i.test(rest);
+        case 'gym':
+            return !rest || /^done$/i.test(rest);
+        case 'plan':
+            return !rest || /^(tomorrow|domani)$/i.test(rest);
+        case 'diet':
+        case 'schedule':
+            return !rest || Boolean(resolveDateToken(rest));
+        case 'uni':
+            return !rest || /^(info|roadmap|lectures|appeals|libretto)$/i.test(rest);
+        case 'read':
+        case 'letto':
+        case 'lettura':
             return true;
         case 'esame':
             return /^(.*?)\s+(\d{2}[lL]?)(?:\s+(\d+))?$/.test(rest);
@@ -572,7 +589,8 @@ function getCommandPreview(raw) {
         const count = str.split(';').map(s => s.trim()).filter(Boolean).length;
         return `[MULTI-COMMAND] Stage ${count} commands into queue`;
     }
-    if (str === '?' || str.toLowerCase() === 'help') return 'Open Cortex Manual';
+    const helpQ = parseHelpCommand(str);
+    if (helpQ !== null) return helpQ ? `Search the Help for "${helpQ}"` : 'Open Help: everything Cortex does';
 
     // Se non è un comando DSL riconosciuto, mostra subito il badge di traduzione AI verso Staging (1A2)
     if (!isValidDslCommand(str)) {
@@ -590,10 +608,12 @@ function getCommandPreview(raw) {
         if (matchedPreset) return `[VIEW] Load "${matchedPreset.name}"`;
     }
 
-    if (str.includes('+') || (typeof resolveModuleKeyFromText === 'function' && resolveModuleKeyFromText(str) && !['uni', 'gym', 'diet', 'money', 'bal'].includes(lowerStr))) {
+    // The same test executeTerminalCommand makes: a module by its exact key or name, or "a + b"
+    if (str.includes('+') || (typeof resolveModuleKeyFromText === 'function' && resolveModuleKeyFromText(str) && !['uni', 'gym', 'diet', 'money', 'bal'].includes(lowerStr) && str.split(/\s+/).length <= 3)) {
         const modParts = str.split('+').map(s => s.trim()).filter(Boolean);
         const resolved = modParts.map(m => typeof resolveModuleKeyFromText === 'function' ? resolveModuleKeyFromText(m) : null);
-        if (resolved.length > 0 && resolved.every(Boolean)) {
+        if (resolved.length > 0 && resolved.every(Boolean)
+            && (str.includes('+') || dashboardModules[lowerStr] || dashboardModules[resolved[0]].name.toLowerCase() === lowerStr)) {
             const names = resolved.map(k => dashboardModules[k].name).join(' + ');
             return `[VIEW] Open ${names}`;
         }
@@ -626,8 +646,10 @@ function getCommandPreview(raw) {
             return `[INSPECT] Schedule for TODAY (${todayStr})`;
         case 'tomorrow':
         case 'domani':
-        case 'schedule':
-            return `[INSPECT] Schedule for TOMORROW (${tomorrowStr})`;
+        case 'schedule': {
+            const day = resolveDateToken(rest) || tomorrowStr;
+            return `[INSPECT] Schedule for ${day === tomorrowStr ? `TOMORROW (${day})` : day}`;
+        }
         case 'bal':
         case 'money':
         case 'balance':
@@ -638,7 +660,10 @@ function getCommandPreview(raw) {
         case 'zero':
             return `[WORKSPACE] Zero-UI Mode`;
         case 'plan':
-            return `[DAY PLANNER] Open Day Planner Timeline`;
+            return `[DAY PLANNER] Plan tomorrow (${tomorrowStr})`;
+        case 'sony':
+        case 'audio':
+            return `[LABS] Import the Sony recorder's files`;
         case 'ledger':
         case 'stats':
             return `[LEDGER] Open Consistency & Focus Hours`;
@@ -1046,8 +1071,9 @@ function executeTerminalCommand(raw) {
     const str = (raw || '').trim();
     if (!str) return false;
 
-    if (str === '?' || str.toLowerCase() === 'help') {
-        if (typeof openShortcutsHelp === 'function') openShortcutsHelp();
+    const helpQ = str.includes(' ;; ') ? null : parseHelpCommand(str);
+    if (helpQ !== null) {
+        if (typeof openShortcutsHelp === 'function') openShortcutsHelp(null, helpQ);
         return true;
     }
 
