@@ -629,14 +629,15 @@
                         <input type="password" id="apl-pw" class="form-control form-control-sm" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx">
                     </label>
                     <div class="account-error" aria-live="polite">${esc(form.error)}</div>
-                    <div class="account-actions"><button type="button" class="btn btn-primary btn-sm" data-apl="connect" ${busy ? 'disabled' : ''}>${busy ? '[' + esc(busy.toUpperCase()) + ']' : '[CONNECT APPLE CALENDAR]'}</button></div>`;
+                    <div class="account-actions"><button type="button" class="btn btn-primary btn-sm ${busy ? 'cx-waiting' : ''}" data-apl="connect" ${busy ? 'disabled aria-busy="true"' : ''}>${busy ? '[' + esc(busy.toUpperCase()) + ']' : '[CONNECT APPLE CALENDAR]'}</button></div>`;
             }
             return wrapGroup(head);
         }
 
         const counts = s.counts || {};
         const total = Object.values(counts).reduce((a, b) => a + b, 0);
-        const status = busy ? esc(busy)
+        // busy: a gold line scans under the text if it takes more than 400 ms (shell.css .cx-waiting)
+        const status = busy ? `<span class="cx-waiting" aria-busy="true">${esc(busy)}</span>`
             : s.lastError ? `<span class="u-red">${esc(s.lastError)}</span>`
                 : `${total} items in “${esc(s.calendarName || CAL_NAME)}” · synced ${esc(ago(s.lastSync))}${s.account ? ` · ${esc(s.account)}` : ''}`;
         const needsReconnect = desktop && !cred;

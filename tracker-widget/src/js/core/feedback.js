@@ -40,7 +40,11 @@
         ].join('\n');
     }
 
-    function close() { document.getElementById('feedback-panel')?.remove(); }
+    function close() {
+        const el = document.getElementById('feedback-panel');
+        if (el && window.CortexMotion) CortexMotion.leave(el, () => el.remove());
+        else if (el) el.remove();
+    }
 
     async function openFeedback(prefill = '') {
         if (typeof closeTerminal === 'function') closeTerminal();

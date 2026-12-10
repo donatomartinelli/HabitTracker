@@ -527,12 +527,13 @@ function showSyncConflictsModal() {
             <div class="u-flex u-col u-gap-2" style="overflow:auto;">${rows}</div>
             ${list.length ? '<button type="button" class="btn btn-sm" data-clear>[CLEAR LIST]</button>' : ''}
         </div>`;
+    const shut = () => (window.CortexMotion ? CortexMotion.leave(wrap, () => wrap.remove()) : wrap.remove());
     wrap.addEventListener('click', (e) => {
-        if (e.target === wrap || e.target.closest('[data-close]')) wrap.remove();
+        if (e.target === wrap || e.target.closest('[data-close]')) shut();
         if (e.target.closest('[data-clear]')) {
             cortexStore.setItem(SYNC_CONFLICTS_KEY, '[]');
             updateCloudSyncSettingsUI();
-            wrap.remove();
+            shut();
         }
     });
     root.appendChild(wrap);

@@ -637,7 +637,11 @@
         if (!isPhone()) input.focus({ preventScroll: true });
         else page.querySelector('.cx-close')?.focus({ preventScroll: true });
     }
-    function close() { document.getElementById('cx-help')?.remove(); }
+    function close() {
+        const page = document.getElementById('cx-help');
+        if (page && window.CortexMotion) CortexMotion.leave(page, () => page.remove());
+        else if (page) page.remove();
+    }
     const isOpen = () => Boolean(document.getElementById('cx-help'));
 
     // An example goes into the command bar, typed but not run

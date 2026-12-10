@@ -331,7 +331,8 @@ async function handleNaturalLanguageAiFallback(rawText, termInput) {
     if (termInput) termInput.disabled = true;
 
     try {
-        const commands = await translateNaturalLanguageToDslWithGemini(rawText);
+        const asking = translateNaturalLanguageToDslWithGemini(rawText);
+        const commands = await (window.CortexMotion ? CortexMotion.pending(document.getElementById('ask-bar-container'), asking) : asking);
         if (termInput) {
             termInput.disabled = false;
             termInput.value = '';

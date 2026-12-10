@@ -461,7 +461,7 @@ function bankStripHtml() {
     const B = window.CortexBank;
     const s = (typeof mBank !== 'undefined' && mBank) || {};
     const busy = B ? B.busy() : '';
-    if (busy) return `<div class="mx-bank is-busy"><span class="mx-bank-dot"></span><span class="mx-bank-text">${escapeHtml(busy)}</span></div>`;
+    if (busy) return `<div class="mx-bank is-busy"><span class="mx-bank-dot"></span><span class="mx-bank-text cx-waiting" aria-busy="true">${escapeHtml(busy)}</span></div>`;
     if (s.status === 'linked') {
         const when = s.lastSync ? (s.lastSync.slice(0, 10) === todayStr ? 'today ' + s.lastSync.slice(11, 16) : niceDate(s.lastSync.slice(0, 10))) : 'not yet';
         const left = B ? B.daysLeft() : null;
@@ -1425,7 +1425,7 @@ function renderBankPanel() {
             </div>
             <div class="mx-bp-accounts">${(s.accounts || []).map(a => `<div class="mx-bp-acct"><div><strong>${escapeHtml(a.name)}</strong><small>${a.iban ? escapeHtml(a.iban.replace(/^(.{4}).*(.{4})$/, '$1 ···· $2')) : ''}</small></div><div class="u-tnum"><strong>${a.available !== undefined ? eur(a.available) : '—'}</strong>${a.booked !== undefined && a.booked !== a.available ? `<small>accounted ${eur(a.booked)}</small>` : ''}</div></div>`).join('')}</div>
             <div class="mx-bp-actions">
-                ${busy ? `<span class="mx-bp-busy">${escapeHtml(busy)}</span>` : `
+                ${busy ? `<span class="mx-bp-busy cx-waiting" aria-busy="true">${escapeHtml(busy)}</span>` : `
                 <button type="button" class="btn btn-sm btn-primary" data-bp="sync">↻ Update now</button>
                 ${desktop && hasKey ? `<button type="button" class="btn btn-sm" data-bp="connect">${linked ? 'Renew access' : 'Connect again'}</button>` : ''}
                 ${desktop && hasKey ? '<button type="button" class="btn btn-sm" data-bp="full">Re-read all history</button>' : ''}
@@ -1464,7 +1464,7 @@ function renderBankPanel() {
                     <div class="mx-step-title">Connect isybank</div>
                     <div class="mx-step-body">
                         <p>A window opens on the isybank sign-in: approve in the isybank app (twice: isybank asks a second time for the history older than 90 days). Access lasts 180 days, then Cortex asks you to renew it.</p>
-                        <div class="mx-bp-actions">${busy ? `<span class="mx-bp-busy">${escapeHtml(busy)}</span>` : `<button type="button" class="btn btn-sm btn-primary" data-bp="connect" ${hasKey ? '' : 'disabled'}>[CONNECT ISYBANK]</button>`}</div>
+                        <div class="mx-bp-actions">${busy ? `<span class="mx-bp-busy cx-waiting" aria-busy="true">${escapeHtml(busy)}</span>` : `<button type="button" class="btn btn-sm btn-primary" data-bp="connect" ${hasKey ? '' : 'disabled'}>[CONNECT ISYBANK]</button>`}</div>
                         ${s.lastError ? `<div class="u-red u-fs-xs">${escapeHtml(s.lastError)}</div>` : ''}
                     </div>
                 </li>

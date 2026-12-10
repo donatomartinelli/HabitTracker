@@ -90,6 +90,7 @@
         const ok = typeof executeTerminalCommand === 'function' ? executeTerminalCommand(cmd) : false;
         if (!ok) {
             if (typeof showToast === 'function') showToast(`[?] Couldn't run "${cmd}". Check the wording or press Tab for help.`);
+            if (window.CortexMotion) CortexMotion.shake(document.getElementById('ask-bar-container'));
             return false;
         }
         const after = before !== null ? captureCurrentStateSnapshotString() : null;
@@ -313,7 +314,7 @@
             }] });
         } else if (!doThis.length && !groups.length) {
             groups.push({ title: 'NOTHING MATCHED', items: [{
-                label: 'Try: “dentist tomorrow at 3pm”, “study 2h tomorrow”, “gym every monday at 18”, “move dentist to friday”', hint: 'Tab for commands', fill: ''
+                label: 'Try: “dentist tomorrow at 3pm”, “study 2h tomorrow”, “gym every monday at 18”, “move dentist to friday”', hint: 'Tab for commands', fill: '', noMatch: true
             }] });
         }
         return groups;
@@ -402,6 +403,8 @@
         if (!it) {
             const raw = input ? input.value.trim() : '';
             if (!raw && typeof isStagingActive !== 'undefined' && isStagingActive) confirmStagingCommands();
+            // Enter on text that matched nothing: say so, instead of silently doing nothing
+            else if (raw && window.CortexMotion) CortexMotion.shake(document.getElementById('ask-bar-container'));
             return;
         }
         if (stage) {
@@ -415,6 +418,12 @@
             return;
         }
         if (it.run) { it.run(); return; }
+        // Enter on "nothing matched": shake and keep what you typed, so you can fix it
+        // (it used to empty the field without saying why)
+        if (it.noMatch && !stage) {
+            if (window.CortexMotion) CortexMotion.shake(document.getElementById('ask-bar-container'));
+            return;
+        }
         completeSelected();
     }
 

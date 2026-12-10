@@ -2077,7 +2077,8 @@ async function hudAskAi(text) {
     input.value = '';
     input.placeholder = 'AI is reading it…';
     try {
-        const cmds = await translateNaturalLanguageToDslWithGemini(text);
+        const asking = translateNaturalLanguageToDslWithGemini(text);
+        const cmds = await (window.CortexMotion ? CortexMotion.pending(input, asking) : asking);
         if (Array.isArray(cmds) && cmds.length > 0) { hudPodStagedCommands.push(...cmds); renderHudPodStaging(); }
     } catch (err) {
         if (typeof showToast === 'function') showToast(`[AI ERROR] ${err.message}`);

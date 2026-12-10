@@ -47,7 +47,7 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    transition: border-color 0.15s, background 0.15s;
+    transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 
 .vault-envelope-row:hover {
@@ -123,7 +123,7 @@
 .vault-progress-fill {
     height: 100%;
     background: var(--text-main);
-    transition: width 0.2s ease;
+    transition: width var(--dur-base) var(--ease-out);
 }
 
 .vault-progress-fill.overbudget {
@@ -170,7 +170,7 @@
     border: 1px solid var(--border-color);
     padding: 7px 11px;
     border-left: 3px solid var(--border-bright);
-    transition: background 0.15s, border-color 0.15s;
+    transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
     gap: 10px;
 }
 
@@ -254,7 +254,7 @@
     background: rgba(255, 255, 255, 0.018);
     border: 1px solid var(--border-color);
     font-size: var(--font-xs);
-    transition: background 0.12s;
+    transition: background var(--dur-fast) var(--ease-out);
 }
 
 .m-cat-stat-row:hover {
@@ -530,7 +530,7 @@
 .mx-pig-amt strong { font-size: var(--font-md); }
 .mx-pig-amt small { color: var(--text-dim); font-size: var(--font-2xs); }
 .mx-pig-track { height: 6px; background: color-mix(in srgb, var(--text-main) 8%, transparent); }
-.mx-pig-fill { height: 100%; background: var(--accent-green); transition: width .4s ease; }
+.mx-pig-fill { height: 100%; background: var(--accent-green); transition: width var(--dur-glide) var(--ease-out); }
 .mx-pig-meta, .mx-pig-rule, .mx-pig-last { font-size: var(--font-2xs); color: var(--text-dim); line-height: 1.4; }
 .mx-pig-rule { color: var(--text-muted); }
 .mx-pig-actions { display: flex; gap: var(--space-1); align-items: center; margin-top: 2px; }

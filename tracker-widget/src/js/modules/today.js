@@ -220,12 +220,13 @@
             const isPhone = typeof isMobileViewMode !== 'undefined' && isMobileViewMode;
             return `<div class="today-empty">No tasks for today. Add one below or ${isPhone ? 'tap <kbd>⌘</kbd> and write it' : 'press <kbd>Ctrl K</kbd>'}.</div>`;
         }
-        return items.map(({ t, inst, ticks, done, start, mins, prog }) => {
+        return items.map(({ t, inst, ticks, done, start, mins, prog }, i) => {
             // One box per row, so every title lines up. Multi-step tasks advance one step per tap.
             // Tasks counted in time show only their line; the others keep their box
+            // (--i: its place in the list, so the ALL DONE boxes pop one after another)
             const box = prog
                 ? '<span class="today-task-nobox" aria-hidden="true"></span>'
-                : `<button type="button" class="check-box ${done ? 'checked' : ''} ${!done && ticks > 0 ? 'partial' : ''}" aria-label="Mark ${esc(t.title)} done" data-today-check="${esc(t.id)}"></button>`;
+                : `<button type="button" class="check-box ${done ? 'checked' : ''} ${!done && ticks > 0 ? 'partial' : ''}" style="--i:${i}" aria-label="Mark ${esc(t.title)} done" data-today-check="${esc(t.id)}"></button>`;
             let meta = '';
             let bar = '';
             if (prog) {
@@ -252,6 +253,36 @@
                     ${canFocus ? `<button type="button" class="ghost-btn today-task-play" data-today-focus="${esc(t.id)}" aria-label="Focus on ${esc(t.title)}">▶</button>` : '<span class="today-task-play"></span>'}
                 </div>`;
         }).join('');
+    }
+
+    // ------------------------------------------------------------------
+    // ALL DONE: ticking the last task of the day is rare, so it gets a real moment (once a day)
+    // ------------------------------------------------------------------
+    // watchAllDone() before a change, then call what it returns after it: if that change finished
+    // the day, Today celebrates (gold ring, "ALL DONE" typing in, the boxes popping, a sweep sound).
+    const ALLDONE_KEY = 'cortex_alldone_day';
+    let renders = 0;
+    function allDone() {
+        const items = getTodayTasks();
+        return items.length > 0 && items.every(i => i.done);
+    }
+    function watchAllDone() {
+        if (allDone()) return () => {};
+        return () => { if (allDone()) celebrateAllDone(); };
+    }
+    function celebrateAllDone() {
+        try {
+            if (localStorage.getItem(ALLDONE_KEY) === todayStr) return;
+            localStorage.setItem(ALLDONE_KEY, todayStr);
+        } catch (e) { /* storage off: celebrate anyway */ }
+        if (M) M.mark('alldone', todayStr);
+        const n = getTodayTasks().length;
+        try { if (window.sysAudio && sysAudio.playSweep) sysAudio.playSweep(); } catch (e) { /* no audio */ }
+        try { if (navigator.vibrate) navigator.vibrate([18, 60, 18, 60, 40]); } catch (e) { /* not allowed */ }
+        if (typeof showToast === 'function') showToast(`[ALL DONE] ${n}/${n} for today`);
+        // ticked from another view: draw Today now (from Today itself it is redrawn right after)
+        const seen = renders;
+        requestAnimationFrame(() => { if (renders === seen) renderTodayModule(); });
     }
 
     function toggleFromToday(id) {
@@ -391,6 +422,7 @@
     }
 
     function renderTodayModule() {
+        renders++;
         // the HUD shows the same cards: keep it in step
         if (typeof isHudMode !== 'undefined' && isHudMode && typeof window.renderHudPod === 'function') window.renderHudPod({ force: true });
         const root = document.getElementById('module-today');
@@ -403,6 +435,8 @@
         const items = getTodayTasks();
         const st = getStats();
         const doneCount = items.filter(i => i.done).length;
+        const isAllDone = items.length > 0 && doneCount === items.length;
+        const celebrating = isAllDone && M && M.isJust('alldone', todayStr);
         const dateObj = typeof parseLocalDate === 'function' ? parseLocalDate(todayStr) : new Date();
         const dateLabel = dateObj.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
         const isPhone = typeof isMobileViewMode !== 'undefined' && isMobileViewMode;
@@ -428,7 +462,7 @@
             tasks: () => `
                 <div class="today-section-head">
                     <span>TODAY</span>
-                    <span class="dim">${doneCount} / ${items.length}</span>
+                    <span class="dim">${isAllDone ? '<span class="today-alldone">ALL DONE</span> · ' : ''}${doneCount} / ${items.length}</span>
                 </div>
                 <div class="today-tasks">${renderTaskRows(items)}</div>
                 <input type="text" id="today-add-input" class="today-add" placeholder="+ Add a to-do for today" autocomplete="off">`,
@@ -443,7 +477,7 @@
         const mainKeys = order.filter(c => isPhone || c.key !== 'timeline').map(c => c.key);
         const mainHtml = mainKeys.map(k => {
             const html = cardHtml[k]();
-            return html ? `<div class="today-card" data-card="${k}">${html}</div>` : '';
+            return html ? `<div class="today-card${k === 'tasks' && celebrating ? ' is-alldone' : ''}" data-card="${k}">${html}</div>` : '';
         }).join('');
 
         root.innerHTML = `
@@ -493,7 +527,7 @@
             el.addEventListener('click', () => {
                 const id = el.dataset.todayCheck;
                 if (M) M.mark('task', id);
-                const run = () => { toggleFromToday(id); renderTodayModule(); };
+                const run = () => { const finished = watchAllDone(); toggleFromToday(id); finished(); renderTodayModule(); };
                 if (M) M.transition(run); else run();
             });
         });
@@ -712,7 +746,7 @@
         return '';
     }
 
-    window.CortexToday = { cardHtml: hudCardHtml, bindCards, liveTick: (el) => liveTick(el) };
+    window.CortexToday = { cardHtml: hudCardHtml, bindCards, liveTick: (el) => liveTick(el), watchAllDone };
 
     // Register as a module of the tiling engine (usable as a tile too)
     if (typeof dashboardModules !== 'undefined') {

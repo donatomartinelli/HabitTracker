@@ -854,8 +854,11 @@ initModalsHtml();
 function closeModals() {
     qsExpandedMacroKey = null;
     if (typeof hidePresetModulesHoverPopup === 'function') hidePresetModulesHoverPopup();
-    document.querySelectorAll('.modal-overlay').forEach(m => {
-        m.style.display = 'none';
+    document.querySelectorAll('.modal-overlay:not(.cx-ghost)').forEach(m => {
+        // an open modal leaves with a short exit (motion.js); it is closed at once either way
+        const open = m.style.display && m.style.display !== 'none';
+        if (open && window.CortexMotion) CortexMotion.leave(m, () => { m.style.display = 'none'; });
+        else m.style.display = 'none';
     });
     if (typeof setHudTemporaryExpansion === 'function' && !isAskBarExpanded) {
         setHudTemporaryExpansion(false);

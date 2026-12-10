@@ -52,6 +52,9 @@ function shouldShowTaskInSettingsManager(t) {
 }
 
 function toggleTask(templateId, instanceIndex) {
+    // the last task of today, ticked from anywhere: Today celebrates (js/modules/today.js)
+    const finishedDay = typeof todayStr !== 'undefined' && selectedDateStr === todayStr && window.CortexToday && CortexToday.watchAllDone
+        ? CortexToday.watchAllDone() : null;
     if (!logs[selectedDateStr]) logs[selectedDateStr] = {};
 
     const targetTemplate = templates.find(x => x.id === templateId);
@@ -95,6 +98,7 @@ function toggleTask(templateId, instanceIndex) {
     renderTracker();
     if (typeof renderCalendar === 'function') renderCalendar();
     if (typeof renderCalendarDaySummary === 'function') renderCalendarDaySummary();
+    if (finishedDay) finishedDay();
 }
 
 function recalculateMedicineAlerts(t) {

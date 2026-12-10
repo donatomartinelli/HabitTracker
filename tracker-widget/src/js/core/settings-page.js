@@ -403,7 +403,9 @@
         page.querySelector('.cx-nav-item.active, .cx-close')?.focus();
     }
     function close() {
-        document.getElementById('cx-settings')?.remove();
+        const page = document.getElementById('cx-settings');
+        if (page && window.CortexMotion) CortexMotion.leave(page, () => page.remove());
+        else if (page) page.remove();
         if (typeof renderTodayModule === 'function') renderTodayModule();
     }
 

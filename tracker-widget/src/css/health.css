@@ -36,7 +36,7 @@
     white-space: pre-line;
     line-height: 1.35;
     cursor: pointer;
-    transition: background 0.15s ease;
+    transition: background var(--dur-fast) var(--ease-out);
 }
 
 .diet-cell:hover {
@@ -154,7 +154,7 @@
     background: rgba(255, 255, 255, 0.015);
     border: 1px solid var(--border-color);
     padding: 12px;
-    transition: opacity 0.2s ease;
+    transition: opacity var(--dur-base) var(--ease-out);
     overflow: hidden;
 }
 
