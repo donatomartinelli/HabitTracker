@@ -272,8 +272,6 @@ function isValidDslCommand(raw) {
         case 'food':
         case 'macros':
         case 'vault':
-        case 'sony':
-        case 'audio':
         case 'workout':
         case 'swap':
         case 'settings':
@@ -661,9 +659,6 @@ function getCommandPreview(raw) {
             return `[WORKSPACE] Zero-UI Mode`;
         case 'plan':
             return `[DAY PLANNER] Plan tomorrow (${tomorrowStr})`;
-        case 'sony':
-        case 'audio':
-            return `[LABS] Import the Sony recorder's files`;
         case 'ledger':
         case 'stats':
             return `[LEDGER] Open Consistency & Focus Hours`;
@@ -1293,12 +1288,6 @@ function executeTerminalCommand(raw) {
             return addBodyMetricLog(parseFloat(m[1].replace(',', '.')), m[2].trim());
         }
         return false;
-    }
-
-    if (cmd === 'sony' || cmd === 'audio') {
-        if (typeof closeTerminal === 'function') closeTerminal();
-        document.getElementById('sony-folder-input')?.click();
-        return true;
     }
 
     if (cmd === 'food' || cmd === 'macros') {

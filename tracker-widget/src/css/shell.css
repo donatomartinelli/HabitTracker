@@ -533,9 +533,7 @@ body.mobile-view-mode .modules-desc { grid-column: 2; }
 body.mobile-view-mode .ob-areas { grid-template-columns: 1fr; }
 
 /* Labs (personal integrations) hidden unless switched on */
-body.lab-sony-off .lab-sony,
-body.lab-bridge-off .lab-bridge,
-body.lab-sony-off .btn-notes-mic-rec.lab-sony { display: none !important; }
+body.lab-bridge-off .lab-bridge { display: none !important; }
 .account-secondary { border-top: 1px solid var(--border-color); padding-top: var(--space-2); }
 
 /* Notes: Markdown import / export box in "Manage folders" */
@@ -683,7 +681,7 @@ html body.mobile-view-mode {
     background-color: var(--bg-main);
 }
 html body.mobile-view-mode .ask-bar-container.expanded { top: calc(8px + var(--safe-top)) !important; }
-html body.mobile-view-mode .pomodoro-overlay { padding-top: var(--safe-top); padding-bottom: env(safe-area-inset-bottom, 0px); }
+html body.mobile-view-mode .focus-view { padding-top: var(--safe-top); padding-bottom: env(safe-area-inset-bottom, 0px); }
 html body.mobile-view-mode #btn-widget-mode { top: calc(16px + var(--safe-top)) !important; left: 16px !important; }
 
 /* Feedback panel (js/core/feedback.js) */
@@ -712,16 +710,9 @@ html body.mobile-view-mode #btn-widget-mode { top: calc(16px + var(--safe-top)) 
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 ::view-transition-group(*) { animation-duration: var(--dur-move); animation-timing-function: var(--ease-move); }
 
-/* A section you open comes in; Today's cards one after another */
-#app-content-wrapper.cx-enter .quadrant-cell:not([data-module="today"]) { animation: cxFade 180ms var(--ease) both; }
-#app-content-wrapper.cx-enter .today-main > .today-card,
-#app-content-wrapper.cx-enter .today-side { animation: cxFadeUp 260ms var(--ease) both; }
-#app-content-wrapper.cx-enter .today-main > .today-card:nth-child(3) { animation-delay: 40ms; }
-#app-content-wrapper.cx-enter .today-main > .today-card:nth-child(4) { animation-delay: 80ms; }
-#app-content-wrapper.cx-enter .today-main > .today-card:nth-child(5) { animation-delay: 120ms; }
-#app-content-wrapper.cx-enter .today-main > .today-card:nth-child(6) { animation-delay: 160ms; }
-#app-content-wrapper.cx-enter .today-main > .today-card:nth-child(n+7) { animation-delay: 200ms; }
-#app-content-wrapper.cx-enter .today-side { animation-delay: 60ms; }
+/* A section you open is there at once: a hint of a fade, all together, nothing to wait for */
+#app-content-wrapper.cx-enter .quadrant-cell { animation: cxArrive 110ms var(--ease) both; }
+@keyframes cxArrive { from { opacity: 0.35; } to { opacity: 1; } }
 
 /* Ticking a task: the box pops, a line strikes the title through */
 .today-task-title > span { background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0 1px; }
@@ -744,18 +735,18 @@ html body.mobile-view-mode #btn-widget-mode { top: calc(16px + var(--safe-top)) 
 .today-now.is-live:not(.is-paused):not(.is-break) { animation: cxBorderBreathe 3.2s ease-in-out infinite; }
 
 /* Study window: new sessions grow into place one after another; the panel slides in */
-.sd-ses.is-new { transform-origin: top; animation: cxGrow 260ms var(--ease) both; }
-#study-editor.is-opening { animation: cxFadeUp 220ms var(--ease) both; }
-#study-editor.sd-dock.is-opening { animation: cxSlideUp 240ms var(--ease) both; }
+.sd-ses.is-new { transform-origin: top; animation: cxGrow 160ms var(--ease) both; }
+#study-editor.is-opening { animation: cxFadeUp 130ms var(--ease) both; }
+#study-editor.sd-dock.is-opening { animation: cxSlideUp 170ms var(--ease) both; }
 
 /* HUD: opens with a fade; search results drop in */
-body.hud-mode:not(.hud-temp-expanded) #hud-tactical-pod { animation: cxFade 200ms var(--ease) both; }
-.hud-pod-results:not([hidden]) { animation: cxFadeUp 140ms var(--ease) both; }
+body.hud-mode:not(.hud-temp-expanded) #hud-tactical-pod { animation: cxFade 120ms var(--ease) both; }
+.hud-pod-results:not([hidden]) { animation: cxFadeUp 90ms var(--ease) both; }
 
 /* Settings: the page comes up, a new section fades in */
-.cx-settings-overlay.cx-opening { animation: cxFade 160ms var(--ease) both; }
-.cx-settings-overlay.cx-opening .cx-settings { animation: cxFadeUp 220ms var(--ease) both; }
-.cx-settings-overlay.cx-switching .cx-main { animation: cxFade 160ms var(--ease) both; }
+.cx-settings-overlay.cx-opening { animation: cxFade 90ms var(--ease) both; }
+.cx-settings-overlay.cx-opening .cx-settings { animation: cxFadeUp 130ms var(--ease) both; }
+.cx-settings-overlay.cx-switching .cx-main { animation: cxFade 90ms var(--ease) both; }
 
 /* Modals come in instead of just appearing: the backdrop fades, the panel rises;
    on the phone the sheet slides up from the bottom, as sheets do everywhere */

@@ -430,48 +430,6 @@ input[type="number"].no-spinners {
     -moz-appearance: textfield;
 }
 
-.pomodoro-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.92);
-    backdrop-filter: blur(8px);
-    z-index: 500;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-}
-
-.pomodoro-overlay.widget-mode {
-    position: fixed;
-    top: 64px;
-    left: auto;
-    right: 25px;
-    bottom: auto;
-    width: 250px;
-    height: 300px;
-    background: var(--bg-sec);
-    border: 1px solid var(--text-main);
-    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.95);
-    z-index: 1000;
-}
-
-.timer-circle-wrapper {
-    position: relative;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-}
-
-.timer-text-hover {
-    position: absolute;
-    font-size: var(--font-xl);
-    font-weight: bold;
-    color: white;
-    opacity: 1;
-    pointer-events: none;
-}
-
 .progress-ring__circle {
     transition: stroke-dashoffset 1s linear;
     transform: rotate(-90deg);
@@ -479,34 +437,6 @@ input[type="number"].no-spinners {
     stroke-dasharray: 1005;
     stroke-dashoffset: 0;
 }
-
-.widget-mode #focus-notes-section { display: none !important; }
-.widget-mode #pomodoro-svg { width: 130px; height: 130px; }
-.widget-mode #pomodoro-svg circle { r: 55; cx: 65; cy: 65; }
-.widget-mode #pomodoro-task-title { font-size: var(--font-sm); margin-top: 20px; margin-bottom: 12px; }
-.widget-mode #focus-controls { margin-top: 15px; transform: scale(0.85); }
-.widget-mode .timer-text-hover { font-size: var(--font-lg); }
-.widget-mode #btn-widget-mode { display: none !important; }
-
-#widget-drag-handle {
-    display: none;
-    justify-content: space-between;
-    align-items: center;
-    padding-left: 10px;
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 26px;
-    background: var(--bg-elevated);
-    color: var(--text-dim);
-    font-size: var(--font-xs);
-    cursor: grab;
-    z-index: 10;
-    border-bottom: 1px solid var(--border-color);
-}
-
-.widget-mode #widget-drag-handle { display: flex; }
 
 /* --- MISC & TOGGLES SQUADRATI --- */
 .playlist-task-chip {
@@ -1079,17 +1009,7 @@ input:checked + .notes-slider .t-label.browse { color: var(--t-bg1); }
     color: var(--text-muted);
 }
 
-/* --- NOTES VOICE RECORDER PULSE & INTERACTIVE FORCE GRAPH --- */
-@keyframes recPulseRed {
-    0%, 100% { background: rgba(255, 85, 85, 0.18); border-color: var(--accent-red); color: var(--accent-red); }
-    50% { background: var(--accent-red); border-color: var(--accent-red); color: #000000; }
-}
-
-.btn-rec-active {
-    animation: recPulseRed 1.1s infinite ease-in-out !important;
-    font-weight: bold !important;
-}
-
+/* --- NOTES INTERACTIVE FORCE GRAPH --- */
 .notes-graph-stage {
     flex: 1;
     position: relative;

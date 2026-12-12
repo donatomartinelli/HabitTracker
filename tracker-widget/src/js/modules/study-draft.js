@@ -141,7 +141,22 @@
     // What the ticked tasks still need today, all together
     const needToday = () => sum(onIds(), id => roundUp(leftOf(id)));
 
-    // The window got shorter or the session length changed: what no longer fits comes off the
+    // The window changed its times: longer = the tasks that still need time get the extra, in your order;
+    // shorter = the last tasks give theirs back (js/modules/study.js, resplit). was = { start, end, split } before.
+    function followTimes(was) {
+        if (!onIds().length || !was || !was.start || !was.end) { refreshSplit(); return; }
+        const ids = onIds();
+        const win = draftWin({ start: was.start, end: was.end, split: Object.fromEntries(ids.map(id => [id, was.split[id] || 0])) });
+        const r = St().resplit(D.date, win, D.start, D.end, { loads: D.loads, len: D.len });
+        D.split = Object.assign({}, was.split, r.split);
+        const name = (id) => (tpl(id) ? tpl(id).title : '');
+        const grew = (toMin(D.end) - toMin(D.start)) - (toMin(was.end) - toMin(was.start));
+        D.note = r.cut.length ? `The window is shorter now: less time for ${r.cut.map(name).join(', ')}.`
+            : r.gained > 0 ? `+${dur(r.gained)} of study: ${ids.filter(id => (r.split[id] || 0) > (was.split[id] || 0)).map(id => `${name(id)} +${dur(r.split[id] - (was.split[id] || 0))}`).join(', ')}.`
+            : grew >= STEP ? 'The ticked tasks already have all their time: give one more with +, or tick another.' : '';
+    }
+
+    // The session length changed: what no longer fits comes off the
     // last tasks first (the ones at the top of your list keep their time)
     function refreshSplit() {
         const ids = onIds();
@@ -153,7 +168,7 @@
             D.split[id] = Math.max(0, (D.split[id] || 0) - STEP);
             if (!cut.includes(id)) cut.push(id);
         }
-        if (cut.length) D.note = `The window is shorter now: less time for ${cut.map(id => (tpl(id) ? tpl(id).title : '')).join(', ')}.`;
+        if (cut.length) D.note = `Less time for ${cut.map(id => (tpl(id) ? tpl(id).title : '')).join(', ')}: it does not all fit.`;
     }
 
     // The most minutes one task can have with the others as they are (up to `upTo`)
@@ -298,6 +313,11 @@
             bindOverlay(ov);
         }
         ov._geom = geom;
+        // the sessions as they were would show through the ones you are planning now (done ones stay)
+        if (D.id) {
+            const kept = new Set(St().sessionsOf(D.date, D.id).filter(b => St().keepsOwn(b, D.date)).map(b => b.id));
+            canvas.querySelectorAll('[data-win]').forEach(el => { if (el.dataset.win === D.id && !kept.has(el.dataset.block)) el.style.visibility = 'hidden'; });
+        }
         renderOverlay(ov);
     }
 
@@ -336,7 +356,7 @@
         ov.innerHTML = `
             <div class="sd-band" style="top:${y(s)}px;height:${Math.max(12, y(e) - y(s))}px">
                 <div class="sd-handle top" data-sd-h="top" title="Drag to change the start"></div>
-                <div class="sd-band-label" data-sd-h="move" title="Drag to move the window">${esc(D.place || 'Study')} · ${esc(D.start)}–${esc(D.end)} · ${dur(e - s)}</div>
+                <div class="sd-band-label" data-sd-h="move" title="Drag to move the window">${esc(D.place || 'Study')} · ${esc(D.start)}–${esc(D.end)}${plan.placedMin ? ` · ${dur(plan.placedMin)} of study` : ` · ${dur(e - s)}`}</div>
                 <div class="sd-band-body">${items}</div>
                 <div class="sd-handle bottom" data-sd-h="bottom" title="Drag to change the end"></div>
             </div>`;
@@ -356,7 +376,7 @@
         const begin = (kind, clientY) => {
             const m = minAt(clientY);
             const s = toMin(D.start), e = toMin(D.end);
-            drag = { kind, m0: m, s0: s, e0: e, moved: false };
+            drag = { kind, m0: m, s0: s, e0: e, moved: false, was: kind === 'new' || !D.touched ? null : snap() };
             ov.classList.add('is-dragging');
             if (kind === 'new') { D.start = fmt(m); D.end = fmt(Math.min(dayEndMin(), m + MIN_WINDOW)); }
         };
@@ -369,10 +389,15 @@
             else if (drag.kind === 'top') { e = drag.e0; s = Math.min(m, e - MIN_WINDOW); }
             else if (drag.kind === 'bottom') { s = drag.s0; e = Math.max(m, s + MIN_WINDOW); }
             else { const len = drag.e0 - drag.s0; s = Math.max(dayStartMin(), Math.min(dayEndMin() - len, drag.s0 + (m - drag.m0))); e = s + len; }
-            D.start = fmt(s); D.end = fmt(Math.min(dayEndMin(), e));
+            const S1 = fmt(s), E1 = fmt(Math.min(dayEndMin(), e));
+            if (S1 === D.start && E1 === D.end) return;
+            D.start = S1; D.end = E1;
+            // the sessions, the minutes and the total follow the mouse
+            if (drag.was) followTimes(drag.was);
             renderOverlay(ov);
-            const head = document.querySelector('#study-editor [data-sd-times]');
-            if (head) head.textContent = `${D.start}–${D.end}`;
+            const panel = document.getElementById('study-editor');
+            if (panel && drag.was) renderPanel(panel);
+            else { const head = panel && panel.querySelector('[data-sd-times]'); if (head) head.textContent = `${D.start}–${D.end}`; }
         };
         const end = () => {
             if (!drag) return;
@@ -381,9 +406,10 @@
                 const s = drag.m0;
                 D.start = fmt(s); D.end = fmt(Math.min(dayEndMin(), s + 120));
             }
+            const was = drag.was;
             drag = null;
             ov.classList.remove('is-dragging');
-            timesChanged();
+            timesChanged(was);
         };
 
         // Mouse: press and drag
@@ -425,7 +451,9 @@
         ov.addEventListener('touchcancel', touchEnd);
     }
 
-    function timesChanged() {
+    const snap = () => ({ start: D.start, end: D.end, split: Object.assign({}, D.split) });
+
+    function timesChanged(was) {
         if (!D) return;
         if (toMin(D.end) <= toMin(D.start)) D.end = fmt(toMin(D.start) + MIN_WINDOW);
         D.note = '';
@@ -433,7 +461,7 @@
         onIds().forEach(id => { if (D.split[id] === undefined) D.split[id] = 0; });
         onIds().forEach(id => { if (!D.split[id] && !D.touched) D.split[id] = maxFor(id, roundUp(leftOf(id)) || 30); });
         D.touched = true;
-        refreshSplit();
+        if (was) followTimes(was); else refreshSplit();
         rerender();
     }
 
@@ -562,7 +590,10 @@
                     <div class="sd-title">${D.id ? 'Edit study window' : 'New study window'}</div>
                     <div class="dim sd-date">${esc(dateLabel)} · <span data-sd-times>${has ? `${esc(D.start)}–${esc(D.end)}` : 'not placed yet'}</span></div>
                 </div>
-                <button type="button" class="hdr-icon" data-sd-cancel aria-label="Close">×</button>
+                <span class="sd-head-actions">
+                    ${D.id ? '<button type="button" class="btn btn-sm sd-delete" data-sd-remove>Delete</button>' : ''}
+                    <button type="button" class="hdr-icon" data-sd-cancel aria-label="Close without saving">×</button>
+                </span>
             </div>
             <div class="sd-body">
                 ${has ? '' : `<div class="sd-hint">${isPhone() ? 'Hold on the timeline, then drag from when you start to when you stop.' : 'Drag on the timeline from when you start to when you stop.'} Or type the times below.</div>`}
@@ -599,7 +630,7 @@
                 </section>` : ''}
             </div>
             <div class="sd-foot">
-                ${D.id ? '<button type="button" class="ghost-btn danger" data-sd-remove>Remove window</button>' : '<span></span>'}
+                <span class="dim sd-foot-sum">${plan && plan.placedMin ? `${dur(plan.placedMin)} of study` : ''}</span>
                 <div class="study-foot-right">
                     <button type="button" class="btn btn-sm" data-sd-cancel>Cancel</button>
                     <button type="button" class="btn btn-primary btn-sm" data-sd-save ${plan && plan.sessions.length ? '' : 'disabled'}>${D.id ? 'Save' : 'Create sessions'}</button>
@@ -617,9 +648,10 @@
             if (t.closest('[data-sd-cancel]')) { e.stopPropagation(); cancel(); return; }
             if (t.closest('[data-sd-save]')) { save(); return; }
             if (t.closest('[data-sd-remove]')) {
-                St().removeWindow(D.date, D.id);
-                const host = D.host; cleanup(); D = null; refreshHost(host);
-                if (typeof showToast === 'function') showToast('Study window removed');
+                const { host, date, id } = D;
+                cleanup(); D = null;
+                St().deleteWindow(date, id);
+                refreshHost(host);
                 return;
             }
             const col = t.closest('[data-sd-collapse]');
@@ -639,8 +671,9 @@
         el.addEventListener('change', (e) => {
             if (!D) return;
             const t = e.target;
-            if (t.matches('[data-sd-start]') && t.value) { D.start = t.value; if (!D.end || toMin(D.end) <= toMin(D.start)) D.end = fmt(toMin(D.start) + 120); timesChanged(); return; }
-            if (t.matches('[data-sd-end]') && t.value) { D.end = t.value; if (!D.start) D.start = fmt(Math.max(dayStartMin(), toMin(D.end) - 120)); timesChanged(); return; }
+            const was = D.touched && D.start && D.end ? snap() : null;
+            if (t.matches('[data-sd-start]') && t.value) { D.start = t.value; if (!D.end || toMin(D.end) <= toMin(D.start)) D.end = fmt(toMin(D.start) + 120); timesChanged(was); return; }
+            if (t.matches('[data-sd-end]') && t.value) { D.end = t.value; if (!D.start) D.start = fmt(Math.max(dayStartMin(), toMin(D.end) - 120)); timesChanged(was); return; }
             if (t.matches('[data-sd-on]')) {
                 const id = t.closest('[data-tid]').dataset.tid;
                 toggleSubject(id, t.checked);

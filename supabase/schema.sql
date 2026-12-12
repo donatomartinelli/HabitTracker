@@ -97,6 +97,4 @@ grant usage on schema public to service_role;
 grant select on public.calendar_feeds to service_role;
 grant select on public.cortex_state to service_role;
 
--- The "apple" Edge Function (iPhone Shortcuts) reads the same data by its secret key and writes
--- what you say to Siri into voiceInbox, conditional on the row's version like the app's own saves
-grant update on public.cortex_state to service_role;
+-- The "apple" Edge Function (iPhone Shortcuts) reads the same data by its secret key

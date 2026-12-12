@@ -1864,6 +1864,22 @@ const HUD_WIDE_WIDTH = 660;
 let hudWide = false;
 let hudFitTimer = null;
 let hudFitPasses = 0;          // window resizes we asked for, after which we measure again
+let hudGliding = false;        // … and one of them is moving right now
+let hudMorphing = false;       // the app is turning into the HUD, or back
+let hudWanted = null;          // H pressed again meanwhile: where to go next
+let hudNormalFrame = null;     // the whole window as it was, in real pixels, maximized or not
+
+// The window moves and resizes in one continuous movement, drawn by the desktop app itself, frame by
+// frame (src-tauri/src/lib.rs, glide_window). → the frame it had before; null where it cannot.
+async function glideWindow(goal) {
+    const core = window.__TAURI__ && window.__TAURI__.core;
+    if (!core || typeof core.invoke !== 'function') return null;
+    try {
+        return await core.invoke('glide_window', Object.assign({ physical: false, x: null, y: null, corner: false, ms: 300, maximize: false }, goal)) || null;
+    } catch (e) {
+        return null;
+    }
+}
 
 // First guess, used while the HUD opens (the fit corrects it right after)
 function hudPodSize() {
@@ -1894,6 +1910,21 @@ function hudMeasure() {
     const resultsH = results && !results.hidden ? results.offsetHeight + 12 : 0;
     return { bars, natural, stacked, count: kids.length, resultsH };
 }
+// The size the HUD will have, measured while the window still has its old one: one movement, straight to it
+function hudTargetSize() {
+    const pod = document.getElementById('hud-tactical-pod');
+    const compact = typeof getPref === 'function' && getPref('hudCompact');
+    const maxH = hudMaxHeight();
+    const at = (w, wide) => {
+        pod.style.setProperty('--hud-w', `${w - 2}px`);      // minus the border
+        pod.classList.toggle('is-wide', wide);
+        return hudMeasure();
+    };
+    let m = at(HUD_POD_WIDTH, false);
+    hudWide = !compact && m.count >= 3 && m.bars + m.stacked > maxH;
+    if (hudWide) m = at(HUD_WIDE_WIDTH, true);
+    return { width: hudWide ? HUD_WIDE_WIDTH : HUD_POD_WIDTH, height: Math.max(150, Math.min(maxH, Math.round(m.bars + m.natural))) };
+}
 function scheduleHudFit(delay = 60) {
     if (!window.__TAURI__) return;
     clearTimeout(hudFitTimer);
@@ -1901,7 +1932,7 @@ function scheduleHudFit(delay = 60) {
 }
 function fitHudWindow() {
     hudFitTimer = null;
-    if (!isHudMode || isHudTempExpanded) return;
+    if (!isHudMode || isHudTempExpanded || hudMorphing) return;
     const pod = document.getElementById('hud-tactical-pod');
     const m = hudMeasure();
     if (!pod || !m) return;
@@ -1929,7 +1960,16 @@ function fitHudWindow() {
     if (!hudFitPasses) hudFitPasses = 1;
     setHudWindowSize(width, height);
 }
+// The cards changed: the window grows or shrinks into its new size, it does not jump
 async function setHudWindowSize(width, height) {
+    if (hudMorphing) return;
+    hudGliding = true;
+    const before = await glideWindow({ width, height, ms: 150 });
+    hudGliding = false;
+    if (before) {
+        if (hudFitPasses > 0) { hudFitPasses--; scheduleHudFit(40); }
+        return;
+    }
     const t = window.__TAURI__;
     const win = t && t.window && typeof t.window.getCurrentWindow === 'function' ? t.window.getCurrentWindow() : null;
     if (!win) { hudFitPasses = 0; return; }
@@ -1957,7 +1997,7 @@ async function setHudWindowSize(width, height) {
     }
 }
 window.addEventListener('resize', () => {
-    if (!isHudMode || hudFitPasses <= 0) return;      // a size you dragged yourself stays
+    if (!isHudMode || hudMorphing || hudGliding || hudFitPasses <= 0) return;      // a size you dragged yourself stays
     hudFitPasses--;
     scheduleHudFit(40);
 });
@@ -2353,58 +2393,88 @@ async function applyTauriWindowGeometry(width, height, alwaysOnTop = null, physi
     }
 }
 
+// H: the whole app turns into the small window and back. What you see is one movement: the app fades,
+// the cards of the HUD are already in place at their own size, and the window closes in around them.
+// Going back the window opens first, then the app is there again.
 async function toggleHudMode(forceState = null) {
-    const nextState = forceState !== null ? Boolean(forceState) : !isHudMode;
-    const tauriObj = window.__TAURI__;
-    const appWin = (tauriObj && tauriObj.window && typeof tauriObj.window.getCurrentWindow === 'function')
-        ? tauriObj.window.getCurrentWindow()
-        : null;
-
-    if (nextState && !isHudMode) {
-        if (window.innerHeight > 200) {
-            savedNormalPhysicalSize = {
-                width: Math.max(600, window.innerWidth || 1100),
-                height: Math.max(400, window.innerHeight || 620)
-            };
-            if (appWin && typeof appWin.outerPosition === 'function') {
-                try {
-                    const pos = await appWin.outerPosition();
-                    if (pos && typeof pos.x === 'number') {
-                        savedNormalPhysicalPos = { x: pos.x, y: pos.y };
-                    }
-                } catch (e) {}
-            }
-        }
-
-        isHudMode = true;
-        isHudTempExpanded = false;
-        document.body.classList.add('hud-mode');
-        document.body.classList.remove('hud-temp-expanded');
-        renderHudPod();
-
-        const sz = hudPodSize();
-        await applyTauriWindowGeometry(sz.width, sz.height, true, savedHudPodPhysicalPos);
-        scheduleHudFit(30);
-    } else if (!nextState && isHudMode) {
-        if (appWin && typeof appWin.outerPosition === 'function') {
-            try {
-                const podPos = await appWin.outerPosition();
-                if (podPos && typeof podPos.x === 'number') {
-                    savedHudPodPhysicalPos = { x: podPos.x, y: podPos.y };
-                }
-            } catch (e) {}
-        }
-
-        if (window.CortexDesktop && CortexDesktop.ghost()) await CortexDesktop.setGhost(false);
-        isHudMode = false;
-        isHudTempExpanded = false;
-        document.body.classList.remove('hud-mode', 'hud-temp-expanded');
-
-        const w = savedNormalPhysicalSize ? savedNormalPhysicalSize.width : 1100;
-        const h = savedNormalPhysicalSize ? savedNormalPhysicalSize.height : 620;
-        await applyTauriWindowGeometry(w, h, false, savedNormalPhysicalPos);
-        renderQuadrantLayout();
+    const now = hudMorphing && hudWanted !== null ? hudWanted : isHudMode;
+    const nextState = forceState !== null ? Boolean(forceState) : !now;
+    if (hudMorphing) { hudWanted = nextState; return; }
+    if (nextState === isHudMode) return;
+    hudMorphing = true;
+    hudWanted = null;
+    try {
+        if (nextState) await enterHud(); else await leaveHud();
+    } finally {
+        hudMorphing = false;
+        document.body.classList.remove('hud-morph', 'hud-out');
     }
+    if (isHudMode) scheduleHudFit(30);
+    if (hudWanted !== null && hudWanted !== isHudMode) { const w = hudWanted; hudWanted = null; await toggleHudMode(w); }
+}
+
+const hudPause = (ms) => new Promise(r => setTimeout(r, ms));
+function tauriWindow() {
+    const t = window.__TAURI__;
+    return t && t.window && typeof t.window.getCurrentWindow === 'function' ? t.window.getCurrentWindow() : null;
+}
+
+async function enterHud() {
+    const appWin = tauriWindow(), body = document.body;
+    if (window.innerHeight > 200) {
+        savedNormalPhysicalSize = { width: Math.max(600, window.innerWidth || 1100), height: Math.max(400, window.innerHeight || 620) };
+        if (appWin) {
+            try {
+                const pos = await appWin.outerPosition();
+                if (pos && typeof pos.x === 'number') savedNormalPhysicalPos = { x: pos.x, y: pos.y };
+            } catch (e) { /* it will come back where it is */ }
+        }
+    }
+    isHudMode = true;
+    isHudTempExpanded = false;
+    body.classList.remove('hud-temp-expanded');
+    if (!appWin) {                       // in the browser there is no window to shrink
+        body.classList.add('hud-mode');
+        renderHudPod();
+        return;
+    }
+
+    body.classList.add('hud-morph');     // the cards over the app, which fades
+    hudLastSig = '';
+    renderHudPod();
+    clearTimeout(hudFitTimer);
+    const sz = hudTargetSize();
+    const ready = appWin.setAlwaysOnTop(true).catch(() => {});
+    await hudPause(90);
+    await ready;
+    body.classList.add('hud-mode');      // from here the app is not laid out any more: the window is free to run
+    const pod = savedHudPodPhysicalPos;
+    const before = await glideWindow({ width: sz.width, height: sz.height, x: pod ? pod.x : null, y: pod ? pod.y : null, corner: !pod, ms: 360 });
+    if (before) hudNormalFrame = before;
+    else await applyTauriWindowGeometry(sz.width, sz.height, true, savedHudPodPhysicalPos);
+}
+
+async function leaveHud() {
+    const appWin = tauriWindow(), body = document.body;
+    if (window.CortexDesktop && CortexDesktop.ghost()) await CortexDesktop.setGhost(false);
+    isHudMode = false;
+    isHudTempExpanded = false;
+    if (appWin) {
+        try {
+            const p = await appWin.outerPosition();
+            if (p && typeof p.x === 'number') savedHudPodPhysicalPos = { x: p.x, y: p.y };
+        } catch (e) { /* next time it opens in the corner */ }
+        document.getElementById('hud-tactical-pod')?.style.setProperty('--hud-w', `${window.innerWidth - 2}px`);
+        body.classList.add('hud-morph', 'hud-out');       // the cards stay where they are and fade
+        const f = hudNormalFrame;
+        const moved = f ? await glideWindow({ physical: true, width: f.width, height: f.height, x: f.x, y: f.y, ms: 360, maximize: f.maximized }) : null;
+        if (!moved) await applyTauriWindowGeometry(savedNormalPhysicalSize ? savedNormalPhysicalSize.width : 1100, savedNormalPhysicalSize ? savedNormalPhysicalSize.height : 620, false, savedNormalPhysicalPos);
+        else appWin.setAlwaysOnTop(false).catch(() => {});
+        body.classList.add('hud-back');                   // the app comes back with a short fade
+        setTimeout(() => body.classList.remove('hud-back'), 200);
+    }
+    body.classList.remove('hud-mode', 'hud-temp-expanded', 'hud-morph', 'hud-out');
+    renderQuadrantLayout();
 }
 
 async function setHudTemporaryExpansion(shouldExpand) {
@@ -2415,12 +2485,16 @@ async function setHudTemporaryExpansion(shouldExpand) {
     if (shouldExpand && !isHudTempExpanded) {
         isHudTempExpanded = true;
         document.body.classList.add('hud-temp-expanded');
-        await applyTauriWindowGeometry(w, h, true, savedNormalPhysicalPos);
+        const f = hudNormalFrame;
+        const pod = f ? await glideWindow({ physical: true, width: f.width, height: f.height, x: f.x, y: f.y, ms: 220 }) : null;
+        if (pod) savedHudPodPhysicalPos = { x: pod.x, y: pod.y };
+        else await applyTauriWindowGeometry(w, h, true, savedNormalPhysicalPos);
     } else if (!shouldExpand && isHudTempExpanded) {
         isHudTempExpanded = false;
         document.body.classList.remove('hud-temp-expanded');
-        const sz = hudPodSize();
-        await applyTauriWindowGeometry(sz.width, sz.height, true, savedHudPodPhysicalPos);
+        const sz = hudPodSize(), p = savedHudPodPhysicalPos;
+        const moved = await glideWindow({ width: sz.width, height: sz.height, x: p ? p.x : null, y: p ? p.y : null, corner: !p, ms: 220 });
+        if (!moved) await applyTauriWindowGeometry(sz.width, sz.height, true, p);
         scheduleHudFit(30);
     }
 }

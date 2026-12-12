@@ -1,19 +1,17 @@
 // --- js/core/iphone-bridge.js ---
-// IPHONE THROUGH APPLE SHORTCUTS (Comandi Rapidi): alarm, Reminders, Notes and Siri, also with the PC off.
+// IPHONE THROUGH APPLE SHORTCUTS (Comandi Rapidi): alarm, Reminders and Notes, also with the PC off.
 //
 // Apple keeps Reminders and Notes closed to other apps (the new Reminders left CalDAV with iOS 13,
 // Notes has no API) and only Shortcuts can set an alarm. So the iPhone asks Cortex itself:
 //   "Cortex Sera"        every evening (a personal automation): tomorrow's alarm (your wake-up time,
 //                        earlier when the first thing needs it), a reminder for each thing to do,
-//                        a note with the plan, and Siri reads you a one-line summary
-//   "Aggiungi a Cortex"  "Ehi Siri, aggiungi a Cortex" or the share sheet: what you say lands in
-//                        Today → Voice, where Cortex proposes what to add (js/modules/voice.js)
-// Both call the "apple" Edge Function (supabase/functions/apple) with a secret only your devices know
+//                        a note with the plan, and a one-line summary on the screen
+// It calls the "apple" Edge Function (supabase/functions/apple) with a secret only your devices know
 // (appleShortcuts.key, synced). The function cannot run Cortex's rules, so the app writes the next
 // 8 days ready to read (appleShortcuts.brief) whenever something changes. The timed items and the
 // wake-up rule are the Apple Calendar's (CortexApple.buildAgenda, js/core/apple-calendar.js).
 //
-// Settings → iPhone: switch it on, copy the two links, and the step-by-step guide for the Shortcuts.
+// Settings → iPhone: switch it on, copy the link, and the step-by-step guide for the Shortcut.
 
 (function () {
     'use strict';
@@ -131,26 +129,18 @@
     function guideHtml() {
         return `
             <div class="iph-guide">
-                <p>Do it on the iPhone, in <b>Comandi Rapidi</b> (Shortcuts), with this page open in Cortex on the phone so you can copy the links. Names of the actions as on an Italian iPhone, the English ones in brackets.</p>
-                <h4>1 · “Cortex Sera”: alarm, reminders and note for tomorrow</h4>
+                <p>Do it on the iPhone, in <b>Comandi Rapidi</b> (Shortcuts), with this page open in Cortex on the phone so you can copy the link. Names of the actions as on an Italian iPhone, the English ones in brackets.</p>
+                <h4>“Cortex Sera”: alarm, reminders and note for tomorrow</h4>
                 <ol>
                     ${STEP('Nuovo comando', 'called <code>Cortex Sera</code>.')}
-                    ${STEP('Ottieni contenuto dell’URL', '(Get Contents of URL): paste the <i>tomorrow</i> link.')}
+                    ${STEP('Ottieni contenuto dell’URL', '(Get Contents of URL): paste the link.')}
                     ${STEP('Ottieni valore dizionario', '(Get Dictionary Value): key <code>wake</code>.')}
                     ${STEP('Crea sveglia', '(Create Alarm) at the <code>wake</code> value, Etichetta <code>Cortex</code>. So that they do not pile up, put before it the Clock actions that find the alarms labelled <code>Cortex</code> and delete them (iOS 18: <b>Ottieni tutte le sveglie</b> + <b>Filtra</b> + the delete action).')}
                     ${STEP('Ottieni valore dizionario', 'key <code>reminders</code> from the URL result, then <b>Ripeti con ciascuno</b> (Repeat with Each). Inside: two <b>Ottieni valore dizionario</b> from the Elemento ripetuto, <code>title</code> and <code>due</code>, then <b>Aggiungi nuovo promemoria</b> (Add New Reminder) with the title, list “Cortex”, and Avvisami at <code>due</code>.')}
                     ${STEP('Ottieni valore dizionario', 'key <code>note</code>, then <b>Crea nota</b> (Create Note) with it: the first line is the title.')}
-                    ${STEP('Ottieni valore dizionario', 'key <code>summary</code>, then <b>Pronuncia testo</b> (Speak Text) or <b>Mostra risultato</b>: Siri tells you how tomorrow looks.')}
+                    ${STEP('Ottieni valore dizionario', 'key <code>summary</code>, then <b>Mostra risultato</b> (Show Result): one line on how tomorrow looks.')}
                 </ol>
                 <p><b>Every evening by itself:</b> Automazione → Nuova automazione → <b>Ora del giorno</b> (e.g. 22:30, every day) → run <code>Cortex Sera</code>, <b>Esegui subito</b> (no confirmation). To delete the old alarm without being asked: Impostazioni → App → Comandi Rapidi → Avanzate → <b>Consenti eliminazione senza conferma</b>.</p>
-                <h4>2 · “Aggiungi a Cortex”: say it to Siri</h4>
-                <ol>
-                    ${STEP('Nuovo comando', 'called <code>Aggiungi a Cortex</code>; in its details turn on <b>Mostra in Condivisione</b> if you also want it in the share sheet.')}
-                    ${STEP('Detta testo', '(Dictate Text). From the share sheet use the Input del comando instead.')}
-                    ${STEP('Ottieni contenuto dell’URL', 'with the <i>inbox</i> link, Metodo <b>POST</b>, Corpo richiesta <b>JSON</b>, one field <code>text</code> = Testo dettato.')}
-                    ${STEP('Ottieni valore dizionario', 'key <code>message</code>, then <b>Mostra risultato</b>: Siri confirms.')}
-                </ol>
-                <p>“Ehi Siri, aggiungi a Cortex” → “ripassare algebra domani alle 15” → it shows up in Today → Voice with the proposals to add.</p>
             </div>`;
     }
 
@@ -161,19 +151,18 @@
             return group('', row('Sign in first', 'The iPhone reads your plan from your Cortex account: sign in on this device (Account & sync).', button('Sign in', 'data-act="account"', 'is-primary')));
         }
         if (!isOn()) {
-            return group('', row('Alarm, Reminders, Notes and Siri', 'Every evening your iPhone sets tomorrow’s alarm, adds what you have to do to Reminders and the plan to Notes, even with the computer off. And “Ehi Siri, aggiungi a Cortex” sends what you say to Today → Voice. Works through two shortcuts you build once in Comandi Rapidi.', button('Turn on', 'data-act="iphone-on"', 'is-primary')));
+            return group('', row('Alarm, Reminders and Notes', 'Every evening your iPhone sets tomorrow’s alarm, adds what you have to do to Reminders and the plan to Notes, even with the computer off. Works through a shortcut you build once in Comandi Rapidi.', button('Turn on', 'data-act="iphone-on"', 'is-primary')));
         }
         return `
-            ${group('Your links', `
+            ${group('Your link', `
                 ${row('Status', preview(), `<span class="cx-inline">${button('Test', 'data-act="iphone-test"', 'is-quiet')}${isIOS() ? button(`Run “${RUN_NAME}”`, 'data-act="iphone-run"') : ''}</span>`)}
                 <div class="iph-test" data-iph-test hidden></div>
-                ${copyRow(row, button, 'Link for “Cortex Sera”', 'Tomorrow: alarm, reminders, note, a sentence for Siri.', 'tomorrow')}
-                ${copyRow(row, button, 'Link for “Aggiungi a Cortex”', 'What you say to Siri goes to Today → Voice.', 'inbox')}
-            `, 'Keep the links to yourself: whoever has them can read your next days and add to your Voice inbox. “New links” makes the old ones stop working.')}
+                ${copyRow(row, button, 'Link for “Cortex Sera”', 'Tomorrow: alarm, reminders, note, a sentence read aloud.', 'tomorrow')}
+            `, 'Keep the link to yourself: whoever has it can read your next days. “New link” makes the old one stop working.')}
             ${group('How to set it up on the iPhone', guideHtml())}
             ${group('', `
-                ${row('New links', 'If you shared one by mistake. Paste the new ones in the two shortcuts.', button('New links', 'data-act="iphone-newkey"', 'is-quiet'))}
-                ${row('Turn off', 'The links stop working; your data stays as it is.', button('Turn off', 'data-act="iphone-off"', 'is-quiet'))}
+                ${row('New link', 'If you shared it by mistake. Paste the new one in the shortcut.', button('New link', 'data-act="iphone-newkey"', 'is-quiet'))}
+                ${row('Turn off', 'The link stops working; your data stays as it is.', button('Turn off', 'data-act="iphone-off"', 'is-quiet'))}
             `)}`;
     }
 

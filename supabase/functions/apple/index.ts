@@ -1,15 +1,12 @@
 // Cortex ↔ iPhone (Supabase Edge Function "apple"), for Apple Shortcuts (Comandi Rapidi)
 //
 //   GET  /functions/v1/apple?key=<secret>&do=tomorrow   → JSON for the "Cortex Sera" shortcut:
-//        the alarm (wake), one reminder per thing to do, a note with the plan, a sentence for Siri
+//        the alarm (wake), one reminder per thing to do, a note with the plan, a sentence to read aloud
 //   GET  …&do=today                                     → the same for today (a morning shortcut)
-//   POST /functions/v1/apple?key=<secret>&do=inbox       → { "text": "…" } (JSON, form or plain text):
-//        what you said to Siri lands in Today → Voice, where Cortex proposes what to add
 //
 // The secret lives in the user's synced data (appleShortcuts.key, js/core/iphone-bridge.js), and the
 // app writes the next days there ready to read (appleShortcuts.brief): no Cortex rules in here.
-// Writes are conditional on the row's version, like the app's own (optimistic locking), then the
-// devices that are open are told on the live channel (js/core/realtime.js) so they sync at once.
+// It only reads.
 //
 // Deploy with "Verify JWT" OFF: Shortcuts cannot sign in. Uses only the built-in SUPABASE_URL and
 // server key secrets.
@@ -30,11 +27,9 @@ const SERVICE_KEY = (() => {
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Access-Control-Allow-Headers": "apikey, authorization, content-type",
 };
-const MAX_TEXT = 1000;
-const MAX_INBOX = 80;
 // What becomes a reminder: things you do. Events stay in the calendar and in the note.
 const DO_KINDS = new Set(["tpl", "gym", "gymx", "block", "study", "routine", "reading"]);
 
@@ -153,78 +148,13 @@ function dayPayload(brief: Brief | undefined, which: "today" | "tomorrow") {
   };
 }
 
-// ------------------------------------------------------------------ POST: what you said to Siri
-async function readText(req: Request, q: URLSearchParams) {
-  let text = q.get("text") ?? "";
-  if (req.method === "POST") {
-    const type = req.headers.get("content-type") ?? "";
-    const raw = await req.text();
-    if (type.includes("json")) {
-      try {
-        const j = JSON.parse(raw);
-        text = typeof j === "string" ? j : String(j.text ?? j.testo ?? j.input ?? "");
-      } catch { text = raw; }
-    } else if (type.includes("form")) {
-      text = new URLSearchParams(raw).get("text") ?? raw;
-    } else if (raw) text = raw;
-  }
-  return text.replace(/\s+/g, " ").trim().slice(0, MAX_TEXT);
-}
-
-async function broadcastChanged(liveKey: unknown) {
-  if (typeof liveKey !== "string" || !/^[0-9a-f]{32}$/.test(liveKey)) return;
-  try {
-    await fetch(`${SB_URL}/realtime/v1/api/broadcast`, {
-      method: "POST",
-      headers: { ...authHeaders(), "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: [{ topic: `cortex-${liveKey}`, event: "changed", payload: { from: "iphone", at: Date.now() }, private: false }] }),
-    });
-  } catch { /* the devices find out at their next check */ }
-}
-
-async function addToInbox(key: string, text: string) {
-  const id = `vn_siri_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const row = await findRow(key);
-    if (!row) return null;
-    const payload = (row.data ?? {}) as Record<string, unknown>;
-    const data = innerData(row);
-    const inbox = Array.isArray(data.voiceInbox) ? data.voiceInbox as unknown[] : [];
-    const item = { id, at: new Date().toISOString(), src: "siri", name: "Siri", dur: 0, status: "queued", text, actions: [] };
-    const next = {
-      ...payload,
-      updatedAt: Math.max(Date.now(), (parseInt(String(payload.updatedAt ?? 0), 10) || 0) + 1),
-      data: { ...data, voiceInbox: [...inbox, item].slice(-MAX_INBOX) },
-    };
-    const done = await rest(`cortex_state?user_id=eq.${row.user_id}&version=eq.${row.version}&select=version`, {
-      method: "PATCH",
-      headers: { Prefer: "return=representation" },
-      body: JSON.stringify({ data: next, version: Number(row.version) + 1, updated_at: new Date().toISOString() }),
-    });
-    if (Array.isArray(done) && done.length) {
-      await broadcastChanged(data.liveKey);
-      return item;
-    }
-    // a device wrote in between: read again and retry
-  }
-  throw new Error("Cortex is saving on another device right now: try again in a moment.");
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   const q = new URL(req.url).searchParams;
   const key = (q.get("key") ?? "").trim().toLowerCase();
-  const what = (q.get("do") ?? (req.method === "POST" ? "inbox" : "tomorrow")).toLowerCase();
+  const what = (q.get("do") ?? "tomorrow").toLowerCase();
   try {
     if (!/^[0-9a-f]{40}$/.test(key)) return json({ ok: false, message: "Link non valido: copialo di nuovo da Cortex → Impostazioni → iPhone." }, 404);
-
-    if (what === "inbox") {
-      const text = await readText(req, q);
-      if (!text) return json({ ok: false, message: "Non ho sentito niente: riprova." }, 400);
-      const item = await addToInbox(key, text);
-      if (!item) return json({ ok: false, message: "Link non valido o iPhone spento in Cortex → Impostazioni → iPhone." }, 404);
-      return json({ ok: true, id: item.id, message: `Aggiunto a Cortex: “${text.length > 80 ? text.slice(0, 79) + "…" : text}”. Lo trovi in Oggi → Voice.` });
-    }
 
     if (what === "tomorrow" || what === "today") {
       if (req.method !== "GET") return json({ ok: false, message: "Use GET" }, 405);
@@ -234,7 +164,7 @@ Deno.serve(async (req) => {
       return json(dayPayload(app.brief, what));
     }
 
-    return json({ ok: false, message: "Unknown request (do=tomorrow, today or inbox)" }, 400);
+    return json({ ok: false, message: "Unknown request (do=tomorrow or today)" }, 400);
   } catch (err) {
     console.error(err);
     return json({ ok: false, message: `Qualcosa non ha funzionato: ${String((err as Error)?.message ?? err).slice(0, 120)}` }, 500);

@@ -233,7 +233,6 @@ function buildFullCortexCloudPayload(timestampMs) {
             routinesData: typeof routinesData !== 'undefined' ? routinesData : [],
             routineLogs: typeof routineLogs !== 'undefined' ? routineLogs : {},
             focusLogs: typeof focusLogs !== 'undefined' ? focusLogs : [],
-            processedAudioFiles: typeof processedAudioFiles !== 'undefined' ? processedAudioFiles : [],
             mBalance: typeof mBalance !== 'undefined' ? mBalance : 0,
             mTransactions: typeof mTransactions !== 'undefined' ? mTransactions : [],
             mRecurring: typeof mRecurring !== 'undefined' ? mRecurring : [],
@@ -243,7 +242,6 @@ function buildFullCortexCloudPayload(timestampMs) {
             mBank: typeof mBank !== 'undefined' ? mBank : {},
             mCatRules: typeof mCatRules !== 'undefined' ? mCatRules : [],
             mBudgets: typeof mBudgets !== 'undefined' ? mBudgets : {},
-            voiceInbox: typeof voiceInbox !== 'undefined' ? voiceInbox : [],
             nextWorkoutDay: typeof nextWorkoutDay !== 'undefined' ? nextWorkoutDay : 1,
             savedGymWeights: typeof savedGymWeights !== 'undefined' ? savedGymWeights : {},
             dietData: typeof dietData !== 'undefined' ? dietData : [],
@@ -313,7 +311,6 @@ function applyFullCortexCloudPayload(payloadObj) {
         if (Array.isArray(d.routinesData)) routinesData = d.routinesData;
         if (d.routineLogs && typeof d.routineLogs === 'object') routineLogs = d.routineLogs;
         if (Array.isArray(d.focusLogs)) focusLogs = d.focusLogs;
-        if (Array.isArray(d.processedAudioFiles)) processedAudioFiles = d.processedAudioFiles;
 
         if (d.mBalance !== undefined) mBalance = roundCurrency(d.mBalance);
         if (Array.isArray(d.mTransactions)) mTransactions = d.mTransactions;
@@ -324,7 +321,6 @@ function applyFullCortexCloudPayload(payloadObj) {
         if (d.mBank && typeof d.mBank === 'object' && !Array.isArray(d.mBank)) mBank = d.mBank;
         if (Array.isArray(d.mCatRules)) mCatRules = d.mCatRules;
         if (d.mBudgets && typeof d.mBudgets === 'object' && !Array.isArray(d.mBudgets)) mBudgets = d.mBudgets;
-        if (Array.isArray(d.voiceInbox)) { voiceInbox = d.voiceInbox; cortexStore.setItem('cortex_voice_inbox', JSON.stringify(voiceInbox)); }
 
         if (d.nextWorkoutDay !== undefined) nextWorkoutDay = d.nextWorkoutDay;
         if (d.savedGymWeights && typeof d.savedGymWeights === 'object') savedGymWeights = d.savedGymWeights;
@@ -481,7 +477,7 @@ const SYNC_SECTION_LABELS = {
     studyPlans: 'Study windows', dietLogs: 'Meals eaten',
     routineLogs: 'Routine history', focusLogs: 'Focus sessions', mBalance: 'Balance', mTransactions: 'Transactions',
     mRecurring: 'Bills', mWishlist: 'Wishlist', mVaults: 'Piggy banks', mCategories: 'Spending categories',
-    mBank: 'Bank connection', mCatRules: 'Category rules', mBudgets: 'Budgets', voiceInbox: 'Voice notes',
+    mBank: 'Bank connection', mCatRules: 'Category rules', mBudgets: 'Budgets',
     savedGymWeights: 'Gym weights', dietData: 'Diet', dietRules: 'Diet rules', foodDb: 'Foods',
     bodyLogs: 'Body weight', gymPlan: 'Gym plan', gymRoutine: 'Gym routine', gymSessions: 'Workouts', uniData: 'University',
     readingData: 'Reading', appleSync: 'Apple Calendar', appleShortcuts: 'iPhone (Shortcuts)',

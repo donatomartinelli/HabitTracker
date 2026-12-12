@@ -1,6 +1,6 @@
 // --- js/core/help.js ---
 // HELP: everything Cortex does, on one page — how it is organised, what you can type (sentences and
-// exact commands), the keys, each section and module, voice and Siri, Apple, devices and sync, every
+// exact commands), the keys, each section and module, Apple, devices and sync, every
 // setting and your data. Chapters on the left, one search box across all of them.
 //
 // Opens with ?, "help" / "aiuto" / "guida" in the command bar, Help in the rail and in the phone's More
@@ -32,13 +32,12 @@
                     R('Tabs and panes', 'Each section has tabs (Plan → Day, Week, Calendar). A tab can hold several panes: Edit ({E}) adds, moves and resizes them.'),
                     R('Tiles', 'A free board: any modules side by side, saved as named views that appear in the rail. {Alt+0} opens it, {V} picks the modules.'),
                     R('Modules', 'Switch off what you do not use (Modules in the rail, or Settings → Modules). Nothing is deleted: switched on again, it is all there.'),
-                    R('The header', '● voice note · ☁ sync now · ⚙ settings · ◐ glass window, – and × (desktop app). The command bar sits in the middle.'),
+                    R('The header', '☁ sync now · ⚙ settings · ◐ glass window, – and × (desktop app). The command bar sits in the middle.'),
                     R('The focus strip', 'While a timer runs, a strip under the header: Resume, Skip, Full (full screen), Stop, and a progress line.')
                 ]),
                 G('Doing things', [
                     R('Click', 'Every card has its own buttons; ⚙ on a module opens its own settings (categories, routines, schedule…).'),
                     R('Type', '{Ctrl+K} opens the command bar: write as you would to a friend, in English or Italian. See Typing and Commands.'),
-                    R('Talk', '● records a voice note: Cortex transcribes it and proposes what to add. See Voice and Siri.'),
                     R('Undo', 'Everything can be undone: {Ctrl+Z} (redo {Ctrl+Y}), [UNDO] on the message after a command, or type it.', ['undo', 'annulla']),
                     R('Help', '{?} opens this page from anywhere; the search box finds any word in it.', ['help', 'aiuto'])
                 ]),
@@ -156,8 +155,7 @@
                     C('undo', 'Undoes the last change ({Ctrl+Z}).', ['undo']),
                     C('export', 'Downloads all your data as one JSON file.', ['export'], ['backup']),
                     C('feedback [text]', 'Opens the feedback panel with the text in it.', ['feedback the timer froze']),
-                    C('shortcut [abbr] = [words]', 'Your abbreviations: `shortcut` lists them, `shortcut -abbr` removes one.', ['shortcut gy = gym', 'shortcut', 'shortcut -gy']),
-                    C('sony', 'Imports the recordings of the Sony voice recorder (Labs, desktop app).', ['sony'], ['audio'])
+                    C('shortcut [abbr] = [words]', 'Your abbreviations: `shortcut` lists them, `shortcut -abbr` removes one.', ['shortcut gy = gym', 'shortcut', 'shortcut -gy'])
                 ]),
                 G('Behind the sentences', [
                     C('move [id] @[date] [HH:MM-HH:MM]', 'Moves an event or a to-do.'),
@@ -194,8 +192,7 @@
                 G('From any app (desktop app)', [
                     R('{Alt+Shift+H}', 'Cortex as the HUD, on top of everything; again: back to the whole app.'),
                     R('{Alt+Shift+Space}', 'Pause or resume the timer; with none running, start what comes next.'),
-                    R('{Alt+Shift+G}', 'Ghost HUD: only the timer, see-through, and clicks go to the window below.'),
-                    R('{Alt+Shift+R}', 'Start or stop a voice note.')
+                    R('{Alt+Shift+G}', 'Ghost HUD: only the timer, see-through, and clicks go to the window below.')
                 ], 'They work with Cortex minimised or behind other windows. Settings → HUD says if another program already uses one.'),
                 G('In the command bar', [
                     R('{Enter} · {Tab}', 'Run · complete.'),
@@ -214,23 +211,19 @@
             intro: 'The home screen. On a computer the timeline of the day sits on the right; on the phone everything follows in one column.',
             groups: [
                 G('Overview', [
-                    R('Voice proposals', 'On top when something you said is waiting: Add, Edit or Skip each proposal.'),
                     R('Week priorities', 'The three things you picked in the weekly review.'),
-                    R('Now / up next', 'The running timer, or what comes next, with its buttons (Start study, Resume, Skip, Full screen, Stop).'),
+                    R('Now / up next', 'What you are focusing on, or what comes next, with its buttons (Start study, Resume, Skip, Full screen, Stop). The time is hidden: a small animation moves in its place, a tap on it shows the time for 3 seconds.'),
                     R('Study windows', 'Where and when you study today, with the plan of sessions and breaks.'),
                     R('Coming up', 'Gym, exams and bills that are close; “last night?” for your reading.'),
                     R('Tasks', 'Everything active today: tick boxes, ▶ starts the timer on a task.'),
                     R('Meals', 'What to eat and when, with the calories eaten.'),
                     R('Routines', 'Your checklists (morning, evening…), collapsible.'),
                     R('Numbers', 'Streak, focus hours and money free to spend.'),
-                    R('Timeline', 'The day hour by hour: fixed tasks, study sessions, meals, events.')
+                    R('Timeline', 'The day hour by hour: fixed tasks, study sessions, events. Meals keep to their own card.')
                 ], 'Which cards show, and in which order: Settings → Today.'),
                 G('Tasks', [
                     R('The list', 'Every task of the selected day by category, with its progress; {←} {→} change day.'),
                     R('⚙', 'Categories, day phases, routines, medicines and their stock.')
-                ]),
-                G('Voice', [
-                    R('The inbox', 'Your recordings and what you said to Siri, with the proposals: Add, Edit, Skip, Add all, Transcript, Retry, Remove.')
                 ]),
                 G('Weekly review', [
                     R('The week', 'How it went compared with the week before: focus hours, tasks, gym, money.'),
@@ -240,7 +233,7 @@
         },
         {
             id: 'tasks', title: 'Tasks and routines',
-            intro: 'What can be planned in Cortex, and how. Create with + on a module, from the command bar, or by voice.',
+            intro: 'What can be planned in Cortex, and how. Create with + on a module, or from the command bar.',
             groups: [
                 G('Kinds', [
                     R('Task', 'A habit or a subject: category, colour, start and end dates. High priority (must do) or Optional (unlocks when the high ones are done).'),
@@ -267,7 +260,10 @@
                 G('Day', [
                     R('The timeline', 'One day, from your day start to your day end (Settings → General).'),
                     R('Edit', 'Drag tasks from the left onto the timeline, move and stretch blocks (phone: tap a task, then tap the time).'),
-                    R('Study window', 'Drag on the timeline from when you start to when you stop (see Focus and study).'),
+                    R('Study window', 'Drag on the timeline from when you start to when you stop (see Focus and study). Its band has Start, Edit and × to delete it at once; Undo brings it back.'),
+                    R('Meals', 'In a column beside the timeline (phone: in a strip under it), never over your blocks, and study sessions ignore them. The Meals button shows or hides them.'),
+                    R('Left column', 'In Edit: flexible tasks first, with most of the room; to-dos only when there are some; ghost layers at the bottom.'),
+                    R('Ghost layers', 'One row per kind (study places, transport, others), a chip per layer: tap it to show or hide it on the timeline, drag it to reorder or to another row, drag a row by its name, fold them all with the title.'),
                     R('Tomorrow', '{P} or `plan tomorrow` opens tomorrow to arrange it.', ['plan tomorrow'])
                 ]),
                 G('Week', [
@@ -292,15 +288,18 @@
                 G('Timer', [
                     R('Start', '▶ on a task, on an exam, in a study window, {Alt+Shift+Space}, or type it.', ['focus 50 report', 'focus']),
                     R('While it runs', 'The strip under the header: Resume, Skip, Full, Stop; double-click it for full screen.'),
-                    R('Every session counts', 'Stopping keeps the minutes you did; the session leaves its block on today’s timeline and in Streak → Focus ledger.'),
-                    R('Sound', 'A short tone when a session or a break ends: Settings → Focus & study.')
+                    R('Full screen', 'No number to watch, only an animation: Breath, Breathing field, Waves or Orbit (Settings → Focus & study). A tap shows the time and the buttons for 3 seconds; {Space} pauses, {Enter} shows the time, {Esc} goes back. Your moving background can stay behind it.'),
+                    R('Show the time', 'Settings → Focus & study: one switch for full screen, one for Today.'),
+                    R('When a phase ends', 'A ring of light crosses the screen. Cortex makes no sound.'),
+                    R('Every session counts', 'Stopping keeps the minutes you did; the session leaves its block on today’s timeline and in Streak → Focus ledger.')
                 ]),
                 G('Study windows', [
                     R('Create', 'Press Study window and drag on the day’s timeline (phone: hold, then drag). It starts empty.'),
                     R('Fill', 'Tick what to study and give each task its time, 15 minutes at a time; if it does not fit, you choose how much of each goes in.'),
                     R('Plan', 'Sessions of 30, 45 or 60 minutes with breaks of 5, 10 or 15, and 20 about every two hours. Breaks come on top of study time.'),
                     R('Three kinds of work', 'Theory (studio), Practice (esercizi), Review (Anki): each has its own light colour on every exam.'),
-                    R('Change it', 'Stretch the window from its edges, move it from its label. Sessions you moved or did stay where they are when it re-plans.'),
+                    R('Change it', 'On the timeline in Edit, stretch the window from its top or bottom edge, also while you are studying in it: new sessions fill the room and the total on the band follows. Edit on the band opens everything else. Sessions you moved or did stay where they are.'),
+                    R('Delete it', '× on its band or on Today’s card, or Delete at the top of the editor. Undo brings it back.'),
                     R('It learns', 'Your usual session length and how you split time: Settings → Focus & study shows it (Forget clears it).')
                 ]),
                 G('Reminders', [
@@ -319,7 +318,6 @@
                     R('Write', '{Enter} saves, {Shift+Enter} goes to a new line. #tags and [[links]] connect notes.'),
                     R('Browse', 'The folder tree and the notes as cards; select some for ✦ Summary or ✦ Actions (with a Gemini key).'),
                     R('Graph', 'Your notes as a map, joined by their tags and links.'),
-                    R('Recordings', 'Voice transcripts land in the “Registrazioni” folder.'),
                     R('Markdown', 'Export every folder as a .zip; import .md / .txt files or a Notion export (Markdown & CSV): ⚙ Manage folders.'),
                     R('From the bar', '', ['note Ideas: a better timer', 'Ideas: a better timer'])
                 ])
@@ -381,7 +379,7 @@
                     R('Done', 'Saves the weight of every set: next time you see it as “last time”.', ['gym', 'gym done'])
                 ]),
                 G('Diet', [
-                    R('Meals', 'One row per meal with its time and what to eat each weekday; they sit on the timeline.'),
+                    R('Meals', 'One row per meal with its time and what to eat each weekday; in Plan → Day they stand beside the timeline.'),
                     R('What you ate', 'As planned, skipped, real grams, or extra food: calories and macros are what you really had.'),
                     R('Week', 'All the meals of the week in one grid.'),
                     R('Food table', 'kcal and macros per 100 g.', ['food']),
@@ -390,21 +388,6 @@
                 G('Streak', [
                     R('Habit grid', 'How consistent each task was, day by day.'),
                     R('Focus ledger', 'Real focus hours per day and per task.', ['ledger'])
-                ])
-            ]
-        },
-        {
-            id: 'voice', title: 'Voice and Siri',
-            intro: 'Talk, and Cortex turns what you said into things to add. Nothing goes in by itself.',
-            groups: [
-                G('Voice notes', [
-                    R('Record', '● in the header, {Alt+Shift+R} on the computer, Today → Voice, a file from the phone’s recorder (Audio file), or the Sony recorder (Labs).'),
-                    R('Then', 'Gemini transcribes it (your key: Settings → Labs); the transcript also goes to Notes → Registrazioni.'),
-                    R('Proposals', 'Tasks with their date, events, expenses, notes, exam dates… each with Add, Edit or Skip, in Today and Today → Voice. A notification says when they are ready.')
-                ]),
-                G('Siri', [
-                    R('“Ehi Siri, aggiungi a Cortex”', 'What you say lands in Today → Voice, read by Gemini like a voice note; without a key, offline, or as a to-do.'),
-                    R('Set up', 'Settings → iPhone (see iPhone and Apple).')
                 ])
             ]
         },
@@ -419,9 +402,8 @@
                     R('How', 'The desktop app is the bridge: your Apple ID and an app-specific password stay on the computer. Settings → Account & sync → Calendars.')
                 ]),
                 G('iPhone Shortcuts', [
-                    R('“Cortex Sera”', 'Every evening: tomorrow’s alarm, a reminder for each thing to do, a note with the plan, and Siri reads you a summary. Works with the computer off.'),
-                    R('“Aggiungi a Cortex”', 'Siri or the share sheet: what you say goes to Today → Voice.'),
-                    R('Set up', 'Settings → iPhone: turn it on, copy the two links, follow the guide on the same page. Test checks the link; New links stops the old ones.')
+                    R('“Cortex Sera”', 'Every evening: tomorrow’s alarm, a reminder for each thing to do, a note with the plan, and one line with the summary. Works with the computer off.'),
+                    R('Set up', 'Settings → iPhone: turn it on, copy the link, follow the guide on the same page. Test checks the link; New link stops the old one.')
                 ])
             ]
         },
@@ -438,10 +420,10 @@
                     R('GitHub Gist', 'An advanced alternative way to sync: Settings → Account & sync.')
                 ]),
                 G('Desktop app', [
-                    R('HUD', '{H}: a small window on top of the others, with search and the cards you choose (Timer / up next, Timeline, Study windows, Tasks, Meals, Routines, Next exam: Settings → HUD); Compact keeps only the timer and search.'),
+                    R('HUD', '{H}: the window shrinks into a small one on top of the others (again: back to the whole app), with search and the cards you choose (Timer / up next, Timeline, Study windows, Tasks, Meals, Routines, Next exam: Settings → HUD); Compact keeps only the timer and search.'),
                     R('Ghost HUD', '{Alt+Shift+G}: only the timer, see-through, clicks go through it.'),
                     R('Glass', '{T} or ◐: the desktop shows through the window; tint and blur in Settings → Appearance.'),
-                    R('Notifications', 'Windows notifications for reminders and voice proposals.')
+                    R('Notifications', 'Windows notifications for the reminders, without sound.')
                 ])
             ]
         },
@@ -453,15 +435,15 @@
                     R('General', 'Start screen, day hours (top and bottom of every timeline), tile layouts and saved views, this help.'),
                     R('Appearance', 'Your devices; theme (Terminal, Amber, Phosphor, Ice, Graphite, Glass); glass window, blur and tint (desktop); accent colour; night red filter; font; content width; density.'),
                     R('Today', 'Which cards Today shows, and their order.'),
-                    R('Focus & study', 'How study windows plan, what Cortex learned (Forget), places and timetables, tasks and routines, the end-of-session sound, reminders and notifications.'),
+                    R('Focus & study', 'Focus mode: the animation, when to show the time, the background in full screen. How study windows plan, what Cortex learned (Forget), places and timetables, tasks and routines, reminders and notifications.'),
                     R('HUD', 'Compact, the shortcuts from any app (desktop), the HUD’s cards and their order.'),
-                    R('Background', 'The vector field behind the app: the field, particles, colours, how the cursor stirs it (this device only).'),
+                    R('Background', 'What moves behind the app (this device only): a vector field, with its particles, colours and how the cursor stirs it, or a lattice, a real function on the integers drawn as a moving 3D surface. Changing one turns it slowly into the next; Change every… walks through them. Frosted cards blur what is behind them, and ask more of the computer.'),
                     R('Modules', 'Switch modules on or off; Today is always on.'),
                     R('Account & sync', 'Sign in, sync now, saved conflicts, your devices, calendars (Apple, Google, Outlook), sync through a GitHub Gist.'),
-                    R('iPhone', 'Alarm, Reminders, Notes and Siri through Apple Shortcuts: switch, links, test and guide.'),
+                    R('iPhone', 'Alarm, Reminders and Notes through Apple Shortcuts: switch, link, test and guide.'),
                     R('Data', 'Export everything, restore from a backup, export notes as Markdown, storage on this device.'),
-                    R('Commands', 'Your own commands: one word that runs several.'),
-                    R('Labs', 'Voice recorder import (Gemini keys, transcribed files) and the calendar and bank email bridge.'),
+                    R('Commands', 'Your own commands: one word that runs several. The Gemini key, for sentences the bar does not understand and for the summary of a note.'),
+                    R('Labs', 'The calendar and bank email bridge.'),
                     R('About', 'Send feedback, privacy.')
                 ])
             ]
@@ -510,7 +492,7 @@
         studi: 'study', esam: 'exam', appell: 'exam', tass: 'fee', universit: 'university', lezion: 'lectures',
         libr: 'reading book', lettur: 'reading', legg: 'reading', pagin: 'pages', matematic: 'math', eserciz: 'practice',
         ripass: 'review', sessione: 'session', pausa: 'break', paus: 'break', concentr: 'focus', timer: 'timer',
-        nota: 'note', note: 'note', cartell: 'folder', registr: 'record', voce: 'voice', vocal: 'voice',
+        nota: 'note', note: 'note', cartell: 'folder',
         soldi: 'money', spes: 'expense spend', spend: 'spend', entrat: 'income', stipendi: 'income', saldo: 'balance',
         salvadanai: 'piggy', risparmi: 'piggy save', banca: 'bank', conto: 'bank balance', abbonament: 'subscription',
         bollett: 'bill', desider: 'wishlist', comprar: 'wishlist buy', categori: 'category',
@@ -521,7 +503,7 @@
         modul: 'modules', sezion: 'section', schede: 'tabs', finestr: 'window', esport: 'export', backup: 'backup',
         dati: 'data', privacy: 'privacy', segnal: 'feedback', comand: 'command', frase: 'sentence', scriv: 'type',
         luogh: 'places', post: 'places', orari: 'timetable', mattin: 'morning', pomerigg: 'afternoon', sera: 'evening',
-        iphone: 'iphone', siri: 'siri', mela: 'apple', telefon: 'phone', computer: 'desktop'
+        iphone: 'iphone', livell: 'layer', schermo: 'screen', mela: 'apple', telefon: 'phone', computer: 'desktop'
     };
     function alternatives(w) {
         const alts = [w];
@@ -562,7 +544,7 @@
     function mainHtml() {
         if (query.trim()) {
             const hits = search(query);
-            if (!hits.length) return `<h2 class="cx-main-title">Nothing for “${esc(query)}”</h2><p class="hx-intro">Try another word, in English or Italian: “sveglia”, “salvadanaio”, “annulla”, “siri”.</p>`;
+            if (!hits.length) return `<h2 class="cx-main-title">Nothing for “${esc(query)}”</h2><p class="hx-intro">Try another word, in English or Italian: “sveglia”, “salvadanaio”, “annulla”, “sfondo”.</p>`;
             const byGroup = [];
             hits.forEach(h => {
                 const last = byGroup[byGroup.length - 1];

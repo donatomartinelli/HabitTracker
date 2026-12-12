@@ -27,7 +27,6 @@
     // Ordine di caricamento degli script dell'app (prima era nei tag <script> di index.html)
     const APP_SCRIPTS = [
         'js/core/keyguard.js',
-        'js/core/audio.js',
         'js/core/state.js',
         'js/core/prefs.js',
         'js/core/motion.js',
@@ -54,10 +53,13 @@
         'js/modules/calendar-sync.js',
         'js/modules/planner.js',
         'js/modules/focus.js',
+        'js/modules/focus-view.js',
         'js/modules/study.js',
         'js/modules/study-draft.js',
         'js/modules/diet.js',
         'js/modules/meals.js',
+        'js/modules/day-side.js',
+        'js/modules/backdrop-engine.js',
         'js/modules/backdrop.js',
         'js/modules/gym.js',
         'js/modules/money-engine.js',
@@ -68,7 +70,6 @@
         'js/modules/reading.js',
         'js/modules/today.js',
         'js/modules/review.js',
-        'js/modules/voice.js',
         'js/core/iphone-bridge.js',
         'js/ai/gemini-agent.js',
         'js/ai/terminal-ui.js',
@@ -378,7 +379,7 @@
         try {
             if (navigator.storage && navigator.storage.persist) {
                 const already = navigator.storage.persisted ? await navigator.storage.persisted() : false;
-                if (!already) await navigator.storage.persist();
+                if (!already) navigator.storage.persist().catch(() => {});      // asked, not waited for
             }
         } catch (e) { /* non supportato */ }
     }

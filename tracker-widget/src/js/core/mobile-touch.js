@@ -282,7 +282,6 @@ function hideMobileGymQuickStepper() {
 // ============================================================================
 
 function initMobileTouchGesturesBridge() {
-    let longPressTimer = null;
     let touchDragHoldTimer = null;
     let touchStartPos = { x: 0, y: 0, time: 0 };
     let activeTouchDragTarget = null;
@@ -323,26 +322,9 @@ function initMobileTouchGesturesBridge() {
 
         const target = e.target;
 
-        // 1. Long-Press (450ms) per menu contestuale su Note Cards o Grafo (NON sui blocchi della timeline quando sei in VIEW)
         const isPlanEditActive = typeof currentDayPlanMode !== 'undefined' && currentDayPlanMode === 'edit';
-        const noteOrGraphEl = target.closest('.note-card, .notes-graph-canvas');
-        if (noteOrGraphEl) {
-            clearTimeout(longPressTimer);
-            longPressTimer = setTimeout(() => {
-                if (navigator.vibrate) navigator.vibrate(20);
-                const ctxEv = new MouseEvent('contextmenu', {
-                    bubbles: true,
-                    cancelable: true,
-                    view: window,
-                    clientX: touch.clientX,
-                    clientY: touch.clientY,
-                    button: 2
-                });
-                target.dispatchEvent(ctxEv);
-            }, 450);
-        }
 
-        // 2. Canvas Grafo Note: trascinamento immediato
+        // 1. Canvas Grafo Note: trascinamento immediato
         const graphCanvas = target.closest('.notes-graph-canvas');
         if (graphCanvas) {
             activeTouchDragTarget = graphCanvas;
@@ -358,7 +340,7 @@ function initMobileTouchGesturesBridge() {
             return;
         }
 
-        // 3. Blocchi e Maniglie sulla Timeline del Day Planner:
+        // 2. Blocchi e Maniglie sulla Timeline del Day Planner:
         // Attivi SOLO in modalità EDIT e SOLO dopo un Long-Press di 320ms (così lo scroll col pollice non sposta MAI i blocchi per errore!)
         if (isPlanEditActive && !target.closest('button, input, select, textarea')) {
             const resizeHandle = target.closest('.plan-block-resize-handle');
@@ -387,7 +369,6 @@ function initMobileTouchGesturesBridge() {
         if (!e.touches || e.touches.length !== 1) return;
         const touch = e.touches[0];
         if (Math.hypot(touch.clientX - touchStartPos.x, touch.clientY - touchStartPos.y) > 10) {
-            clearTimeout(longPressTimer);
             clearTimeout(touchDragHoldTimer);
         }
 
@@ -410,7 +391,6 @@ function initMobileTouchGesturesBridge() {
     }, { passive: false });
 
     const endTouchHandler = (e) => {
-        clearTimeout(longPressTimer);
         clearTimeout(touchDragHoldTimer);
         const touch = (e.changedTouches && e.changedTouches[0]) || null;
 
@@ -454,6 +434,22 @@ function initMobileTouchGesturesBridge() {
     document.addEventListener('touchend', endTouchHandler, { passive: true });
     document.addEventListener('touchcancel', endTouchHandler, { passive: true });
 }
+
+// Holding a finger down does nothing: no Copy / Select menu, and none of the right-click actions
+// (hide a block, select a note…). In the desktop app the WebView's own right-click menu goes too.
+// Text fields keep theirs, for copy and paste.
+(function () {
+    let lastPointer = 'mouse';
+    document.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType || 'mouse'; }, { capture: true, passive: true });
+    document.addEventListener('contextmenu', (e) => {
+        if (!e.isTrusted) return;
+        const t = e.target;
+        if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) return;
+        const kind = e.pointerType || lastPointer;
+        if (kind === 'touch' || kind === 'pen') { e.preventDefault(); e.stopImmediatePropagation(); }
+        else if (window.__TAURI__) e.preventDefault();
+    }, true);
+})();
 
 window.addEventListener('DOMContentLoaded', () => {
     initMobileTouchGesturesBridge();

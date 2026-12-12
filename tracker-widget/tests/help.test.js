@@ -106,12 +106,13 @@ test('every Today card, HUD card and global shortcut is in the Help', () => {
     assert.deepEqual(hudCards.filter(l => !allText.includes(fold(l))), [], 'HUD cards');
     const keys = CHAPTERS.find(c => c.id === 'keys');
     const shortcuts = [...read('js/core/desktop.js').matchAll(/\{ keys: '([^']+)'/g)].map(m => m[1]);
-    assert.ok(shortcuts.length >= 4);
+    assert.ok(shortcuts.length >= 3);
     assert.deepEqual(shortcuts.filter(k => !keys.groups.some(g => g.rows.some(r => r.k === `{${k}}`))), [], 'global shortcuts');
 });
 
 test('search: any word, accents or not', () => {
-    assert.ok(search('siri').length >= 2);
+    assert.ok(search('sfondo').some(h => h.r.k === 'Background'));
+    assert.equal(search('siri').length, 0);      // gone from Cortex
     assert.ok(search('lunedi').some(h => h.r.ex.includes('ogni lunedì alle 18 palestra')));
     assert.ok(search('piggy bank').length >= 1);
     assert.equal(search('   ').length, 0);
@@ -126,7 +127,7 @@ test('help, aiuto, guida and ? open it; a word searches it', () => {
     assert.equal(ctx.parseHelpCommand('?'), '');
     assert.equal(ctx.parseHelpCommand('help'), '');
     assert.equal(ctx.parseHelpCommand('Aiuto'), '');
-    assert.equal(ctx.parseHelpCommand('guida siri'), 'siri');
+    assert.equal(ctx.parseHelpCommand('guida sveglia'), 'sveglia');
     assert.equal(ctx.parseHelpCommand('helpful'), null);
     assert.equal(ctx.parseHelpCommand('call mum'), null);
     assert.ok(ctx.isValidDslCommand('help piggy bank'));

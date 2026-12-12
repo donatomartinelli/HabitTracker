@@ -17,7 +17,6 @@ let planTimelineGhostEl = null;
 
 // Stato Mobile Ergonomics per Day Planner: Tap-to-Place & Tab Switcher
 let mobileSelectedPlanItemToPlace = null;
-let activeMobilePlanEditTab = 'flex'; // 'ghosts' | 'flex' | 'todo'
 
 let tasksViewMode = cortexStore.getItem('cortex_tasks_view') || 'all';
 
@@ -1320,7 +1319,7 @@ function renderGhostLayersManagerList() {
 
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-    const order = ['study', 'transport', 'other'];
+    const order = getPref('ghostKinds');
     [...referenceLayers].sort((a, b) => order.indexOf(ghostKindOf(a)) - order.indexOf(ghostKindOf(b))).forEach((ref, i, arr) => {
         if (i === 0 || ghostKindOf(arr[i - 1]) !== ghostKindOf(ref)) {
             const h = document.createElement('div');
@@ -2395,52 +2394,9 @@ function renderPlanTomorrowModal() {
     renderDayPlannerModule();
 }
 
-function ensureMobilePlanEditTabsExist(leftCol) {
-    if (!leftCol) return;
-    const isMob = typeof isMobileViewMode !== 'undefined' && isMobileViewMode;
-    let tabBar = document.getElementById('plan-mob-edit-tabs');
-
-    if (!isMob) {
-        if (tabBar) tabBar.style.display = 'none';
-        Array.from(leftCol.children).forEach(ch => {
-            if (ch.id !== 'plan-mob-edit-tabs' && ch.id !== 'plan-mob-place-banner') {
-                ch.style.display = 'block';
-            }
-        });
-        return;
-    }
-
-    if (!tabBar) {
-        tabBar = document.createElement('div');
-        tabBar.id = 'plan-mob-edit-tabs';
-        tabBar.style.cssText = 'display:flex; gap:var(--space-2); margin-bottom:var(--space-1); flex-shrink:0;';
-        leftCol.insertBefore(tabBar, leftCol.firstChild);
-    }
-
-    tabBar.style.display = 'flex';
-    tabBar.innerHTML = `
-        <button type="button" class="btn btn-sm ${activeMobilePlanEditTab === 'flex' ? 'btn-primary' : ''} u-grow" data-ptab="flex">FLEX TASKS</button>
-        <button type="button" class="btn btn-sm ${activeMobilePlanEditTab === 'todo' ? 'btn-primary' : ''} u-grow" data-ptab="todo">TO-DO</button>
-        <button type="button" class="btn btn-sm ${activeMobilePlanEditTab === 'ghosts' ? 'btn-primary' : ''} u-grow" data-ptab="ghosts">GHOSTS</button>
-    `;
-
-    tabBar.querySelectorAll('button[data-ptab]').forEach(btn => {
-        btn.onclick = () => {
-            activeMobilePlanEditTab = btn.dataset.ptab;
-            renderDayPlannerModule();
-        };
-    });
-
-    const trSec = document.getElementById('plan-mod-transports')?.parentElement;
-    const flSec = document.getElementById('plan-mod-available-blocks')?.parentElement;
-    const tdSec = document.getElementById('plan-mod-inbox')?.parentElement;
-
-    if (trSec) trSec.style.display = activeMobilePlanEditTab === 'ghosts' ? 'block' : 'none';
-    if (flSec) flSec.style.display = activeMobilePlanEditTab === 'flex' ? 'block' : 'none';
-    if (tdSec) tdSec.style.display = activeMobilePlanEditTab === 'todo' ? 'block' : 'none';
-}
-
 function renderDayPlannerModule() {
+    // an edge of a study window is being dragged: redrawing now would pull it from under your finger
+    if (window.CortexStudy && CortexStudy.isStretching && CortexStudy.isStretching()) return;
     const targetDate = ensurePlanBuilderDateValid();
     const dateLbl = document.getElementById('plan-mod-date-label');
     if (!dateLbl) return;
@@ -2451,92 +2407,17 @@ function renderDayPlannerModule() {
     const targetDayIdx = targetDateObj.getDay();
 
     dateLbl.textContent = `// ${targetDate}`;
+    const totalEl = document.getElementById('plan-mod-study-total');
+    if (totalEl) totalEl.textContent = window.CortexStudy ? CortexStudy.totalText(CortexStudy.dayStudy(targetDate)) : '';
 
     const leftCol = document.getElementById('plan-mod-left-col');
 
     const customBlocks = Array.isArray(ephemeralData[targetDate]) ? ephemeralData[targetDate] : [];
 
-    // 1. SEZIONE GHOST LAYERS
-    const trCont = document.getElementById('plan-mod-transports');
-    if (trCont) {
-        trCont.innerHTML = '';
-        let hasAnyGhost = false;
+    // Ghost layers (chips by kind) and meals stand beside the timeline: js/modules/day-side.js
+    if (window.CortexDaySide) CortexDaySide.render(targetDate);
 
-        referenceLayers.forEach(ref => {
-            if (!ref || !Array.isArray(ref.timeWindows)) return;
-            const slotsToday = ref.timeWindows.filter(tw => tw.days && tw.days.includes(targetDayIdx));
-            if (slotsToday.length === 0) return;
-
-            hasAnyGhost = true;
-            const isVisible = Boolean(dayPlanRefToggles[ref.id]);
-            const lockedSlotsCount = slotsToday.filter(tw =>
-                customBlocks.some(b => b.isTransport && b.refId === ref.id && b.start === tw.start && b.end === tw.end)
-            ).length;
-
-            const refBox = document.createElement('div');
-            refBox.style.cssText = `padding: 5px 8px; border: 1px solid ${isVisible ? 'var(--border-color)' : 'rgba(255,255,255,0.05)'}; border-left: 2px solid ${ref.color || '#4c5b73'}; background: rgba(255,255,255,${isVisible ? '0.02' : '0.005'}); opacity: ${isVisible || lockedSlotsCount > 0 ? '0.9' : '0.45'}; transition: opacity 0.15s, border-color 0.15s;`;
-
-            const bannerRow = document.createElement('div');
-            bannerRow.style.cssText = 'display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none; gap:var(--space-2);';
-            bannerRow.onclick = () => togglePlanGhostLayer(ref.id);
-
-            const lockedBadge = lockedSlotsCount > 0
-                ? `<span class="u-green u-fs-2xs u-ml-2">[${lockedSlotsCount} LOCKED]</span>`
-                : '';
-
-            bannerRow.innerHTML = `
-                <div class="u-flex u-ai-center u-gap-2 u-minw0">
-                    <div class="check-box ${isVisible ? 'checked' : ''}" style="width:11px; height:11px;"></div>
-                    <span style="font-size:var(--font-xs); color: ${isVisible ? 'var(--text-muted)' : 'var(--text-dim)'}; font-weight:bold; text-transform:uppercase; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                        ${escapeHtml(ref.title)}
-                    </span>
-                    <span class="ghost-kind-tag">${escapeHtml(GHOST_KINDS[ghostKindOf(ref)].label)}</span>
-                    ${lockedBadge}
-                </div>
-                <span class="u-flex u-ai-center u-gap-2 u-noshrink">
-                    ${window.CortexStudy && ghostKindOf(ref) === 'study' ? '<button type="button" class="ghost-btn plan-study-here">Study here</button>' : ''}
-                    <span class="u-fs-2xs u-dim">${isVisible ? '[HIDE ▲]' : `[SHOW ${slotsToday.length} ▼]`}</span>
-                </span>
-            `;
-            bannerRow.querySelector('.plan-study-here')?.addEventListener('click', (ev) => {
-                ev.stopPropagation();
-                CortexStudy.openEditor(targetDate, { refId: ref.id });
-            });
-            refBox.appendChild(bannerRow);
-
-            if (isVisible) {
-                const chipsWrap = document.createElement('div');
-                chipsWrap.style.cssText = 'display:flex; flex-wrap:wrap; gap:var(--space-1); margin-top:var(--space-2); padding-top:var(--space-1); border-top:1px dotted rgba(255,255,255,0.06);';
-
-                slotsToday.forEach(tw => {
-                    const isConfirmed = customBlocks.some(b =>
-                        b.isTransport && b.refId === ref.id && b.start === tw.start && b.end === tw.end
-                    );
-                    const chip = document.createElement('button');
-                    chip.type = 'button';
-                    chip.className = `btn btn-sm ${isConfirmed ? 'btn-primary' : ''}`;
-                    chip.style.cssText = `padding: 1px 6px; font-size: var(--font-2xs); font-variant-numeric: tabular-nums; ${!isConfirmed ? 'border-style: dashed; opacity: 0.7;' : ''}`;
-                    const arrow = ghostKindOf(ref) === 'transport' ? ghostDirArrow(tw) : '';
-                    chip.textContent = `${isConfirmed ? '🔒 ' : ''}${arrow ? arrow + ' ' : ''}${tw.start}–${tw.end}`;
-                    chip.onclick = (e) => {
-                        e.stopPropagation();
-                        toggleConfirmTransportSlot(targetDate, ref.id, ref.title, ref.color, tw.start, tw.end);
-                    };
-                    chipsWrap.appendChild(chip);
-                });
-
-                refBox.appendChild(chipsWrap);
-            }
-
-            trCont.appendChild(refBox);
-        });
-
-        if (!hasAnyGhost) {
-            trCont.innerHTML = `<div class="empty-state u-py-1">[ NO GHOST LAYERS ON ${dayNamesFull[targetDayIdx]} ]</div>`;
-        }
-    }
-
-    // 2. SEZIONE FLEXIBLE TASKS
+    // Flexible tasks
     const availCont = document.getElementById('plan-mod-available-blocks');
     if (availCont) {
         availCont.innerHTML = '';
@@ -2631,7 +2512,7 @@ function renderDayPlannerModule() {
         if (badgeEl) badgeEl.textContent = `${(totalCommittedMins / 60).toFixed(1)}H FLEX`;
     }
 
-    // 3. SEZIONE TO-DO
+    // To-do: the section is there only when something is waiting
     const inboxCont = document.getElementById('plan-mod-inbox');
     if (inboxCont) {
         inboxCont.innerHTML = '';
@@ -2642,9 +2523,10 @@ function renderDayPlannerModule() {
             !customBlocks.some(b => b.templateId === t.id)
         );
 
-        if (assignedUnplacedTodos.length === 0 && generalTodos.length === 0) {
-            inboxCont.innerHTML = '<div class="empty-state u-py-1">[ NO TO-DO IN QUEUE ]</div>';
-        } else {
+        const todoSec = document.getElementById('plan-sec-todo');
+        const noTodo = assignedUnplacedTodos.length === 0 && generalTodos.length === 0;
+        if (todoSec) todoSec.hidden = noTodo;
+        if (!noTodo) {
             assignedUnplacedTodos.forEach(t => {
                 const isTapSelected = mobileSelectedPlanItemToPlace && mobileSelectedPlanItemToPlace.templateId === t.id;
                 const row = document.createElement('div');
@@ -2807,9 +2689,8 @@ function renderDayPlannerTimelineCanvas(targetDate) {
         canvasCol.appendChild(line);
     }
 
-    // Study windows (band behind the sessions) and meals (js/modules/study.js, meals.js)
+    // Study windows: the band behind the sessions (js/modules/study.js). Meals have their own column (day-side.js)
     if (window.CortexStudy) CortexStudy.decorateDayCanvas(canvasCol, targetDate, tmwTimelineZoom, startHour);
-    if (window.CortexMeals) CortexMeals.decorateDayCanvas(canvasCol, targetDate, tmwTimelineZoom, startHour);
 
     const dropIndicator = document.createElement('div');
     dropIndicator.id = 'plan-mod-drop-indicator';
@@ -2841,8 +2722,15 @@ function renderDayPlannerTimelineCanvas(targetDate) {
                     block.style.cssText = `top:${top}px; height:${height}px; border: 1px dashed ${ref.color || '#555'}; background-color:${hexToRgba(ref.color || '#555555', 0.06)}; padding: 1px 6px; color: var(--text-dim); opacity: 0.55; cursor: pointer; display: flex; justify-content: space-between; align-items: center; z-index: 3;`;
                     block.innerHTML = `
                         <span class="u-fs-2xs u-clip u-nowrap" style="text-overflow:ellipsis;">${ghostKindOf(ref) === 'transport' && ghostDirArrow(tw) ? ghostDirArrow(tw) + ' ' : ''}${escapeHtml(ref.title)} (${tw.start}–${tw.end})</span>
-                        <span class="u-fs-2xs u-muted u-noshrink u-ml-2">[LOCK]</span>
+                        <span class="u-flex u-gap-2 u-noshrink u-ml-2">
+                            ${ghostKindOf(ref) === 'study' && window.CortexStudy ? '<button type="button" class="ghost-btn u-fs-2xs" data-study-here title="A study window in this place">[STUDY HERE]</button>' : ''}
+                            <span class="u-fs-2xs u-muted">[LOCK]</span>
+                        </span>
                     `;
+                    block.querySelector('[data-study-here]')?.addEventListener('click', (ev) => {
+                        ev.stopPropagation();
+                        CortexStudy.openEditor(targetDate, { refId: ref.id, host: 'plan' });
+                    });
                     block.onclick = (e) => {
                         if (mobileSelectedPlanItemToPlace) return;
                         e.stopPropagation();
@@ -2910,6 +2798,7 @@ function renderDayPlannerTimelineCanvas(targetDate) {
             kind: 'ephemeral_task',
             id: cb.id,
             templateId: cb.templateId,
+            windowId: cb.studyWindowId || '',
             isTransport: cb.isTransport,
             title: cb.title,
             category: cb.category || 'Planned',
@@ -2945,6 +2834,7 @@ function renderDayPlannerTimelineCanvas(targetDate) {
     timelineBlocks.forEach(b => {
         const block = document.createElement('div');
         block.className = `block-absolute ${b.kind === 'event' ? 'block-event' : 'block-task'}`;
+        if (b.windowId) { block.dataset.win = b.windowId; block.dataset.block = b.id; }
         const widthPct = 100 / (b.totalCols || 1);
         const leftPct = (b.colIndex || 0) * widthPct;
         const isSmall = b.height < 18;

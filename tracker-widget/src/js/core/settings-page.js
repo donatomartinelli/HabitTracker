@@ -27,7 +27,7 @@
         { key: 'labs',       label: 'Labs', lab: true },
         { key: 'about',      label: 'About' }
     ];
-    const LEGACY_TABS = { 'tab-workspace': 'general', 'tab-ai': 'labs', 'tab-system': 'data' };
+    const LEGACY_TABS = { 'tab-workspace': 'general', 'tab-ai': 'commands', 'tab-system': 'data' };
 
     let current = 'general';
     let phoneDetail = false;
@@ -190,7 +190,14 @@
         if (L && L.favourite) learned.push(`You pick ${esc(L.favourite.label)} most often (${L.favourite.count} of ${L.picks}).`);
         if (L && L.pace) learned.push(`You stay on a session about ${L.pace.len} min (last ${L.pace.n} sessions).`);
         const anything = L && (L.picks || L.splits);
+        const V = window.CortexFocusView;
         return `
+            ${V ? group('Focus mode', `
+                <div class="cx-fx-list" role="radiogroup" aria-label="What moves while you focus">${V.ANIMS.map(a => `<button type="button" role="radio" aria-checked="${a.id === V.anim()}" class="cx-fx-demo ${a.id === V.anim() ? 'active' : ''}" data-focus-anim="${a.id}">${V.animHtml(a.id)}<strong>${esc(a.label)}</strong><small>${esc(a.desc)}</small></button>`).join('')}</div>
+                ${row('Show the time in full screen', 'Off: only the animation. A tap (or Enter) shows the time left for 3 seconds.', toggle('cx-focus-time', getPref('focusShowTime'), 'data-focus-pref="focusShowTime"'))}
+                ${row('Show the time on Today', 'Off: the card has a small version of the animation, and neither the strip under the header nor the bars of your tasks move while you study. A tap on the animation shows the time for 3 seconds.', toggle('cx-focus-time-home', getPref('focusShowTimeHome'), 'data-focus-pref="focusShowTimeHome"'))}
+                ${row('Moving background in full screen', 'The vector field or the lattice (Settings → Background) behind the animation, also when it is off in the rest of the app.', toggle('cx-focus-bd', getPref('focusBackdrop') !== false, 'data-focus-pref="focusBackdrop"'))}
+            `, 'No sounds: when a session or a break ends, a ring of light crosses the screen.') : ''}
             ${group('Study windows', `
                 ${row('How sessions are planned', 'Press “Study window” and drag on the timeline: the window starts empty. Tick what to study there and give each task its time (15 minutes at a time); if your tasks need more than fits, you choose how much of each goes in. Breaks come on top: 30, 45 or 60-minute sessions with breaks of 5, 10 or 15 minutes, 20 about every two hours.', '')}
                 ${row('What Cortex has learned', learned.length ? learned.join(' ') : 'Nothing yet: it learns from the session lengths you pick and how long your focus sessions really last.', anything ? button('Forget', 'data-act="forget-study"', 'is-quiet') : '')}
@@ -199,7 +206,6 @@
                 ${row('Places', places.length ? esc(places.map(p => p.title).join(' · ')) : 'Libraries, home, the train: places with opening hours or timetables (ghost layers).', button('Manage places', 'data-act="places"'))}
                 ${row('Tasks and routines', 'Subjects, habits, routines and medicines.', button('Open', 'data-act="tasks"'))}
             `)}
-            ${group('Timer', row('Sound at the end of a session', 'A short tone when a session or a break ends.', toggle('cx-sound', getPref('focusSound') !== false)))}
             ${group('Reminders', `
                 ${row('Reminders', 'A study window starts in 5 minutes (and when it starts), a session is done, a break is over. Inside Cortex always; as a notification when you are in another window.', toggle('cx-notify', getPref('notify') !== false))}
                 ${notifyRow()}
@@ -251,7 +257,7 @@
         `;
     }
 
-    // The vector field behind the app: on/off, then its settings (js/modules/backdrop.js)
+    // The moving background: on/off, then its settings (js/modules/backdrop.js)
     function sectionBackground() {
         const B = window.CortexBackdrop;
         if (!B) return '';
@@ -271,14 +277,14 @@
             if (it.sec) { cur = { title: it.sec, rows: [] }; groups.push(cur); return; }
             if (it.show && !it.show(c)) return;
             let desc = it.d || '';
-            if (it.k === 'field' && c.field !== 'personalizzato') desc = `<code>${esc(B.equation(c.field))}</code>`;
-            if (it.k === 'fy' && B.error()) desc = `<span class="study-warn">${esc(B.error())}</span>`;
+            if ((it.k === 'field' || it.k === 'latFn') && B.equation(c[it.k])) desc = `<code>${esc(B.equation(c[it.k]))}</code>`;
+            if ((it.k === 'fy' || it.k === 'latF') && B.error()) desc = `<span class="study-warn">${esc(B.error())}</span>`;
             cur.rows.push(row(esc(it.l), desc, control(it), { stack: it.t === 'text' }));
         });
         return `
-            ${group('Background', row('Vector field', 'Particles flowing along a field, behind the whole app. Your cards turn into veils so it shows through. It stops when the window is hidden.', toggle('cx-bd-on', c.on, 'data-bd="on"')), c.on ? 'Set on this device only.' : 'Off: nothing runs. Set on this device only.')}
-            ${c.on ? groups.map(g => group(esc(g.title), g.rows.join(''))).join('') : ''}
-            ${c.on ? `<div class="cx-actions">${button('Reset the field', 'data-act="reset-backdrop"', 'is-quiet')}</div>` : ''}
+            ${group('Background', row('Moving background', 'A vector field, or a function moving on a lattice, behind the whole app. Your cards turn into veils so it shows through. It stops when the window is hidden.', toggle('cx-bd-on', c.on, 'data-bd="on"')), c.on ? 'Set on this device only.' : 'Off: nothing runs. Set on this device only.')}
+            ${c.on ? groups.filter(g => g.rows.length).map(g => group(esc(g.title), g.rows.join(''))).join('') : ''}
+            ${c.on ? `<div class="cx-actions">${button('Reset the background', 'data-act="reset-backdrop"', 'is-quiet')}</div>` : ''}
         `;
     }
 
@@ -319,7 +325,7 @@
         `;
     }
 
-    // Alarm, Reminders, Notes and Siri through Apple Shortcuts (js/core/iphone-bridge.js)
+    // Alarm, Reminders and Notes through Apple Shortcuts (js/core/iphone-bridge.js)
     function sectionIPhone() {
         return window.CortexIPhone ? CortexIPhone.sectionHtml({ row, group, button }) : group('iPhone', row('Not available', 'Reload Cortex.', ''));
     }
@@ -339,20 +345,15 @@
         return `
             ${group('Your commands', '<div id="settings-aliases-container" class="cx-aliases"></div>', 'One word that runs several commands, separated by “;”. Type the word in the command bar.')}
             ${group('', row('All commands', 'Sentences and exact commands, with examples, in Help.', button('Open Help', 'data-act="help-commands"')))}
+            ${group('AI', row('Gemini API key', 'Optional. For sentences the command bar does not understand by itself, and for the summary and the actions of a note. <span id="gemini-key-status" class="cx-status"></span>', `<span class="cx-inline"><input type="password" id="gemini-api-key-input" class="cx-input" placeholder="AIza…" oninput="handleGeminiKeyInput(this.value)" autocomplete="off">${button('Show', `onclick="const i=document.getElementById('gemini-api-key-input'); i.type=i.type==='password'?'text':'password';"`, 'is-quiet')}</span>`, { stack: true }))}
         `;
     }
 
     function sectionLabs() {
         const L = typeof LAB_MODULES !== 'undefined' ? LAB_MODULES : [];
-        const sony = typeof isLabEnabled === 'function' && isLabEnabled('lab_sony');
         const bridge = typeof isLabEnabled === 'function' && isLabEnabled('lab_bridge');
         return `
             ${group('Experiments', L.map(m => row(esc(m.label), esc(m.desc), toggle(`cx-mod-${m.key}`, isLabEnabled(m.key), `data-mod="${m.key}"`))).join(''), 'Personal integrations. Off unless you use them.')}
-            ${sony ? group('Voice recorder import', `
-                ${row('Gemini API key', 'Used to transcribe recordings and by the AI in the command bar. <span id="gemini-key-status" class="cx-status"></span>', `<span class="cx-inline"><input type="password" id="gemini-api-key-input" class="cx-input" placeholder="AIza…" oninput="handleGeminiKeyInput(this.value)" autocomplete="off">${button('Show', `onclick="const i=document.getElementById('gemini-api-key-input'); i.type=i.type==='password'?'text':'password';"`, 'is-quiet')}</span>`, { stack: true })}
-                ${row('Separate key for recordings', 'Optional. <span id="gemini-audio-key-status" class="cx-status"></span>', `<span class="cx-inline"><input type="password" id="gemini-audio-key-input" class="cx-input" placeholder="Optional" oninput="handleGeminiAudioKeyInput(this.value)" autocomplete="off">${button('Show', `onclick="const i=document.getElementById('gemini-audio-key-input'); i.type=i.type==='password'?'text':'password';"`, 'is-quiet')}</span>`, { stack: true })}
-                ${row('Transcribed files', '<span id="processed-audio-count"></span>', button('Forget the list', 'onclick="resetProcessedAudioHistory()"', 'is-quiet'))}
-            `) : ''}
             ${bridge ? group('Calendar and bank email bridge', `
                 ${row('Status', '', '<span class="cx-status" id="bridge-settings-status">Not set up</span>')}
                 ${row('Apps Script web app URL', '', '<input type="text" id="bridge-webapp-url-inp" class="cx-input is-wide" placeholder="https://script.google.com/…" onchange="saveExternalBridgeConfigFromUI()">', { stack: true })}
@@ -412,7 +413,7 @@
     function render() {
         const page = document.getElementById('cx-settings');
         if (!page) return;
-        const labsOn = typeof isLabEnabled === 'function' && (isLabEnabled('lab_sony') || isLabEnabled('lab_bridge'));
+        const labsOn = typeof isLabEnabled === 'function' && isLabEnabled('lab_bridge');
         const nav = SECTIONS.map(s => `<button type="button" class="cx-nav-item ${s.key === current ? 'active' : ''}" data-sec="${s.key}" ${s.key === current ? 'aria-current="page"' : ''}>${esc(s.label)}${s.lab && !labsOn ? '<span class="cx-nav-hint">off</span>' : ''}<span class="cx-nav-chev" aria-hidden="true">›</span></button>`).join('');
         const scroller = page.querySelector('.cx-main');
         const keepScroll = scroller && page.dataset.current === current ? scroller.scrollTop : 0;
@@ -454,7 +455,7 @@
         const f = document.activeElement;
         if (!f || f === page || !page.contains(f)) return '';
         if (f.id) return '#' + CSS.escape(f.id);
-        const attrs = ['data-sec', 'data-value', 'data-pref-select', 'data-bd', 'data-theme-pick', 'data-accent', 'data-hud-on', 'data-card-on',
+        const attrs = ['data-sec', 'data-value', 'data-focus-anim', 'data-pref-select', 'data-bd', 'data-theme-pick', 'data-accent', 'data-hud-on', 'data-card-on',
             'data-mod', 'data-act', 'data-glass-level', 'data-card-move', 'data-hud-move', 'data-dev-rename'];
         const own = attrs.filter(a => f.hasAttribute(a)).map(a => `[${a}="${CSS.escape(f.getAttribute(a))}"]`).join('');
         if (!own) return '';
@@ -466,16 +467,16 @@
 
     // Fill in the controls owned by other files
     function afterRender(page) {
+        if (window.CortexFocusView) CortexFocusView.mount(page);
         try {
-            if (current === 'commands' && typeof renderCustomAliasesSettingsUI === 'function') renderCustomAliasesSettingsUI();
+            if (current === 'commands') {
+                if (typeof renderCustomAliasesSettingsUI === 'function') renderCustomAliasesSettingsUI();
+                if (typeof updateGeminiKeyStatusUI === 'function') updateGeminiKeyStatusUI();
+            }
             if (current === 'account' && typeof updateCloudSyncSettingsUI === 'function') updateCloudSyncSettingsUI();
             const devBox = page.querySelector('[data-devices]');
             if (devBox && window.CortexDevices) CortexDevices.fill(devBox);
-            if (current === 'labs') {
-                if (typeof updateGeminiKeyStatusUI === 'function') updateGeminiKeyStatusUI();
-                if (typeof updateGeminiAudioKeyStatusUI === 'function') updateGeminiAudioKeyStatusUI();
-                if (typeof updateExternalBridgeSettingsUI === 'function') updateExternalBridgeSettingsUI();
-            }
+            if (current === 'labs' && typeof updateExternalBridgeSettingsUI === 'function') updateExternalBridgeSettingsUI();
             if (current === 'data' && navigator.storage && navigator.storage.estimate) {
                 navigator.storage.estimate().then(e => {
                     const el = page.querySelector('[data-storage]');
@@ -496,6 +497,8 @@
             const navBtn = t.closest('.cx-nav-item[data-sec]');
             if (navBtn) { current = navBtn.dataset.sec; phoneDetail = true; render(); page.querySelector('.cx-main').scrollTop = 0; return; }
 
+            const fx = t.closest('[data-focus-anim]');
+            if (fx) { setPref('focusAnim', fx.dataset.focusAnim); if (window.CortexFocusView) CortexFocusView.sync(); render(); return; }
             const segBtn = t.closest('[data-seg] [data-value]');
             if (segBtn) {
                 const name = segBtn.closest('[data-seg]').dataset.seg;
@@ -563,7 +566,7 @@
             if (t.matches('[data-pref-num]')) { setPref(t.dataset.prefNum, Math.max(0, parseInt(t.value, 10) || 0)); return; }
             if (t.matches('[data-accent-custom]')) { setPref('accent', t.value); render(); return; }
             if (t.id === 'cx-red') { if (typeof toggleRedMode === 'function') toggleRedMode(t.checked); return; }
-            if (t.id === 'cx-sound') { setPref('focusSound', t.checked); return; }
+            if (t.matches('[data-focus-pref]')) { setPref(t.dataset.focusPref, t.checked); if (window.CortexFocusView) CortexFocusView.sync(); return; }
             if (t.id === 'cx-notify') { setPref('notify', t.checked, { rerender: false }); return; }
             if (t.id === 'cx-glass') { if (typeof toggleTransparent === 'function') toggleTransparent(t.checked); return; }
             if (t.id === 'cx-glass-blur') { setPref('glassBlur', t.checked, { rerender: false }); return; }

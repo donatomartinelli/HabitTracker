@@ -15,7 +15,7 @@
 
     const AREAS = [
         { id: 'plan', label: 'Plan my days and weeks', hint: 'Day timeline, week planner, calendar', modules: ['plan', 'planner', 'calendar'], on: true },
-        { id: 'notes', label: 'Capture notes and ideas', hint: 'Folders, quick capture, voice notes', modules: ['notes'], on: true },
+        { id: 'notes', label: 'Capture notes and ideas', hint: 'Folders, quick capture', modules: ['notes'], on: true },
         { id: 'study', label: 'Study for exams', hint: 'Exams, credits, study pace, math practice', modules: ['uni', 'math'], on: false },
         { id: 'money', label: 'Keep track of money', hint: 'Balance, envelopes, bills, wishlist', modules: ['money'], on: false },
         { id: 'health', label: 'Train and eat well', hint: 'Workouts, meals, body weight', modules: ['gym', 'diet'], on: false },

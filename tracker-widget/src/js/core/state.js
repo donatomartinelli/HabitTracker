@@ -148,7 +148,7 @@ const DEFAULT_ROUTINES_DATA = [
                 title: 'Chiusura & System',
                 items: [
                     { id: 'ri_e_tx', title: 'Log in transactions' },
-                    { id: 'ri_e_sony', title: 'Sync recorder & gestione note' },
+                    { id: 'ri_e_sony', title: 'Gestione note' },
                     { id: 'ri_e_plan', title: 'Pianificazione giorno dopo' }
                 ]
             }
@@ -210,7 +210,7 @@ const ALL_STORAGE_KEYS = [
     'tracker_category_order', 'tracker_references', 'ref_toggles',
     'tracker_ephemeral', 'tracker_general_todo', 'tracker_planner_exceptions',
     'tracker_focus_logs', 'tracker_daily_priorities',
-    'm_balance', 'm_trans', 'm_rec', 'm_wish', 'm_vaults', 'm_categories', 'm_bank', 'm_cat_rules', 'm_budgets', 'cortex_voice_inbox',
+    'm_balance', 'm_trans', 'm_rec', 'm_wish', 'm_vaults', 'm_categories', 'm_bank', 'm_cat_rules', 'm_budgets',
     'tracker_gym_next', 'tracker_gym_weights', 'gym_start_date', 'gym_end_date',
     'tracker_diet_data', 'tracker_diet_rules', 'tracker_gym_plan', 'tracker_gym_routine', 'tracker_food_db', 'tracker_body_logs',
     'tracker_uni_data',
@@ -384,9 +384,6 @@ let mCatRules = safeJsonParse(cortexStore.getItem('m_cat_rules'), []);
 if (!Array.isArray(mCatRules)) mCatRules = [];
 // Monthly spending limit per category: { category: euros }
 let mBudgets = safeJsonParse(cortexStore.getItem('m_budgets'), {});
-// Voice notes and the actions Cortex proposes from them (js/modules/voice.js)
-let voiceInbox = safeJsonParse(cortexStore.getItem('cortex_voice_inbox'), []);
-if (!Array.isArray(voiceInbox)) voiceInbox = [];
 if (!mBudgets || typeof mBudgets !== 'object' || Array.isArray(mBudgets)) mBudgets = {};
 // University fees get their own category, except on a fresh install (added when the uni module is used)
 if (!CORTEX_STARTER_USER && !mCategories.includes('Tasse Uni')) mCategories.push('Tasse Uni');
@@ -454,9 +451,8 @@ function taskTitleOn(t, dateStr) {
 let uniData = Object.assign({}, DEFAULT_UNI_DATA, safeJsonParse(cortexStore.getItem('tracker_uni_data'), {}));
 
 // AI, Audio, Tiling Layout Tree & Startup View
-let geminiApiKey = cortexStore.getItem('tracker_gemini_key') || "";
-let geminiAudioApiKey = cortexStore.getItem('tracker_gemini_audio_key') || "";
-let processedAudioFiles = safeJsonParse(cortexStore.getItem('tracker_processed_audio'), []);
+// One Gemini key (the separate one for recordings is gone: it becomes the key if there was no other)
+let geminiApiKey = cortexStore.getItem('tracker_gemini_key') || cortexStore.getItem('tracker_gemini_audio_key') || "";
 let savedOpacity = cortexStore.getItem('tracker_opacity') || '0.92';
 
 let layoutTree = safeJsonParse(cortexStore.getItem('tracker_layout_tree'), DEFAULT_LAYOUT_TREE);
@@ -511,7 +507,6 @@ function saveData() {
         'tracker_planner_exceptions': plannerExceptions,
         'tracker_focus_logs': focusLogs,
         'tracker_daily_priorities': dailyPriorities,
-        'tracker_processed_audio': processedAudioFiles,
         'tracker_routines': routinesData,
         'tracker_routine_logs': routineLogs,
         'tracker_study_plans': studyPlans,
@@ -571,11 +566,6 @@ function saveWorkspaceState() {
 function saveGeminiKey(val) {
     geminiApiKey = (val || '').trim();
     persistKeysMap({ 'tracker_gemini_key': geminiApiKey });
-}
-
-function saveGeminiAudioKey(val) {
-    geminiAudioApiKey = (val || '').trim();
-    persistKeysMap({ 'tracker_gemini_audio_key': geminiAudioApiKey });
 }
 
 // ============================================================================
@@ -750,8 +740,6 @@ function buildBackupObject() {
         'tracker_body_logs': JSON.stringify(bodyLogs),
         'tracker_uni_data': JSON.stringify(uniData),
         'tracker_gemini_key': geminiApiKey,
-        'tracker_gemini_audio_key': geminiAudioApiKey,
-        'tracker_processed_audio': JSON.stringify(processedAudioFiles),
         'tracker_extracted_notes': cortexStore.getItem('tracker_extracted_notes') || '[]',
         'tracker_opacity': savedOpacity,
         'tracker_red_mode': cortexStore.getItem('tracker_red_mode') || 'false',

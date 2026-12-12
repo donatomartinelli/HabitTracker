@@ -1,6 +1,6 @@
 // --- js/modules/notes.js ---
 // ATOMIC MODULE 3 & 3 INDEPENDENT SUB-MODULES:
-// 1. notes_write (#module-notes-write): Scrittura rapida + Registrazione Microfono [● REC]
+// 1. notes_write (#module-notes-write): Scrittura rapida
 // 2. notes_browse (#module-notes-browse): Sidebar ad Albero (Tree-View), Masonry Grid, Summary & Actions
 // 3. notes_graph (#module-notes-graph): Grafo Force-Directed interattivo
 
@@ -11,13 +11,6 @@ let notesSortMode = 'newest'; // 'newest' | 'longest' | 'shortest'
 // Nuovo Stato Gerarchico
 let activeNoteCategory = 'General';
 let expandedTreeNodes = new Set(['General']);
-
-// Stato Registrazione Microfono Live (2A)
-let mediaRecorderInstance = null;
-let recordedAudioChunks = [];
-let isMicRecording = false;
-let micRecordStartTimeMs = 0;
-let micRecordTimerInterval = null;
 
 // Stato Grafo Interattivo (3)
 let graphFilterParentCat = 'ALL';
@@ -33,15 +26,11 @@ function syncNotesCategoriesState() {
         noteCategories = ['General'];
     }
     
-    // "Registrazioni" holds voice-recorder transcripts: shown only to people who use that lab
-    // (or who already have notes in it), so new users don't see a personal folder.
+    // "Registrazioni" holds old voice transcripts: it stays as long as there are notes in it
     const hasRecordings = Object.keys(notesContent || {}).some(k => (k === 'Registrazioni' || k.startsWith('Registrazioni')) && String(notesContent[k] || '').trim());
-    const keepRecordings = hasRecordings || (typeof isLabEnabled === 'function'
-        ? isLabEnabled('lab_sony')
-        : noteCategories.includes('Registrazioni'));
     noteCategories = noteCategories.filter(c => c !== 'Extracted' && c !== 'Registrazioni');
 
-    if (keepRecordings) noteCategories.push('Registrazioni');
+    if (hasRecordings) noteCategories.push('Registrazioni');
     if (!noteCategories.includes('General')) noteCategories.unshift('General');
 
     if (!noteCategories.includes(activeNoteCategory)) {
@@ -183,10 +172,6 @@ function getAllParentCategories() {
         if (parent && !parents.includes(parent)) parents.push(parent);
     });
     if (!parents.includes('General')) parents.unshift('General');
-    // The recordings folder appears only for the voice-recorder lab (or if it already exists)
-    // Before the labs system has loaded, keep the folder only if it already exists
-    const recordingsOn = typeof isLabEnabled === 'function' ? isLabEnabled('lab_sony') : (noteCategories || []).includes('Registrazioni');
-    if (recordingsOn && !parents.includes('Registrazioni')) parents.push('Registrazioni');
     return parents;
 }
 function getSubcategoriesForParent(parentCat) {
@@ -202,98 +187,7 @@ function getSubcategoriesForParent(parentCat) {
 }
 
 // ============================================================================
-// 2. REGISTRAZIONE VOCALE DIRETTA DA MICROFONO ([● REC] -> GEMINI -> MODALE 2A)
-// ============================================================================
-
-function getMicRecButtonLabel() {
-    if (!isMicRecording) return '[● REC]';
-    const elapsedSec = Math.max(0, Math.floor((Date.now() - micRecordStartTimeMs) / 1000));
-    const m = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
-    const s = String(elapsedSec % 60).padStart(2, '0');
-    return `[■ STOP ${m}:${s}]`;
-}
-
-function updateAllMicRecButtonsUI() {
-    document.querySelectorAll('.btn-notes-mic-rec').forEach(btn => {
-        btn.textContent = getMicRecButtonLabel();
-        btn.classList.toggle('btn-rec-active', isMicRecording);
-    });
-}
-
-async function toggleLiveMicRecording() {
-    if (isMicRecording && mediaRecorderInstance) {
-        mediaRecorderInstance.stop();
-        return;
-    }
-
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        if (typeof showToast === 'function') showToast('[MIC ERROR] Microphone not supported in this environment');
-        return;
-    }
-
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        recordedAudioChunks = [];
-        mediaRecorderInstance = new MediaRecorder(stream);
-
-        mediaRecorderInstance.ondataavailable = (e) => {
-            if (e.data && e.data.size > 0) recordedAudioChunks.push(e.data);
-        };
-
-        mediaRecorderInstance.onstop = async () => {
-            clearInterval(micRecordTimerInterval);
-            isMicRecording = false;
-            updateAllMicRecButtonsUI();
-            stream.getTracks().forEach(track => track.stop());
-
-            if (recordedAudioChunks.length === 0) return;
-            const audioBlob = new Blob(recordedAudioChunks, { type: mediaRecorderInstance.mimeType || 'audio/webm' });
-
-            if (typeof showToast === 'function') showToast('[🎙 MIC] Audio captured — Transcribing verbatim with Gemini...');
-            document.querySelectorAll('.sony-pipeline-status-lbl').forEach(el => { el.textContent = '[◈ TRANSCRIBING MIC...]'; });
-
-            try {
-                const res = await transcribeAndArchiveMicAudioBlob(audioBlob);
-                document.querySelectorAll('.sony-pipeline-status-lbl').forEach(el => { el.textContent = ''; });
-
-                if (res && res.text) {
-                    const targetCat = getTargetCategoryForWrite();
-                    if (!noteCategories.includes(targetCat)) noteCategories.push(targetCat);
-
-                    const entryBlock = `=== [${res.dateStr} // ${res.fileName}] ===\n${res.text}`;
-                    notesContent[targetCat] = (!notesContent[targetCat] || notesContent[targetCat].trim() === '')
-                        ? entryBlock
-                        : `${notesContent[targetCat]}\n\n${entryBlock}`;
-
-                    saveData();
-                    renderNoteCategories();
-
-                    const allCards = parseCategoryIntoCards(notesContent[targetCat] || '');
-                    const newIdx = allCards.length - 1;
-                    if (newIdx >= 0) openCentralNoteEditorModal(targetCat, newIdx);
-                    
-                    if (typeof showToast === 'function') showToast(`[MIC TRANSCRIBED] Saved in "${targetCat}" & opened for review!`);
-                }
-            } catch (err) {
-                document.querySelectorAll('.sony-pipeline-status-lbl').forEach(el => { el.textContent = ''; });
-                if (typeof showToast === 'function') showToast(`[MIC ERROR] ${err.message}`);
-            }
-        };
-
-        mediaRecorderInstance.start();
-        isMicRecording = true;
-        micRecordStartTimeMs = Date.now();
-        updateAllMicRecButtonsUI();
-        clearInterval(micRecordTimerInterval);
-        micRecordTimerInterval = setInterval(updateAllMicRecButtonsUI, 500);
-        if (typeof showToast === 'function') showToast('[● REC] Recording voice note... Click [■ STOP] when done');
-    } catch (err) {
-        if (typeof showToast === 'function') showToast(`[MIC PERMISSION] ${err.message || 'Cannot access microphone'}`);
-    }
-}
-
-// ============================================================================
-// 3. PARSING DELLE CARD E RENDER MASTER DEI SOTTO-MODULI
+// 2. PARSING DELLE CARD E RENDER MASTER DEI SOTTO-MODULI
 // ============================================================================
 
 function parseCategoryIntoCards(rawText) {
@@ -384,10 +278,8 @@ function renderNotesAtomWrite(customContainer = null) {
             <div class="section-header-row u-mb-0 u-wrap u-gap-2 u-noshrink">
                 <div>
                     <span class="section-label">Notes Write</span>
-                    <span class="sony-pipeline-status-lbl u-fs-xs u-gold u-bold u-ml-2"></span>
                 </div>
                 <div class="u-flex u-gap-2 u-ai-center u-wrap">
-                    <button type="button" class="btn btn-sm btn-notes-mic-rec ${isMicRecording ? 'btn-rec-active' : ''}" onclick="toggleLiveMicRecording()">${getMicRecButtonLabel()}</button>
                     <select class="form-control form-control-sm nw-cat-select u-bold u-fs-2xs" style="width:160px;">
                         ${buildFlatTreeOptions()}
                     </select>
@@ -448,12 +340,10 @@ function renderNotesAtomBrowse(customContainer = null) {
             <div class="nb-toolbar section-header-row u-mb-0 u-wrap u-gap-2 u-noshrink" style="padding:var(--space-3) var(--space-4) 0 var(--space-4);">
                 <div>
                     <span class="section-label">Notes Explorer</span>
-                    <span class="sony-pipeline-status-lbl u-fs-xs u-gold u-bold u-ml-2"></span>
                 </div>
                 <div class="u-flex u-gap-2 u-ai-center u-wrap">
                     <input type="text" class="form-control form-control-sm nb-search-inp" style="width:110px;" placeholder="Filter..." value="${escapeHtml(currentBrowseFilterQuery)}">
                     <button type="button" class="btn btn-sm nb-sort-btn">${sortLabels[notesSortMode]}</button>
-                    <button type="button" class="btn btn-sm btn-notes-mic-rec ${isMicRecording ? 'btn-rec-active' : ''}" onclick="toggleLiveMicRecording()">${getMicRecButtonLabel()}</button>
                     <button type="button" class="btn btn-sm" onclick="openQuickNoteModal()">+</button>
                     <button type="button" class="btn btn-sm" onclick="openManageNotesModal()">⚙</button>
                 </div>
@@ -578,6 +468,16 @@ function populateBrowseMasonryDom(browseCont, filterQuery = '') {
         btnEdit.textContent = '✎';
         btnEdit.onclick = (e) => { e.stopPropagation(); openCentralNoteEditorModal(catKey, storageIdx); };
 
+        const btnSelect = document.createElement('button');
+        btnSelect.type = 'button';
+        btnSelect.className = 'icon-btn';
+        btnSelect.style.fontSize = '0.68rem';
+        btnSelect.textContent = isSelected ? '☑' : '☐';
+        btnSelect.title = 'Select (right click on the card does the same)';
+        btnSelect.setAttribute('aria-label', isSelected ? 'Unselect this note' : 'Select this note');
+        btnSelect.onclick = (e) => { e.stopPropagation(); toggleNoteCardSelectionByKey(selectionKey); };
+
+        hoverTools.appendChild(btnSelect);
         hoverTools.appendChild(btnInfo);
         hoverTools.appendChild(btnEdit);
         cardEl.appendChild(hoverTools);
@@ -1339,7 +1239,6 @@ function ensureCentralNoteModalExists() {
             </div>
             <div class="u-flex u-jc-between u-ai-center u-gap-2 u-wrap">
                 <div class="u-flex u-gap-2 u-wrap">
-                    <button type="button" class="btn btn-sm btn-notes-mic-rec" onclick="toggleLiveMicRecording()">[● REC]</button>
                     <button type="button" id="ncm-btn-split" class="btn btn-sm u-gold" style="border-color:var(--accent-gold);">[✂ SPLIT AT CURSOR]</button>
                     <button type="button" id="ncm-btn-summary" class="btn btn-sm">[✦ GENERATE SUMMARY]</button>
                     <button type="button" id="ncm-btn-actions" class="btn btn-sm">[✦ GENERATE ACTIONS]</button>
@@ -1810,18 +1709,6 @@ function removeNoteCategory(cat) {
     saveData();
     renderNotesManager();
     renderNoteCategories();
-}
-
-function openRegistrazioniInBrowseMode() {
-    activeNoteCategory = 'Registrazioni';
-    expandedTreeNodes.add('Registrazioni');
-    selectedNoteCardKeys.clear();
-
-    if (typeof activeSlots !== 'undefined' && !activeSlots.includes('notes_browse')) {
-        if (typeof summonModule === 'function') summonModule('notes_browse');
-    } else {
-        renderNoteCategories();
-    }
 }
 
 window.addEventListener('DOMContentLoaded', () => {

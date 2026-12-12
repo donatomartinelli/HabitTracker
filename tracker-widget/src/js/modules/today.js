@@ -1,7 +1,7 @@
 // --- js/modules/today.js ---
 // TODAY: the home screen of Cortex.
 //   Left  → cards: week priorities · now/up next · study windows · coming up · tasks · meals · routines · numbers
-//   Right → TIMELINE of the day (fixed tasks, study windows with their sessions, meals, events)
+//   Right → TIMELINE of the day (fixed tasks, study windows with their sessions, events)
 // Which cards show, and in which order, is chosen in Settings → Today (js/core/prefs.js).
 // On narrow screens everything stacks in that order.
 
@@ -43,7 +43,9 @@
             const prog = timeTarget ? Object.assign({}, CortexStudy.progress(t, todayStr)) : null;
             // the session running on it counts as it goes, so the bar moves with the timer
             if (prog) {
-                const run = typeof window.getRunningFocusProgress === 'function' ? window.getRunningFocusProgress() : null;
+                // (with the timer hidden on Today it moves when the session ends, not while you are in it)
+                const calm = window.CortexFocusView && CortexFocusView.hiddenHome();
+                const run = !calm && typeof window.getRunningFocusProgress === 'function' ? window.getRunningFocusProgress() : null;
                 prog.live = Boolean(run && run.type === 'task' && run.taskId === t.id);
                 prog.base = prog.done;
                 if (prog.live) prog.done += run.elapsedMin;
@@ -91,7 +93,8 @@
             <div class="today-routines">${blocks}</div>`;
     }
 
-    // Every timed thing of today, flat (study sessions included), for the NOW card
+    // Every timed thing of today, flat (study sessions included), for the NOW card and the timeline.
+    // Not the meals: they have their own card, what you do and when you eat stay apart.
     function getTimelineBlocks() {
         const dayIdx = (typeof getNow === 'function' ? getNow() : new Date()).getDay();
         const blocks = [];
@@ -111,9 +114,6 @@
         (typeof specificEvents !== 'undefined' ? specificEvents : []).forEach(e => {
             if (e && e.date === todayStr && e.start && e.end) blocks.push({ start: toMins(e.start), end: toMins(e.end), title: e.title, color: e.color, kind: 'event' });
         });
-        if (window.CortexMeals) {
-            CortexMeals.getMealBlocks(todayStr).forEach(m => blocks.push({ start: m.start, end: m.end, title: m.title, sub: m.summary, color: '#8a8a8a', kind: 'meal', mealId: m.id, status: m.status }));
-        }
         return blocks.filter(b => b.start !== null && b.end !== null).sort((a, b) => a.start - b.start);
     }
 
@@ -170,6 +170,7 @@
             const queue = focusPlaylist.length > 1
                 ? `<div class="today-now-queue dim">${currentPlaylistIndex + 1} of ${focusPlaylist.length}${nextPhase ? ` · next: ${nextPhase.type === 'break' ? `break ${nextPhase.duration}m` : esc(nextPhase.title)}` : ''}</div>`
                 : '';
+            if (window.CortexFocusView && CortexFocusView.hiddenHome()) return CortexFocusView.homeCard(fromTxt);
             return `
                 <div class="today-now is-live ${phase.type === 'break' ? 'is-break' : ''} ${isPomodoroPaused ? 'is-paused' : ''}">
                     <div class="today-now-row">
@@ -190,8 +191,7 @@
         }
 
         const cur = nowMinutes();
-        // Meals are logged in their own card: "up next" is about what you do, not when you eat
-        const blocks = getTimelineBlocks().filter(b => b.kind !== 'meal');
+        const blocks = getTimelineBlocks();
         const current = blocks.find(b => cur >= b.start && cur < b.end);
         const next = blocks.find(b => b.start > cur);
         const focusBlock = current || next;
@@ -259,7 +259,7 @@
     // ALL DONE: ticking the last task of the day is rare, so it gets a real moment (once a day)
     // ------------------------------------------------------------------
     // watchAllDone() before a change, then call what it returns after it: if that change finished
-    // the day, Today celebrates (gold ring, "ALL DONE" typing in, the boxes popping, a sweep sound).
+    // the day, Today celebrates (gold ring, "ALL DONE" typing in, the boxes popping).
     const ALLDONE_KEY = 'cortex_alldone_day';
     let renders = 0;
     function allDone() {
@@ -277,7 +277,6 @@
         } catch (e) { /* storage off: celebrate anyway */ }
         if (M) M.mark('alldone', todayStr);
         const n = getTodayTasks().length;
-        try { if (window.sysAudio && sysAudio.playSweep) sysAudio.playSweep(); } catch (e) { /* no audio */ }
         try { if (navigator.vibrate) navigator.vibrate([18, 60, 18, 60, 40]); } catch (e) { /* not allowed */ }
         if (typeof showToast === 'function') showToast(`[ALL DONE] ${n}/${n} for today`);
         // ticked from another view: draw Today now (from Today itself it is redrawn right after)
@@ -343,17 +342,6 @@
             if (it.type === 'block') {
                 const b = it.b;
                 maybeNow(b.start);
-                if (b.kind === 'meal') {
-                    rows.push(`
-                        <div class="today-tl-row is-meal ${stateOf(b.start, b.end)} ${b.status ? 'is-' + b.status : ''}">
-                            <span class="today-tl-time">${fmtMins(b.start)}</span>
-                            <button type="button" class="today-tl-block" data-meal-open="${esc(b.mealId)}" style="--block-color:#8a8a8a">
-                                <span class="today-tl-title">${b.status === 'eaten' ? '✓ ' : b.status === 'partial' ? '◐ ' : b.status === 'skipped' ? '✗ ' : ''}${esc(b.title)} <span class="dim">${esc(b.sub || '')}</span></span>
-                                <span class="today-tl-end">${fmtMins(b.end)}</span>
-                            </button>
-                        </div>`);
-                    return;
-                }
                 rows.push(`
                     <div class="today-tl-row ${stateOf(b.start, b.end)}">
                         <span class="today-tl-time">${fmtMins(b.start)}</span>
@@ -485,7 +473,6 @@
                 <section class="today-main">
                     <div class="today-date">${esc(dateLabel)}</div>
                     ${renderReviewInvite()}
-                    ${window.CortexVoice && (typeof isModuleEnabled !== 'function' || isModuleEnabled('voice')) ? CortexVoice.todayCardHtml() : ''}
                     ${mainHtml || '<div class="today-empty">Every card is hidden. Choose what Today shows in Settings → Today.</div>'}
                 </section>
                 ${timelineOn && !isPhone ? `<section class="today-side">${timelineHtml()}</section>` : ''}
@@ -511,12 +498,12 @@
         }
 
         bindCards(root);
-        if (window.CortexVoice) CortexVoice.bindToday(root);
         if (M) M.replay(root, motionSnap);
     }
 
     // What the cards do (Today and the HUD draw the same cards, so they share this)
     function bindCards(root) {
+        if (window.CortexFocusView) CortexFocusView.mount(root);
         root.querySelectorAll('[data-rt-step]').forEach(b => b.addEventListener('click', () => {
             if (M) M.mark('step', b.dataset.rtStep);
             if (typeof toggleRoutineStepCheckbox === 'function') toggleRoutineStepCheckbox(b.dataset.rt, b.dataset.rtStep, todayStr);
@@ -583,7 +570,7 @@
         root.querySelectorAll('[data-now-study]').forEach(el => el.addEventListener('click', () => {
             if (window.CortexStudy) { CortexStudy.startWindow(todayStr, el.dataset.nowStudy); renderTodayModule(); }
         }));
-        // Study card + timeline window headers; meal card + timeline meals
+        // Study card + timeline window headers; meal card
         if (window.CortexStudy) CortexStudy.bindTodayCard(root, todayStr);
         if (window.CortexMeals) CortexMeals.bindTodayCard(root, todayStr);
         if (window.CortexReading) CortexReading.bindToday(root);
@@ -690,7 +677,7 @@
     // ------------------------------------------------------------------
     // The same cards for the HUD (js/core/workspace.js)
     // ------------------------------------------------------------------
-    // The next hours, flat: what is on now, then what comes (sessions, events, meals), with the now line
+    // The next hours, flat: what is on now, then what comes (sessions, events), with the now line
     function hudTimelineHtml(limit = 7) {
         const cur = nowMinutes();
         const blocks = getTimelineBlocks().filter(b => b.end > cur).slice(0, limit);
@@ -701,11 +688,11 @@
             const live = b.start <= cur;
             let line = '';
             if (!nowDrawn && !live) { nowDrawn = true; line = `<div class="today-tl-now"><span>${fmtMins(cur)}</span></div>`; }
-            const what = b.kind === 'study' ? `${b.end - b.start}m` : (b.kind === 'meal' ? (b.status === 'eaten' ? '✓' : '') : '');
+            const what = b.kind === 'study' ? `${b.end - b.start}m` : '';
             return `${line}
-                <div class="today-tl-row ${live ? 'is-current' : ''} ${b.kind === 'meal' ? 'is-meal' : ''}">
+                <div class="today-tl-row ${live ? 'is-current' : ''}">
                     <span class="today-tl-time">${fmtMins(b.start)}</span>
-                    <span class="today-tl-block" style="--block-color:${esc(b.kind === 'meal' ? '#8a8a8a' : (b.color || '#555555'))}">
+                    <span class="today-tl-block" style="--block-color:${esc(b.color || '#555555')}">
                         <span class="today-tl-title">${esc(b.title)}${what ? ` <span class="dim">${esc(what)}</span>` : ''}</span>
                         <span class="today-tl-end">${fmtMins(b.end)}</span>
                     </span>
@@ -773,6 +760,7 @@
         if (!t) return false;
         const secs = Math.abs(timeRemaining || 0);
         t.textContent = `${pad(Math.floor(secs / 60))}:${pad(secs % 60)}`;
+        if (window.CortexFocusView && CortexFocusView.hiddenHome()) return true;   // nothing else may tick
         const bar = el.querySelector('.today-progress > div');
         if (bar && totalPhaseTime > 0) bar.style.width = `${Math.max(0, Math.min(100, (1 - timeRemaining / totalPhaseTime) * 100)).toFixed(1)}%`;
         if (run) {

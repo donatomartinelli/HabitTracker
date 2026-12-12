@@ -61,7 +61,7 @@
     const LONG_EVERY = 120;
     const MIN_SESSION = 10;
     const STEP = 15;                                // minutes are chosen (and cut) 15 at a time
-    const SPLIT_MIN = 20;                           // a session cut by a meal or a lecture: both parts at least this long
+    const SPLIT_MIN = 20;                           // a session cut by a lecture or an event: both parts at least this long
     const STUDY_RE = /stud|exam|esam|lezion|lecture|analisi|analys|algebr|fisic|physic|math|matemat|\buni\b|universit|corso|course|chapter|capitol|anki|flashcard|eserciz|exercis|problem|ripass|review|teoria|theory|appunt|notes/i;
 
     function guessLoad(t) {
@@ -231,9 +231,7 @@
             if (win && b.studyWindowId === win.id && !keepsOwn(b, date)) return;
             out.push({ s: toMin(b.start), e: toMin(b.end), why: b.title, color: b.color, block: b });
         });
-        if (window.CortexMeals && typeof CortexMeals.getMealBlocks === 'function') {
-            CortexMeals.getMealBlocks(date).forEach(m => out.push({ s: m.start, e: m.end, why: m.title, meal: true, color: '#8a8a8a' }));
-        }
+        // Meals are not here on purpose: you eat when you eat, a snack never breaks a session in two
         return out.filter(x => x.s !== null && x.e !== null && x.e > x.s).sort((a, b) => a.s - b.s);
     }
 
@@ -377,7 +375,7 @@
 
     // Lays the sessions on the free time, task by task in your order, each task's minutes exactly.
     // Sessions are as even as possible and never longer than L (100 min with L = 45 → 35·35·30).
-    // A break follows every session; a busy slot (a meal, a lecture) works as the break.
+    // A break follows every session; a busy slot (a lecture, an event) works as the break.
     // No crumbs: a session runs into a busy slot only when at least 20 minutes fit before it and at
     // least 20 are left for after; then what is left of the task is split evenly again after the
     // busy slot. A shorter gap before a busy slot stays free.
@@ -386,11 +384,11 @@
         let si = 0;
         let cur = segments.length ? segments[0].s : 0;
         let since = 0;            // study since the last long break
-        let owed = 0;             // break owed before the next session
+        let owed = (segments[0] && segments[0].owed) || 0;             // break owed before the next session
         const advance = () => {
             while (si < segments.length && cur >= segments[si].e) {
                 si++;
-                if (si < segments.length) { cur = Math.max(cur, segments[si].s); since = 0; owed = 0; }   // a busy slot = a break
+                if (si < segments.length) { cur = Math.max(cur, segments[si].s); since = 0; owed = segments[si].owed || 0; }   // a busy slot = a break
             }
             if (si < segments.length) cur = Math.max(cur, segments[si].s);
         };
@@ -466,7 +464,14 @@
             if (overlap > 0) used[b.templateId] = (used[b.templateId] || 0) + overlap;
         });
 
-        const segments = freeSegments(from, winE, busyIntervals(date, win));
+        const busy = busyIntervals(date, win);
+        const segments = freeSegments(from, winE, busy);
+        // after the session you are in right now there is a break, like after any other
+        const running = isToday && typeof window.getRunningFocusBlockIds === 'function' ? window.getRunningFocusBlockIds() : [];
+        busy.filter(b => b.block && running.includes(b.block.id)).forEach(b => {
+            const seg = segments.find(x => x.s === b.e);
+            if (seg) seg.owed = BREAK_AFTER[L] || 10;
+        });
         result.freeMin = sum(segments, x => x.e - x.s);
 
         const split = splitOf(date, win, subjects);
@@ -522,6 +527,62 @@
         }
         return best;
     }
+
+    // A window that changes its times takes its tasks along. Longer: the extra time goes to its tasks
+    // that still have something to do that day, in your order. Shorter: what no longer fits comes off
+    // the last tasks first. `win` is the window as it was (its split included).
+    // Returns { split, gained, lost, cut: [task ids] }.
+    function resplit(date, win, start, end, opts = {}) {
+        const all = typeof templates !== 'undefined' ? templates : [];
+        const ids = (Array.isArray(win.subjects) ? win.subjects : defaultSubjectIds(date)).filter(id => all.some(t => t.id === id));
+        const subjects = ids.map(id => all.find(t => t.id === id));
+        const split = splitOf(date, win, subjects);
+        const out = { split, gained: 0, lost: 0, cut: [] };
+        const len = opts.len || lengthOf(win);
+        const next = Object.assign({}, win, { start, end, subjects: ids });
+        const fits = (sp) => computePlan(date, Object.assign({}, next, { split: sp }), Object.assign({}, opts, { len })).fits;
+        // minutes of a task done in this very window: they are in the day's progress and in the split
+        const doneHere = (id) => sum(dayBlocks(date).filter(b => b && b.studyWindowId === win.id && b.templateId === id && b.done), blockLen);
+        if (!ids.length || toMin(end) <= toMin(start)) return out;
+
+        let budget = (toMin(end) - toMin(start)) - (toMin(win.end) - toMin(win.start));
+        if (budget > 0 && fits(split)) {
+            subjects.forEach(t => {
+                if (budget < 5 || !isTimeTarget(t, date)) return;
+                const room = Math.min(budget, remainingToday(t, date, win.id) + doneHere(t.id) - (split[t.id] || 0));
+                if (room < 5) return;
+                const withMore = (m) => Object.assign({}, split, { [t.id]: (split[t.id] || 0) + m });
+                let lo = 0, hi = Math.floor(room / 5), best = 0;
+                while (lo <= hi) {
+                    const mid = Math.floor((lo + hi) / 2);
+                    if (fits(withMore(mid * 5))) { best = mid * 5; lo = mid + 1; } else hi = mid - 1;
+                }
+                split[t.id] = (split[t.id] || 0) + best;
+                out.gained += best;
+                budget -= best;
+            });
+            return out;
+        }
+        for (let i = ids.length - 1, guard = 0; i >= 0 && guard < 600 && !fits(split); guard++) {
+            const id = ids[i];
+            const floor = doneHere(id);
+            const cur = split[id] || 0;
+            if (cur <= floor) { i--; continue; }
+            const to = Math.max(floor, (Math.ceil(cur / STEP) - 1) * STEP);
+            out.lost += cur - to;
+            split[id] = to;
+            if (!out.cut.includes(id)) out.cut.push(id);
+        }
+        return out;
+    }
+
+    // The study on a day, and how much of it is already done (the number next to the day's title)
+    const isStudyBlock = (b) => Boolean(b && b.start && b.end && (b.studyWindowId || b.phase || b.focusBlock));
+    function dayStudy(date) {
+        const list = dayBlocks(date).filter(isStudyBlock);
+        return { total: sum(list, blockLen), done: sum(list.filter(b => b.done), blockLen) };
+    }
+    const windowStudy = (date, winId) => sum(sessionsOf(date, winId), blockLen);
 
     // Writes the plan of a window into the day's blocks
     function applyPlan(date, winId, opts = {}) {
@@ -590,6 +651,7 @@
         // the old styles and rhythms are gone
         ['style', 'lenShift', 'rhythm', 'order', 'customWork', 'customBreak'].forEach(k => delete win[k]);
         const plan = applyPlan(date, win.id);
+        refreshRunning(date, win.id);
         saveData();
         rerenderAll();
         return { win, plan };
@@ -612,6 +674,18 @@
         if (!p.windows.length && !Object.keys(p.targets).length) delete studyPlans[date];
         saveData();
         rerenderAll();
+    }
+
+    // One click, gone: the button to bring it back stays on screen for a few seconds
+    function deleteWindow(date, winId) {
+        const w = findWindow(date, winId);
+        if (!w) return;
+        removeWindow(date, winId);
+        offerUndo(`Study window ${w.start}–${w.end} deleted`);
+    }
+    function offerUndo(message) {
+        if (typeof window.cortexActionToast === 'function' && typeof performGlobalUndo === 'function') window.cortexActionToast(message, () => performGlobalUndo());
+        else if (typeof showToast === 'function') showToast(message);
     }
 
     function replanWindow(date, winId) {
@@ -738,29 +812,47 @@
             .sort((a, b) => toMin(a.start) - toMin(b.start));
     }
 
+    // Sessions as timer phases, with the breaks between them. from: the first one starts then (you are late)
+    function phasesOf(list, winId, from = null, prevEnd = null) {
+        const out = [];
+        list.forEach((b, i) => {
+            const s = toMin(b.start), e = toMin(b.end);
+            const startAt = from !== null && i === 0 ? Math.max(s, from) : s;
+            const before = i > 0 ? toMin(list[i - 1].end) : prevEnd;
+            if (before !== null) {
+                const gap = s - before;
+                if (gap > 0 && gap <= 45) out.push({ type: 'break', duration: gap });
+            }
+            out.push(Object.assign({
+                type: 'task', id: b.templateId, category: b.category, title: b.title,
+                duration: Math.max(1, e - startAt), color: b.color || '#ffffff', isPartial: true, isStudy: true,
+                studyBlockId: b.id, windowId: winId
+            }, phaseInfo(b.phase)));
+        });
+        return out;
+    }
+
+    // A window changed while its timer runs: what comes after the current session follows the new plan
+    function refreshRunning(date, winId) {
+        if (date !== todayStr || typeof window.isStudyWindowRunning !== 'function' || !window.isStudyWindowRunning(winId)) return;
+        const cur = focusPlaylist[currentPlaylistIndex];
+        const now = nowMinutes();
+        const list = sessionsOf(date, winId).filter(b => !b.done && toMin(b.end) > now && b.id !== cur.studyBlockId);
+        const others = focusPlaylist.slice(currentPlaylistIndex + 1).filter(p => p && p.type === 'task' && p.windowId !== winId);
+        const curBlock = cur.studyBlockId ? sessionsOf(date, winId).find(b => b.id === cur.studyBlockId) : null;
+        const next = phasesOf(list, winId, null, cur.type === 'task' && curBlock ? toMin(curBlock.end) : null);
+        focusPlaylist.splice(currentPlaylistIndex + 1, Infinity, ...next, ...others);
+        if (typeof renderLiveFocusQueue === 'function') renderLiveFocusQueue();
+        if (typeof publishFocusSession === 'function') publishFocusSession();
+    }
+
     function startWindow(date, winId) {
         if (typeof startCurrentPlaylistPhase !== 'function') return;
         if (typeof closeRunningSession === 'function') closeRunningSession();
         const nowMin = nowMinutes();
         const list = sessionsOf(date, winId).filter(b => !b.done && (date !== todayStr || toMin(b.end) > nowMin));
         if (!list.length) { if (typeof showToast === 'function') showToast('No sessions left in this window.'); return; }
-        const playlist = [];
-        list.forEach((b, i) => {
-            const s = toMin(b.start), e = toMin(b.end);
-            const startAt = (date === todayStr && i === 0) ? Math.max(s, nowMin) : s;
-            const dur = Math.max(1, e - startAt);
-            if (i > 0) {
-                const prevEnd = toMin(list[i - 1].end);
-                const gap = s - prevEnd;
-                if (gap > 0 && gap <= 45) playlist.push({ type: 'break', duration: gap });
-            }
-            playlist.push(Object.assign({
-                type: 'task', id: b.templateId, category: b.category, title: b.title,
-                duration: dur, color: b.color || '#ffffff', isPartial: true, isStudy: true,
-                studyBlockId: b.id, windowId: winId
-            }, phaseInfo(b.phase)));
-        });
-        focusPlaylist = playlist;
+        focusPlaylist = phasesOf(list, winId, date === todayStr ? nowMin : null);
         currentPlaylistIndex = 0;
         isFullscreenFocusOpen = false;
         startCurrentPlaylistPhase();
@@ -773,6 +865,14 @@
     // ------------------------------------------------------------------
     // Drawing: bands on the Day planner timeline
     // ------------------------------------------------------------------
+    let stretching = false;                        // while an edge is being dragged nothing else redraws the day
+    const isStretching = () => stretching;
+
+    function bandTitle(win, start, end, study) {
+        return `<b>${fmtDur(study)}</b> <span class="dim sb-of">of study </span><span class="dim">·</span> ${esc(win.place)} <span class="dim">· ${esc(start)}–${esc(end)}</span>`;
+    }
+    const totalText = (t) => (t.total > 0 ? `Study ${fmtDur(t.total)}${t.done > 0 ? ` · ${fmtDur(t.done)} done` : ''}` : '');
+
     function decorateDayCanvas(canvas, date, zoom, startHour) {
         if (!canvas) return;
         const px = (mins) => ((mins / 60) - startHour) * zoom;
@@ -786,18 +886,32 @@
             band.style.top = `${px(s)}px`;
             band.style.height = `${Math.max(14, px(e) - px(s))}px`;
             const ref = win.refId ? (referenceLayers || []).find(r => r.id === win.refId) : null;
-            band.style.setProperty('--band-color', win.color || (ref && ref.color) || 'var(--accent)');
+            const color = win.color || (ref && ref.color) || 'var(--accent)';
+            band.style.setProperty('--band-color', color);
             band.innerHTML = `
                 <div class="study-band-head">
-                    <span class="study-band-title">${esc(win.place)} <span class="dim">· ${esc(win.start)}–${esc(win.end)} · ${lengthOf(win)}m sessions</span></span>
+                    <span class="study-band-title">${bandTitle(win, win.start, win.end, windowStudy(date, win.id))}</span>
                     <span class="study-band-actions">
                         ${date === todayStr ? `<button type="button" class="ghost-btn" data-act="start" title="Start the timer for this window">${typeof focusStateIcon === 'function' ? focusStateIcon(false) : '▶'} Start</button>` : ''}
                         <button type="button" class="ghost-btn" data-act="edit">Edit</button>
+                        <button type="button" class="ghost-btn danger study-band-x" data-act="delete" title="Delete this study window" aria-label="Delete the study window ${esc(win.start)}–${esc(win.end)}">×</button>
                     </span>
                 </div>`;
             band.querySelector('[data-act="edit"]').addEventListener('click', (ev) => { ev.stopPropagation(); openEditor(date, { id: win.id, host: 'plan' }); });
             band.querySelector('[data-act="start"]')?.addEventListener('click', (ev) => { ev.stopPropagation(); startWindow(date, win.id); });
+            band.querySelector('[data-act="delete"]').addEventListener('click', (ev) => { ev.stopPropagation(); deleteWindow(date, win.id); });
             canvas.appendChild(band);
+
+            // The edges: drag them and the window gets longer or shorter, its sessions with it
+            ['top', 'bottom'].forEach(edge => {
+                const grip = document.createElement('div');
+                grip.className = `study-grip is-${edge}`;
+                grip.style.top = `${px(edge === 'top' ? s : e)}px`;
+                grip.style.setProperty('--band-color', color);
+                grip.title = edge === 'top' ? 'Drag to change when it starts' : 'Drag to change when it ends';
+                bindStretch(grip, edge, { canvas, band, date, win, px, zoom, startHour });
+                canvas.appendChild(grip);
+            });
 
             // Break markers between sessions
             const ses = sessionsOf(date, win.id);
@@ -806,11 +920,91 @@
                 if (ge - gs < 5) continue;
                 const mark = document.createElement('div');
                 mark.className = 'study-break-mark';
+                mark.dataset.win = win.id;
                 mark.style.top = `${px(gs)}px`;
                 mark.style.height = `${Math.max(2, px(ge) - px(gs))}px`;
                 if (px(ge) - px(gs) >= 11) mark.innerHTML = `<span>break ${ge - gs}m</span>`;
                 canvas.appendChild(mark);
             }
+        });
+    }
+
+    // Dragging an edge of a window on the timeline. While you drag, the sessions and the totals are
+    // the ones you would get; on release they are saved, with an Undo.
+    function bindStretch(grip, edge, g) {
+        grip.addEventListener('pointerdown', (ev) => {
+            if (ev.button) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            const { canvas, band, date, win, px, zoom, startHour } = g;
+            const old = { start: win.start, end: win.end };
+            const s0 = toMin(win.start), e0 = toMin(win.end);
+            // never over the windows next to it, never outside the day
+            const others = getWindows(date).filter(w => w.id !== win.id);
+            const dayS = Math.round((typeof CORTEX_DAY !== 'undefined' ? CORTEX_DAY.start : 0) * 60);
+            const dayE = Math.min(24 * 60 - 1, Math.round((typeof CORTEX_DAY !== 'undefined' ? CORTEX_DAY.end : 24) * 60));
+            const minS = Math.max(dayS, ...others.map(w => toMin(w.end)).filter(x => x <= s0));
+            const maxE = Math.min(dayE, ...others.map(w => toMin(w.start)).filter(x => x >= e0));
+            const rest = dayStudy(date).total - windowStudy(date, win.id);
+            const total = document.getElementById('plan-mod-study-total');
+            const title = band.querySelector('.study-band-title');
+            const mine = () => canvas.querySelectorAll(`[data-win="${win.id}"]`);
+            let s = s0, e = e0, next = null, live = null;
+
+            const draw = () => {
+                next = resplit(date, win, fmt(s), fmt(e));
+                const plan = computePlan(date, Object.assign({}, win, { start: fmt(s), end: fmt(e), split: next.split }), { fit: true });
+                const kept = sessionsOf(date, win.id).filter(b => keepsOwn(b, date))
+                    .map(b => ({ s: toMin(b.start), e: toMin(b.end), title: b.title, color: b.color }));
+                const all = typeof templates !== 'undefined' ? templates : [];
+                const ses = [...kept, ...plan.sessions.map(x => ({ s: x.s, e: x.e, title: (all.find(t => t.id === x.tid) || {}).title || '', color: kindColor(x.load) }))];
+                const study = sum(ses, x => x.e - x.s);
+                if (!live) {
+                    live = document.createElement('div');
+                    live.className = 'study-live';
+                    canvas.appendChild(live);
+                    mine().forEach(x => { x.style.visibility = 'hidden'; });
+                }
+                live.innerHTML = ses.map(x => {
+                    const h = px(x.e) - px(x.s);
+                    return `<div class="sd-ses" style="top:${px(x.s)}px;height:${Math.max(3, h)}px;--k:${esc(x.color || '#fff')}">${h >= 13 ? `<span>${fmt(x.s)}–${fmt(x.e)} ${esc(x.title)} · ${x.e - x.s}m</span>` : ''}</div>`;
+                }).join('') + plan.breaks.map(b => `<div class="sd-brk" style="top:${px(b.s)}px;height:${Math.max(2, px(b.e) - px(b.s))}px"></div>`).join('');
+                band.style.top = `${px(s)}px`;
+                band.style.height = `${Math.max(14, px(e) - px(s))}px`;
+                grip.style.top = `${px(edge === 'top' ? s : e)}px`;
+                title.innerHTML = bandTitle(win, fmt(s), fmt(e), study);
+                if (total) total.textContent = totalText({ total: rest + study, done: dayStudy(date).done });
+            };
+
+            stretching = true;
+            grip.classList.add('is-dragging');
+            document.body.classList.add('is-stretching');
+            try { grip.setPointerCapture(ev.pointerId); } catch (err) { /* already gone */ }
+            const onMove = (m) => {
+                const r = canvas.getBoundingClientRect();
+                const at = Math.round((((m.clientY - r.top) / zoom) + startHour) * 60 / 5) * 5;
+                const ns = edge === 'top' ? Math.max(minS, Math.min(at, e0 - 15)) : s0;
+                const ne = edge === 'bottom' ? Math.min(maxE, Math.max(at, s0 + 15)) : e0;
+                if (ns === s && ne === e) return;
+                s = ns; e = ne;
+                draw();
+            };
+            const finish = (keep) => {
+                grip.removeEventListener('pointermove', onMove);
+                grip.removeEventListener('pointerup', onUp);
+                grip.removeEventListener('pointercancel', onCancel);
+                stretching = false;
+                document.body.classList.remove('is-stretching');
+                if (!keep || (s === s0 && e === e0) || !next) { rerenderAll(); return; }
+                const r = saveWindow(date, Object.assign({}, win, { start: fmt(s), end: fmt(e), split: next.split }));
+                const free = r.plan && e > s && (e - s) > (e0 - s0) && !next.gained;
+                offerUndo(`${fmt(s)}–${fmt(e)} · ${fmtDur(windowStudy(date, win.id))} of study${free ? ' · its tasks already have all their time: Edit to give more' : ''} (was ${old.start}–${old.end})`);
+            };
+            const onUp = () => finish(true);
+            const onCancel = () => finish(false);
+            grip.addEventListener('pointermove', onMove);
+            grip.addEventListener('pointerup', onUp);
+            grip.addEventListener('pointercancel', onCancel);
         });
     }
 
@@ -864,6 +1058,8 @@
             // Each session fills up as you study it: done = full, the one running = as far as the timer,
             // missed = faded. Always drawn inside the window.
             const run = date === todayStr && typeof window.getRunningFocusProgress === 'function' ? window.getRunningFocusProgress() : null;
+            // the timer is hidden on Today: the session you are in is lit, how far it got is not shown
+            const calm = Boolean(window.CortexFocusView && CortexFocusView.hiddenHome());
             const runningHere = Boolean(run && run.blockId && ses.some(b => b.id === run.blockId));
             const strip = ses.map(b => {
                 const bs = Math.max(s, toMin(b.start)), be = Math.min(e, toMin(b.end));
@@ -871,12 +1067,12 @@
                 const l = Math.max(0, Math.min(100, ((bs - s) / total) * 100));
                 const w = Math.max(0.5, Math.min(100 - l, ((be - bs) / total) * 100));
                 const running = Boolean(run && run.blockId === b.id);
-                const fill = b.done ? 100 : running ? run.pct * 100 : 0;
+                const fill = b.done ? 100 : running ? (calm ? 100 : run.pct * 100) : 0;
                 const missed = !b.done && !running && date === todayStr && toMin(b.end) <= nowMin;
-                return `<span data-glide="seg-${esc(b.id)}" class="study-strip-seg ${b.done ? 'is-done' : ''} ${running ? 'is-running' : ''} ${missed ? 'is-missed' : ''}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%;--c:${esc(b.color || '#fff')}" title="${esc(b.start)}–${esc(b.end)} ${esc(b.title)}${b.phase ? ' · ' + esc(phaseLabel(b.phase)) : ''}${b.done ? ' · done' : ''}"><i ${running ? 'data-run-fill' : ''} style="width:${fill.toFixed(1)}%"></i></span>`;
+                return `<span data-glide="seg-${esc(b.id)}" class="study-strip-seg ${b.done ? 'is-done' : ''} ${running ? 'is-running' : ''} ${missed ? 'is-missed' : ''}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%;--c:${esc(b.color || '#fff')}" title="${esc(b.start)}–${esc(b.end)} ${esc(b.title)}${b.phase ? ' · ' + esc(phaseLabel(b.phase)) : ''}${b.done ? ' · done' : ''}"><i ${running && !calm ? 'data-run-fill' : ''} style="width:${fill.toFixed(1)}%"></i></span>`;
             }).join('');
             const nowMark = live && !runningHere ? `<span class="study-strip-now" style="left:${Math.max(0, Math.min(100, ((nowMin - s) / total) * 100)).toFixed(2)}%"></span>` : '';
-            const doneMin = ses.filter(b => b.done).reduce((a, b) => a + blockLen(b), 0) + (runningHere ? run.elapsedMin : 0);
+            const doneMin = ses.filter(b => b.done).reduce((a, b) => a + blockLen(b), 0) + (runningHere && !calm ? run.elapsedMin : 0);
             const nextSes = ses.find(b => !b.done && toMin(b.end) > nowMin);
             const playIco = typeof focusStateIcon === 'function' ? focusStateIcon(false) : '▶';
             html += `
@@ -891,6 +1087,7 @@
                                 ? '<span class="dim study-running">running</span>'
                                 : (date === todayStr && !finished && nextSes ? `<button type="button" class="btn btn-primary btn-sm" data-study-start="${esc(win.id)}">${playIco} ${live ? 'Start' : `Start at ${esc(nextSes.start)}`}</button>` : '')}
                             <button type="button" class="ghost-btn" data-study-edit="${esc(win.id)}">Edit</button>
+                            <button type="button" class="ghost-btn danger" data-study-del="${esc(win.id)}" title="Delete this study window" aria-label="Delete the study window ${esc(win.start)}–${esc(win.end)}">×</button>
                         </div>
                     </div>
                     <div class="study-strip">${strip}${nowMark}</div>
@@ -911,6 +1108,7 @@
             openEditor(date, { refId, host: 'today' });
         }));
         root.querySelectorAll('[data-study-edit]').forEach(el => el.addEventListener('click', () => openEditor(date, { id: el.dataset.studyEdit, host: 'today' })));
+        root.querySelectorAll('[data-study-del]').forEach(el => el.addEventListener('click', () => deleteWindow(date, el.dataset.studyDel)));
         root.querySelectorAll('[data-study-start]').forEach(el => el.addEventListener('click', () => startWindow(date, el.dataset.studyStart)));
     }
 
@@ -981,7 +1179,7 @@
         loadOf, guessLoad, kindColor, isTimeTarget, progress, targetFor, unitMinutes, fmtDur, fmt, toMin,
         phaseLabel, phaseInfo, lengthOf, defaultLength, noteLengthPick, splitMemo, rememberSplit, roundSplit,
         remainingToday, isAhead, candidateSubjects, defaultSubjectIds, byKind, busyIntervals, placesOn, openingText,
-        getWindows, findWindow, sessionsOf, computePlan, capacity, applyPlan, saveWindow, removeWindow, replanWindow,
+        getWindows, findWindow, sessionsOf, computePlan, capacity, applyPlan, saveWindow, removeWindow, deleteWindow, replanWindow, resplit, keepsOwn, dayStudy, windowStudy, totalText, isStretching,
         settleSession, replanAfterFocus, unassignedFocus, assignFocus, ignoreFocus,
         creditMinutes, markPinned, startWindow, openEditor, closeEditor,
         decorateDayCanvas, renderTodayCard, bindTodayCard, timelineGroups,

@@ -55,10 +55,10 @@
     --ease-spring: linear(0, 0.083, 0.271, 0.49, 0.693, 0.856, 0.971, 1.042, 1.076, 1.083, 1.075, 1.059, 1.041, 1.024, 1.011, 1.002, 0.996, 0.994, 0.993, 0.996, 1);
     --ease: var(--ease-out);
     --dur-press: 80ms;    /* pressione di un tasto */
-    --dur-fast: 120ms;    /* hover, uscite piccole */
-    --dur-base: 200ms;    /* un cambiamento di stato */
-    --dur-move: 260ms;    /* pannelli, righe che si spostano */
-    --dur-glide: 400ms;   /* barre e numeri che raggiungono il nuovo valore */
+    --dur-fast: 90ms;     /* hover, uscite piccole */
+    --dur-base: 130ms;    /* un cambiamento di stato */
+    --dur-move: 200ms;    /* pannelli, righe che si spostano */
+    --dur-glide: 280ms;   /* barre e numeri che raggiungono il nuovo valore */
 
     /* Livelli di sovrapposizione */
     --z-dock: 50;
@@ -112,7 +112,7 @@
 }
 
 /* --------------------------------------------------------------------------
-   GLASS: the transparent window (desktop app, T) and the vector field
+   GLASS: the transparent window (desktop app, T) and the moving background
    (Settings → Background) share one look. What is behind — the desktop,
    blurred by Windows (js/core/prefs.js), or the field — shows through a tint;
    cards are panes of glass on top: a faint light fill, a brighter top edge,
@@ -143,7 +143,7 @@
    the text. The rail and the header stay clear, so the field shows crisp around the edges. */
 :root[data-backdrop] {
     /* --field-load (0 – 1) = how bright the field is now (js/modules/backdrop.js): the brighter, the thicker */
-    --pane-veil: color-mix(in srgb, var(--t-bg1) min(92%, calc(34% + var(--field-load, 0.05) * 130%)), transparent);
+    --pane-veil: color-mix(in srgb, var(--t-bg1) min(93%, calc(56% + var(--field-load, 0.05) * 130%)), transparent);
     --chrome-bg: color-mix(in srgb, var(--t-bg1) min(92%, calc(30% + var(--field-load, 0.05) * 130%)), transparent);
     --rail-bg: color-mix(in srgb, var(--t-bg1) min(90%, calc(18% + var(--field-load, 0.05) * 140%)), transparent);
 }
@@ -163,32 +163,56 @@
     border: 1px solid var(--glass-edge);
     border-top-color: var(--glass-edge-hi);
     box-shadow: var(--glass-shadow);
+}
+/* Blurring what moves behind a card is the heaviest thing a page can do, at every frame: on the field
+   the cards get a thicker tint instead, unless you ask for frosted cards (Settings → Background) */
+:root:is([data-transparent="1"]:not([data-backdrop]), [data-frost]) :where(.today-now, .today-stat, .study-card, .hud-card, .mx-kpi, .mx-pig, .mx-bank) {
     backdrop-filter: blur(14px) saturate(1.35);
 }
 /* The field: crisp in the gaps, frosted under the panels you read */
-:root[data-backdrop] .layout { backdrop-filter: none; }
 :root[data-backdrop] .quadrant-cell {
     background: var(--pane-veil);
-    backdrop-filter: blur(7px) saturate(1.3);
+    backdrop-filter: none;
     transition: background-color 1.5s ease;
 }
+:root[data-frost] .quadrant-cell { backdrop-filter: blur(7px) saturate(1.3); }
 /* the HUD has no panels under its cards: there each card brings the tint */
 :root[data-backdrop] .hud-pod-body .hud-card { --glass-under: color-mix(in srgb, var(--t-bg1) min(94%, calc(50% + var(--field-load, 0.05) * 110%)), transparent); }
 :root:is([data-transparent="1"], [data-backdrop]) :is(.modal-content, .cx-settings, .study-sheet, .sd-dock, .hud-pod-results, #terminal-suggestions, .ask-bar-container.expanded, .action-toast, #terminal-toast, .more-sheet, .ev-pop, .meal-sheet) {
-    background: var(--glass-fill), color-mix(in srgb, var(--t-bg1) 84%, transparent) !important;
+    background: var(--glass-fill), color-mix(in srgb, var(--t-bg1) 95%, transparent) !important;
     border-color: var(--glass-edge);
     box-shadow: var(--glass-shadow), 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+:root:is([data-transparent="1"]:not([data-backdrop]), [data-frost]) :is(.modal-content, .cx-settings, .study-sheet, .sd-dock, .hud-pod-results, #terminal-suggestions, .ask-bar-container.expanded, .action-toast, #terminal-toast, .more-sheet, .ev-pop, .meal-sheet) {
+    background: var(--glass-fill), color-mix(in srgb, var(--t-bg1) 84%, transparent) !important;
     backdrop-filter: blur(24px) saturate(1.3);
 }
-:root:is([data-transparent="1"], [data-backdrop]) :is(.modal-overlay, .study-overlay, .cx-settings-overlay) {
+:root:is([data-transparent="1"]:not([data-backdrop]), [data-frost]) :is(.modal-overlay, .study-overlay, .cx-settings-overlay) {
     backdrop-filter: blur(6px);
 }
 
-/* The vector field behind the app (js/modules/backdrop.js): under everything, never in the way */
-#cx-backdrop { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; display: block; }
+/* The moving background (js/modules/backdrop.js): under everything, never in the way */
+#cx-backdrop { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; display: block; transition: opacity 600ms ease; }
 #cx-backdrop[hidden] { display: none; }
 #cx-backdrop-label { position: fixed; right: 16px; bottom: 10px; z-index: -1; font-size: var(--font-2xs); color: var(--text-dim); white-space: pre; pointer-events: none; user-select: none; }
 #cx-backdrop-label[hidden] { display: none; }
+body.mobile-view-mode #cx-backdrop-label { right: 12px; left: 12px; bottom: calc(60px + env(safe-area-inset-bottom, 0px)); overflow: hidden; text-overflow: ellipsis; text-align: right; animation: cxLabelGo var(--label-s, 6s) linear forwards; }
+@keyframes cxLabelGo { 0%, 92% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+
+/* Dragging or holding never paints the text blue: the app behaves like an app, not like a page.
+   What you write (fields) and the notes you read with a mouse can still be selected. */
+html, body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+}
+input, textarea, select, [contenteditable="true"], [contenteditable=""] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+@media (hover: hover) and (pointer: fine) {
+    .note-card-body, .iph-note, .nm-preview, pre, code { -webkit-user-select: text; user-select: text; }
+}
+a, img { -webkit-user-drag: none; }
+::selection { background: color-mix(in srgb, var(--accent, var(--text-main)) 32%, transparent); color: inherit; }
 
 /* Accessibilità: anello di focus visibile solo con la tastiera */
 :focus { outline: none; }
@@ -241,7 +265,7 @@ body.red-mode .task-title,
 body.red-mode .gym-ex-name,
 body.red-mode .m-title,
 body.red-mode .flexible-task-badge,
-body.red-mode .timer-text-hover,
+body.red-mode .fv-time,
 body.red-mode .modal-content strong,
 body.red-mode .gym-input,
 body.red-mode .gym-edit-input,
@@ -294,13 +318,13 @@ body.red-mode .m-item-row {
 :root[data-font="jetbrains"] { --font-body: "JetBrains Mono", var(--font-system); --font-display: var(--font-body); }
 :root[data-font="space"] { --font-body: "Space Mono", var(--font-system); --font-display: var(--font-body); }
 
-h1, h2, h3, #global-clock, .hud-pod-clock, .timer-text-hover, .today-now-time, .today-stat strong,
+h1, h2, h3, #global-clock, .hud-pod-clock, .fv-time, .today-now-time, .today-stat strong,
 .ledger-stat-val, .review-title, .rail-item, .mob-nav-tab, .btn, .sub-column-header, .ob-title {
     font-family: var(--font-display) !important;
 }
 /* VT323 draws small letters: scale it so it matches the body text */
 :root:not([data-font]) h1, :root:not([data-font]) h2, :root:not([data-font]) h3,
-:root:not([data-font]) #global-clock, :root:not([data-font]) .hud-pod-clock, :root:not([data-font]) .timer-text-hover,
+:root:not([data-font]) #global-clock, :root:not([data-font]) .hud-pod-clock, :root:not([data-font]) .fv-time,
 :root:not([data-font]) .today-now-time, :root:not([data-font]) .today-stat strong, :root:not([data-font]) .ledger-stat-val,
 :root:not([data-font]) .review-title, :root:not([data-font]) .rail-item, :root:not([data-font]) .mob-nav-tab,
 :root:not([data-font]) .btn, :root:not([data-font]) .sub-column-header, :root:not([data-font]) .ob-title {

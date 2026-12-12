@@ -1,4 +1,4 @@
-// iPhone through Apple Shortcuts (js/core/iphone-bridge.js, js/modules/voice.js). Run with: npm test
+// iPhone through Apple Shortcuts (js/core/iphone-bridge.js). Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cortexCore } from './helpers/sandbox.js';
@@ -6,7 +6,7 @@ import { cortexCore } from './helpers/sandbox.js';
 function cortex(now = '2026-12-05T10:00:00') {
     const sb = cortexCore({ now, extra: { crypto: globalThis.crypto, CortexDevices: { deviceId: () => 'pc-1', name: () => 'PC', kind: () => 'desktop' } } });
     sb.load('js/core/sync-merge.js', 'js/modules/gym.js', 'js/modules/reading.js', 'js/modules/calendar-sync.js',
-        'js/core/apple-caldav.js', 'js/core/apple-calendar.js', 'js/core/nl-parser.js', 'js/modules/voice.js', 'js/core/iphone-bridge.js');
+        'js/core/apple-caldav.js', 'js/core/apple-calendar.js', 'js/core/nl-parser.js', 'js/core/iphone-bridge.js');
     sb.run(`
         gymPlan = { 1: [{ id: 'a1', group: 'Pettorali', name: 'Panca', repStr: '4x5-8', sets: 4, currentReps: 5 }] };
         gymRoutine = { enabled: true, timeWindows: [{ days: [1, 2, 4], start: '19:45', end: '21:15' }] };
@@ -64,22 +64,4 @@ test('turning it on makes a secret and writes the brief once; the same data does
     assert.notEqual(sb.run('appleShortcuts.key'), k);
     sb.run('CortexIPhone.disable()');
     assert.equal(sb.run('CortexIPhone.isOn()'), false);
-});
-
-test('Siri: a queued sentence without Gemini becomes a proposal from the command-bar parser', () => {
-    const sb = cortex();
-    sb.run(`voiceInbox = [{ id: 'vn_siri_1', at: '2026-12-05T09:58:00.000Z', src: 'siri', name: 'Siri', dur: 0, status: 'queued', text: 'dentista domani alle 15', actions: [] }]`);
-    sb.run('CortexVoice.processQueued()');
-    const it = J(sb, `voiceInbox[0]`);
-    assert.equal(it.status, 'ready');
-    assert.equal(it.actions.length, 1);
-    assert.match(it.actions[0].cmd, /^event @2026-12-06 15:00/);
-    assert.equal(it.actions[0].st, 'new');
-});
-
-test('Siri: what the parser does not understand is kept as a to-do, nothing is lost', () => {
-    const sb = cortex();
-    sb.run(`voiceInbox = [{ id: 'vn_siri_2', at: '2026-12-05T09:58:00.000Z', src: 'siri', name: 'Siri', dur: 0, status: 'queued', text: 'xq zzk', actions: [] }]`);
-    sb.run('CortexVoice.processQueued()');
-    assert.equal(sb.run('voiceInbox[0].actions[0].cmd'), 'todo xq zzk');
 });

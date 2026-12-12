@@ -9,7 +9,7 @@
 // IMPORTANTE: quando aggiungi un nuovo file JS/CSS all'app, aggiungilo anche qui
 // e aumenta il numero di CACHE_NAME.
 
-const CACHE_NAME = 'cortex-os-cache-v42';
+const CACHE_NAME = 'cortex-os-cache-v43';
 
 const CORE_ASSETS = [
     './',
@@ -32,9 +32,9 @@ const CORE_ASSETS = [
     './css/health.css',
     './css/planning.css',
     './css/settings.css',
+    './css/focus.css',
     './js/core/boot.js',
     './js/core/keyguard.js',
-    './js/core/audio.js',
     './js/core/state.js',
     './js/core/prefs.js',
     './js/core/motion.js',
@@ -62,10 +62,13 @@ const CORE_ASSETS = [
     './js/modules/calendar-sync.js',
     './js/modules/planner.js',
     './js/modules/focus.js',
+    './js/modules/focus-view.js',
     './js/modules/study.js',
     './js/modules/study-draft.js',
     './js/modules/diet.js',
     './js/modules/meals.js',
+    './js/modules/day-side.js',
+    './js/modules/backdrop-engine.js',
     './js/modules/backdrop.js',
     './js/modules/gym.js',
     './js/modules/money-engine.js',
@@ -76,7 +79,6 @@ const CORE_ASSETS = [
     './js/modules/reading.js',
     './js/modules/today.js',
     './js/modules/review.js',
-    './js/modules/voice.js',
     './js/core/iphone-bridge.js',
     './js/core/navigator.js',
     './js/core/settings-page.js',

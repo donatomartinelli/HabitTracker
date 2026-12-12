@@ -1,0 +1,114 @@
+/* ==========================================================================
+   FOCUS MODE (js/modules/focus-view.js)
+   Only transform and opacity move: the browser animates them without touching
+   the rest of the page. --fx = how big, --fx-c = the colour of the task.
+   ========================================================================== */
+.fx { --fx: 64px; position: relative; display: block; width: var(--fx); height: var(--fx); color: var(--fx-c, var(--text-main)); flex-shrink: 0; }
+.fx i, .fx b, .fx u, .fx s { position: absolute; display: block; text-decoration: none; border-radius: 50% !important; }
+.fx i, .fx u { inset: 0; }
+
+/* Breath: in for five seconds, out for seven */
+.fx-breath i { animation: fxBreath 12s ease-in-out infinite; animation-delay: var(--fx-d, 0s); will-change: transform, opacity; }
+.fx-breath i:nth-child(1) { background: radial-gradient(circle, currentColor 0%, color-mix(in srgb, currentColor 34%, transparent) 38%, transparent 70%); --lo: 0.3; --hi: 0.62; }
+.fx-breath i:nth-child(2) { border: 1px solid currentColor; --lo: 0.35; --hi: 0.8; }
+.fx-breath i:nth-child(3) { inset: -2%; border: 1px solid currentColor; animation: none; opacity: 0.13; }
+@keyframes fxBreath {
+    0%, 100% { transform: scale(0.46); opacity: var(--lo); }
+    40% { transform: scale(0.98); opacity: var(--hi); }
+    48% { transform: scale(1); opacity: var(--hi); }
+}
+
+/* Waves: one ring every three seconds */
+.fx-waves i { border: 1px solid currentColor; opacity: 0; animation: fxWave 12s cubic-bezier(0.22, 0.5, 0.45, 1) infinite; will-change: transform, opacity; }
+.fx-waves i:nth-child(1) { animation-delay: var(--fx-d, 0s); }
+.fx-waves i:nth-child(2) { animation-delay: calc(var(--fx-d, 0s) - 3s); }
+.fx-waves i:nth-child(3) { animation-delay: calc(var(--fx-d, 0s) - 6s); }
+.fx-waves i:nth-child(4) { animation-delay: calc(var(--fx-d, 0s) - 9s); }
+.fx-waves b { left: 50%; top: 50%; width: 5%; height: 5%; margin: -2.5% 0 0 -2.5%; min-width: 4px; min-height: 4px; background: currentColor; opacity: 0.7; }
+@keyframes fxWave {
+    0% { transform: scale(0.05); opacity: 0; }
+    14% { opacity: 0.9; }
+    55% { opacity: 0.5; }
+    100% { transform: scale(1); opacity: 0; }
+}
+
+/* Orbit: one turn a minute, the dot pulls a tail of light */
+.fx-orbit i { border: 1px solid currentColor; opacity: 0.16; }
+.fx-orbit u { animation: fxOrbit 60s linear infinite; animation-delay: var(--fx-d, 0s); will-change: transform; }
+.fx-orbit s { inset: -1px; background: conic-gradient(transparent 62%, currentColor); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); }
+.fx-orbit b { left: 50%; top: 0; width: max(7px, 3.4%); height: max(7px, 3.4%); transform: translate(-50%, -50%); background: currentColor; box-shadow: 0 0 14px currentColor; }
+@keyframes fxOrbit { to { transform: rotate(360deg); } }
+
+/* The field in a small circle */
+.fx-field span, .fx-field-canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50% !important; overflow: hidden; display: block; }
+.fx-field { -webkit-mask: radial-gradient(closest-side, #000 62%, transparent); mask: radial-gradient(closest-side, #000 62%, transparent); }
+
+.is-paused .fx, .is-paused .fx * { animation-play-state: paused !important; }
+.is-paused .fx { opacity: 0.4; }
+.is-break .fx { opacity: 0.6; }
+
+/* big, the lines need a little more body */
+#fv-anim .fx-waves i { border-width: 2px; }
+#fv-anim .fx-breath i:nth-child(2) { border-width: 2px; }
+
+/* ------------------------------------------------------------------ Today's card, without the countdown */
+.today-now.is-calm { flex-direction: row; align-items: center; gap: var(--space-4); }
+.today-now-calm { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; flex: 1; }
+.today-now-calm .today-now-title { overflow-wrap: anywhere; }
+.fx-mini { position: relative; background: none; border: 0; padding: 6px; cursor: pointer; flex-shrink: 0; color: inherit; }
+.fx-mini .fx { --fx: 76px; transition: opacity var(--dur-glide) ease; }
+.fx-mini .today-now-time { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: var(--font-lg); opacity: 0; transition: opacity var(--dur-glide) ease; }
+.is-peek .fx-mini .fx { opacity: 0.22; }
+.is-peek .fx-mini .today-now-time { opacity: 1; }
+.hud-pod-body .fx-mini .fx { --fx: 58px; }
+
+/* The strip under the header: a dot that breathes, no number, no line */
+body.focus-calm :is(#header-focus-time, .header-focus-sep, #header-focus-progress-track) { display: none !important; }
+body.focus-calm #header-focus-icon svg { display: none; }
+body.focus-calm #header-focus-icon::before { content: ''; display: block; width: 9px; height: 9px; border-radius: 50% !important; background: currentColor; animation: fxDot 12s ease-in-out infinite; }
+body.focus-calm .is-paused #header-focus-icon::before { animation: none; opacity: 0.35; }
+@keyframes fxDot { 0%, 100% { transform: scale(0.55); opacity: 0.4; } 44% { transform: scale(1.15); opacity: 1; } }
+
+/* ------------------------------------------------------------------ full screen */
+.focus-view { display: none; position: fixed; inset: 0; z-index: 2500; flex-direction: column; align-items: center; justify-content: center; background: var(--t-bg1); color: var(--text-main); text-shadow: none; overflow: hidden; animation: fvIn 420ms ease both; touch-action: manipulation; }
+.focus-view.on-field { background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--t-bg1) 78%, transparent), color-mix(in srgb, var(--t-bg1) 30%, transparent) 62%); }
+.focus-view.on-field.is-field { background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--t-bg1) 42%, transparent), transparent 55%); }
+@keyframes fvIn { from { opacity: 0; } }
+/* what is under it goes away: only the background stays */
+body.fv-open { --bg-opacity: 1 !important; background-image: none !important; box-shadow: none !important; }
+body.fv-open > *:not(#modals-root):not(#cx-backdrop):not(.action-toast):not(#terminal-toast):not(script):not(style) { animation: fvOut 320ms ease both !important; pointer-events: none !important; }
+@keyframes fvOut { to { opacity: 0; visibility: hidden; } }
+
+.fv-stage { --fx-size: min(44vh, 68vw, 420px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--fx-size) * 0.12); flex: 1; width: 100%; min-height: 0; padding: var(--space-6) var(--space-5) 0; }
+.fv-head { text-align: center; display: flex; flex-direction: column; gap: var(--space-2); max-width: 90vw; }
+.fv-head h2 { font-size: var(--font-lg); font-weight: bold; border: 0; overflow-wrap: anywhere; }
+.fv-sub { font-size: var(--font-sm); color: var(--text-muted); min-height: 1.4em; }
+.fv-center { position: relative; width: var(--fx-size); height: var(--fx-size); display: grid; place-items: center; }
+#fv-anim { position: absolute; inset: 0; transition: opacity 500ms ease; }
+#fv-anim .fx { --fx: var(--fx-size); }
+.fv-ring { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+.fv-time { position: relative; font-size: calc(var(--fx-size) * 0.2); font-weight: bold; font-variant-numeric: tabular-nums; line-height: 1; opacity: 0; transition: opacity 500ms ease; pointer-events: none; text-shadow: 0 0 24px var(--t-bg1), 0 0 8px var(--t-bg1); }
+.focus-view:is(.is-timed, .is-peek) .fv-time { opacity: 1; }
+.focus-view.is-peek #fv-anim { opacity: 0.25; }
+.focus-view.is-timed .fv-ring { display: block; }
+
+.fv-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); padding: var(--space-4); }
+.fv-foot { width: 100%; max-width: 460px; padding: 0 var(--space-4) var(--space-5); min-height: 40px; }
+.fv-min { position: absolute; top: 25px; left: 25px; }
+.focus-view :is(.fv-controls, .fv-foot, .fv-min) { transition: opacity 600ms ease; }
+.focus-view.is-idle { cursor: none; }
+.focus-view.is-idle :is(.fv-controls, .fv-foot, .fv-min) { opacity: 0; pointer-events: none; }
+.focus-view.is-idle .fv-head { opacity: 0.6; }
+.fv-head { transition: opacity 600ms ease; }
+
+.fv-bell { position: absolute; left: 50%; top: 45%; width: 40vmin; height: 40vmin; margin: -20vmin 0 0 -20vmin; border-radius: 50% !important; border: 2px solid var(--text-main); pointer-events: none; animation: fvBell 2.5s cubic-bezier(0.2, 0.6, 0.3, 1) both; }
+@keyframes fvBell { from { transform: scale(0.2); opacity: 1; } to { transform: scale(6); opacity: 0; } }
+
+/* Settings: the four to choose from, moving */
+.cx-fx-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); }
+.cx-fx-demo { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-3); background: transparent; border: 1px solid var(--border-color); color: var(--text-muted); font: inherit; text-align: center; cursor: pointer; }
+.cx-fx-demo:hover { border-color: var(--border-bright); }
+.cx-fx-demo.active { border-color: var(--text-main); color: var(--text-main); }
+.cx-fx-demo .fx { --fx: 72px; }
+.cx-fx-demo strong { font-size: var(--font-sm); }
+.cx-fx-demo small { font-size: var(--font-xs); line-height: 1.4; color: var(--text-dim); }

@@ -207,25 +207,6 @@ function replanStudyAfterFocus() {
     if (window.CortexStudy && typeof CortexStudy.replanAfterFocus === 'function') CortexStudy.replanAfterFocus(todayStr);
 }
 
-// audioCtx è condiviso: viene creato una sola volta in js/core/audio.js
-function focusSoundOn() {
-    return typeof getPref !== 'function' || getPref('focusSound') !== false;
-}
-
-function playBeep(frequency, duration) {
-    if (!focusSoundOn()) return;
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    const oscillator = audioCtx.createOscillator();
-    const gainNode = audioCtx.createGain();
-    oscillator.type = 'sine';
-    oscillator.frequency.setValueAtTime(frequency, audioCtx.currentTime);
-    gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
-    oscillator.connect(gainNode);
-    gainNode.connect(audioCtx.destination);
-    oscillator.start();
-    oscillator.stop(audioCtx.currentTime + duration);
-}
-
 // Restituisce i minuti reali di una task (0 se è una routine Check-Only o Medicina)
 function getTaskDurationMinutes(t, dateStr = selectedDateStr) {
     if (!t || t.type === 'medicine' || t.noTimer) return 0;
@@ -715,10 +696,9 @@ function syncFocusViewState() {
     if (inlineWrap) inlineWrap.style.display = showStrip ? 'flex' : 'none';
     if (progTrack) progTrack.style.display = showStrip ? 'block' : 'none';
 
-    if (overlay) {
-        overlay.classList.remove('widget-mode');
-        overlay.style.display = isActive && isFullscreenFocusOpen ? 'flex' : 'none';
-    }
+    if (overlay) overlay.style.display = isActive && isFullscreenFocusOpen ? 'flex' : 'none';
+    // what moves in place of the number, in full screen and on Today (js/modules/focus-view.js)
+    if (window.CortexFocusView) CortexFocusView.sync();
 }
 
 // Checked on every tick: switching section or tile shows/hides the strip without each view having to say so
@@ -740,18 +720,6 @@ function toggleWidgetMode() {
     isFullscreenFocusOpen = false;
     syncFocusViewState();
     updatePomodoroDisplay();
-}
-
-function resetWidgetMode() {
-    isFullscreenFocusOpen = false;
-    const overlay = document.getElementById('pomodoroOverlay');
-    if (overlay) {
-        overlay.classList.remove('widget-mode');
-        overlay.style.top = '0';
-        overlay.style.left = '0';
-        overlay.style.right = '0';
-        overlay.style.bottom = '0';
-    }
 }
 
 // opts.startAt: when the phase began (the end of the previous one), so every device
@@ -816,7 +784,6 @@ function renderFocusPhaseChrome(phase, opts = {}) {
         const catPrefix = phase.category ? `[${phase.category}] ` : '';
         if (titleEl) titleEl.innerText = `${catPrefix}${phase.title}`;
         if (circle) circle.setAttribute('stroke', activeColor);
-        if (opts.beep) playBeep(800, 0.2);
     } else {
         if (titleEl) titleEl.innerText = 'BREAK TIME';
         if (circle) circle.setAttribute('stroke', '#666666');
@@ -842,12 +809,19 @@ function renderFocusPhaseChrome(phase, opts = {}) {
     if (hdrProgBar) {
         hdrProgBar.style.background = activeColor;
     }
+    if (window.CortexFocusView) CortexFocusView.sync();
 }
 
+let shownPomodoroTime = '';
 function updatePomodoroDisplay() {
     const m = Math.floor(Math.abs(timeRemaining) / 60).toString().padStart(2, '0');
     const s = (Math.abs(timeRemaining) % 60).toString().padStart(2, '0');
     const formattedTime = `${timeRemaining < 0 ? '-' : ''}${m}:${s}`;
+
+    // the timer looks four times a second: nothing is redrawn until the second (or the length) changes
+    const key = `${formattedTime}|${totalPhaseTime}`;
+    if (key === shownPomodoroTime) return;
+    shownPomodoroTime = key;
 
     // 1. Testo Fullscreen
     const textEl = document.getElementById('pomodoro-time-text');
@@ -894,7 +868,6 @@ function runPomodoroTick() {
         if (!overdue) document.dispatchEvent(new CustomEvent('cortex:phase-end', { detail: { phase, next: focusPlaylist[currentPlaylistIndex + 1] || null } }));
 
         if (phase.type === 'task') {
-            if (window.sysAudio && focusSoundOn() && !overdue) window.sysAudio.playSweep(); // <-- SUONO SWEEP
             const endDate = typeof formatDate === 'function' ? formatDate(new Date(endedAt)) : todayStr;
             completeTaskPhase(phase, phase.duration, endDate, currentPlaylistIndex, endedAt);
             if (typeof renderTodayModule === 'function') renderTodayModule();
@@ -923,6 +896,7 @@ function togglePomodoroPause() {
 
     const hdrIcon = document.getElementById('header-focus-icon');
     if (hdrIcon) hdrIcon.innerHTML = focusStateIcon(isPomodoroPaused);
+    if (window.CortexFocusView) CortexFocusView.sync();
     if (!isPomodoroPaused) syncSessionBlocks();
     publishFocusSession();
 }
@@ -941,7 +915,6 @@ function stopPomodoro(opts = {}) {
     clearInterval(pomodoroInterval);
     focusPlaylist = [];
     isFullscreenFocusOpen = false;
-    resetWidgetMode();
     syncFocusViewState();
     
     // DISATTIVA LA ZENITH MODE

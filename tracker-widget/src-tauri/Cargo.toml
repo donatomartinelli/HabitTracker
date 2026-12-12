@@ -27,6 +27,6 @@ tauri-plugin-notification = "2"
 tauri-plugin-http = "2"
 
 
-# Keeps the glass window "active" for Windows, so its acrylic does not turn flat grey when you click elsewhere (src/lib.rs)
+# The window that shrinks into the HUD, and the one that keeps the glass window "active" for Windows, so its acrylic does not turn flat grey when you click elsewhere (src/lib.rs)
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

@@ -256,7 +256,7 @@
     }
 
     // ------------------------------------------------------------------
-    // Timeline blocks (Today, Day planner, study planner)
+    // The day's meals with their time (Today's card, the column beside the Day planner's timeline)
     // ------------------------------------------------------------------
     function getMealBlocks(date) {
         if (typeof isModuleEnabled === 'function' && !isModuleEnabled('diet')) return [];
@@ -280,22 +280,6 @@
                 foods: items
             };
         }).filter(Boolean).sort((a, b) => a.start - b.start);
-    }
-
-    // Day planner: draw meals as their own blocks (drag = move only that day)
-    function decorateDayCanvas(canvas, date, zoom, startHour) {
-        if (!canvas) return;
-        const px = (mins) => ((mins / 60) - startHour) * zoom;
-        getMealBlocks(date).forEach(m => {
-            const el = document.createElement('div');
-            el.className = `meal-block ${m.status ? 'is-' + m.status : ''}`;
-            el.style.top = `${px(m.start)}px`;
-            el.style.height = `${Math.max(14, px(m.end) - px(m.start))}px`;
-            el.title = `${fmt(m.start)} ${m.title}: ${m.summary}`;
-            el.innerHTML = `<span class="meal-block-t"><b>${esc(fmt(m.start))} ${esc(m.title)}</b> <span class="meal-block-s">${esc(m.summary)}</span></span><span class="meal-block-k">${m.status === 'eaten' ? '✓ ' : m.status === 'partial' ? '◐ ' : ''}${num(m.kcal)} kcal</span>`;
-            el.addEventListener('click', (e) => { e.stopPropagation(); openMealSheet(date, m.id); });
-            canvas.appendChild(el);
-        });
     }
 
     // ------------------------------------------------------------------
@@ -879,7 +863,7 @@
     ensureMealMeta();
 
     window.CortexMeals = {
-        getMealBlocks, decorateDayCanvas, openMealSheet, markEatenAsPlanned, skipMeal, toggleFood, dayTotals,
+        getMealBlocks, openMealSheet, markEatenAsPlanned, skipMeal, toggleFood, dayTotals,
         renderToday, renderFoods, renderWeight, renderTodayCard, bindTodayCard,
         weightCardHtml, bindWeight, logWeight, parseItems, macrosOfItems
     };

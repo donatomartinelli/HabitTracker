@@ -11,7 +11,7 @@
 // so every module keeps working unchanged.
 
 const NAV_SECTIONS = {
-    today:  { label: 'Today',  tabs: [{ key: 'today', label: 'Overview' }, { key: 'tasks', label: 'Tasks' }, { key: 'voice', label: 'Voice' }, { key: 'review', label: 'Weekly review' }] },
+    today:  { label: 'Today',  tabs: [{ key: 'today', label: 'Overview' }, { key: 'tasks', label: 'Tasks' }, { key: 'review', label: 'Weekly review' }] },
     plan:   { label: 'Plan',   tabs: [{ key: 'plan', label: 'Day' }, { key: 'planner', label: 'Week' }, { key: 'calendar', label: 'Calendar' }] },
     notes:  { label: 'Notes',  tabs: [{ key: 'notes', label: 'Notes' }] },
     study:  { label: 'Study',  tabs: [{ key: 'uni', label: 'University' }, { key: 'math', label: 'Math' }, { key: 'reading', label: 'Reading' }] },
@@ -48,11 +48,10 @@ function shortModuleName(key) {
 // ------------------------------------------------------------------
 const MODULES_KEY = 'cortex_modules';
 const OPTIONAL_MODULES = [
-    { key: 'voice', section: 'today', label: 'Voice notes', desc: 'Record, Cortex transcribes and proposes tasks, events, expenses to add' },
     { key: 'plan', section: 'plan', label: 'Day plan', desc: 'Timeline of your day with fixed blocks and routines' },
     { key: 'planner', section: 'plan', label: 'Week planner', desc: 'Seven days side by side, with ghost layers' },
     { key: 'calendar', section: 'plan', label: 'Calendar', desc: 'Month grid and events' },
-    { key: 'notes', section: 'notes', label: 'Notes', desc: 'Folders, quick capture, voice notes' },
+    { key: 'notes', section: 'notes', label: 'Notes', desc: 'Folders, quick capture, links between notes' },
     { key: 'uni', section: 'study', label: 'University', desc: 'Exams, credits, exam dates, study pace' },
     { key: 'math', section: 'study', label: 'Math practice', desc: 'Problem sets and mental math drills' },
     { key: 'reading', section: 'study', label: 'Reading', desc: 'The book you are reading, pages per night, reading goals' },
@@ -63,12 +62,10 @@ const OPTIONAL_MODULES = [
 ];
 // Labs: personal or advanced integrations, off by default for new users
 const LAB_MODULES = [
-    { key: 'lab_sony', label: 'Voice recorder import', desc: 'Desktop app: imports recordings from a Sony voice recorder and transcribes them with your AI key' },
     { key: 'lab_bridge', label: 'Calendar and bank email bridge', desc: 'Google Apps Script bridge: Google/Apple calendars and bank notification emails' }
 ];
 function labAutoDefault(key) {
     try {
-        if (key === 'lab_sony') return (typeof processedAudioFiles !== 'undefined' && processedAudioFiles.length > 0) || Boolean(cortexStore.getItem('tracker_sony_archive_dir'));
         if (key === 'lab_bridge') return Boolean(cortexStore.getItem('cortex_bridge_url'));
     } catch (e) { /* ignore */ }
     return false;
@@ -78,7 +75,6 @@ function isLabEnabled(key) {
     return labAutoDefault(key);
 }
 function applyLabClasses() {
-    document.body.classList.toggle('lab-sony-off', !isLabEnabled('lab_sony'));
     document.body.classList.toggle('lab-bridge-off', !isLabEnabled('lab_bridge'));
 }
 window.isLabEnabled = isLabEnabled;
@@ -265,13 +261,13 @@ function navigateToSection(secKey, tabKey = null) {
     closeMoreSheet();
     const content = document.getElementById('app-content-wrapper');
     if (content) content.scrollTop = 0;
-    // a new section comes in with a short fade (Today's cards one after another): not on every redraw
+    // a new section comes in with a short fade: not on every redraw
     if (changed && content && window.CortexMotion && !CortexMotion.reduced()) {
         content.classList.remove('cx-enter');
         void content.offsetWidth;
         content.classList.add('cx-enter');
         clearTimeout(content._enterT);
-        content._enterT = setTimeout(() => content.classList.remove('cx-enter'), 700);
+        content._enterT = setTimeout(() => content.classList.remove('cx-enter'), 160);
     }
 }
 
@@ -401,6 +397,21 @@ function renderNavChrome() {
     renderBottomBar();
 }
 
+// With the mouse a section opens as you press, not when you let go: about a tenth of a second sooner.
+// Touch keeps the click (a press may be the start of a scroll), and so does the keyboard.
+function onPress(el, fn) {
+    let pressed = 0;
+    el.addEventListener('pointerdown', (e) => {
+        if (e.pointerType !== 'mouse' || e.button !== 0 || e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return;
+        pressed = Date.now();
+        fn();
+    });
+    el.addEventListener('click', () => {
+        if (pressed && Date.now() - pressed < 1500) { pressed = 0; return; }
+        fn();
+    });
+}
+
 function renderRail() {
     const rail = document.getElementById('app-rail');
     if (!rail) return;
@@ -424,7 +435,7 @@ function renderRail() {
             <button type="button" class="rail-item rail-quiet" data-account title="Sign in and sync your devices">Account</button>
             <button type="button" class="rail-item rail-quiet" data-help title="Everything Cortex does (?)">Help</button>
         </div>`;
-    rail.querySelectorAll('[data-sec]').forEach(b => b.addEventListener('click', () => navigateToSection(b.dataset.sec)));
+    rail.querySelectorAll('[data-sec]').forEach(b => onPress(b, () => navigateToSection(b.dataset.sec)));
     rail.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => openSavedView(b.dataset.preset)));
     rail.querySelector('[data-modules]')?.addEventListener('click', openModulesPanel);
     rail.querySelector('[data-account]')?.addEventListener('click', () => { if (typeof openAccountPanel === 'function') openAccountPanel(); });
@@ -490,7 +501,7 @@ function renderSectionTabs() {
         ${subChips}
         ${canCompose ? `<button type="button" class="section-compose ${editing ? 'active' : ''}" data-edit-layout title="Arrange this tab: add, move and resize its panes (E)">${editing ? 'Done' : 'Edit'}</button>` : ''}`;
     bar.querySelector('[data-edit-layout]')?.addEventListener('click', () => { if (typeof toggleLayoutEditMode === 'function') toggleLayoutEditMode(); renderSectionTabs(); });
-    bar.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => navigateToSection(navState.section, b.dataset.tab)));
+    bar.querySelectorAll('[data-tab]').forEach(b => onPress(b, () => navigateToSection(navState.section, b.dataset.tab)));
     bar.querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click', () => navigateToSub(b.dataset.sub)));
 }
 
@@ -534,7 +545,7 @@ function toggleMoreSheet() {
     if (!sheet.hidden) { closeMoreSheet(); return; }
     const item = (attrs, label, hint = '') =>
         `<button type="button" class="more-item" ${attrs}><span>${label}</span>${hint ? `<span class="dim">${hint}</span>` : ''}</button>`;
-    const hints = { plan: 'Day · week · calendar', notes: 'Folders · voice notes', study: 'University · math · reading', money: 'Balance · bills', health: 'Gym · diet · streak' };
+    const hints = { plan: 'Day · week · calendar', notes: 'Folders · graph', study: 'University · math · reading', money: 'Balance · bills', health: 'Gym · diet · streak' };
     const inMore = visibleSections().filter(k => k !== 'today').slice(2);
     sheet.innerHTML = `
         <div class="more-panel" role="dialog" aria-label="More">
@@ -544,7 +555,6 @@ function toggleMoreSheet() {
             ${item('data-act="modules"', 'Modules', 'Choose what you use')}
             ${item('data-act="views"', 'Saved views', 'Your tile layouts')}
             ${item('data-act="note"', 'Quick note')}
-            ${item('data-act="rec"', 'Record voice note')}
             ${item('data-act="settings"', 'Settings')}
             ${item('data-act="help"', 'Help', 'Everything Cortex does')}
         </div>`;
@@ -553,7 +563,6 @@ function toggleMoreSheet() {
     const acts = {
         views: () => navigateToTiles(),
         note: () => { closeMoreSheet(); if (typeof openQuickNoteModal === 'function') openQuickNoteModal(); },
-        rec: () => { closeMoreSheet(); if (typeof toggleLiveMicRecording === 'function') toggleLiveMicRecording(); },
         settings: () => { closeMoreSheet(); if (typeof openSettingsModal === 'function') openSettingsModal(); },
         help: () => { closeMoreSheet(); if (typeof openShortcutsHelp === 'function') openShortcutsHelp(); },
         modules: () => openModulesPanel(),

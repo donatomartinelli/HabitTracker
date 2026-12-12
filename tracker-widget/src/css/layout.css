@@ -351,7 +351,6 @@ body.terminal-open .app-header,
     position: fixed;
     inset: 0;
     background: rgba(0, 0, 0, 0.82);
-    backdrop-filter: blur(6px);
     z-index: 2500;
 }
 
@@ -562,7 +561,6 @@ body.layout-edit-mode .layout {
     height: 100%;
     padding-top: 56px;
     background-color: transparent;
-    backdrop-filter: blur(8px);
     display: flex;
     overflow: hidden;
     position: relative;
@@ -707,7 +705,6 @@ body.layout-edit-mode .quadrant-title-static {
     z-index: 4000;
     border: 2px solid var(--text-main);
     background: rgba(255, 255, 255, 0.12);
-    backdrop-filter: blur(2px);
     transition: top 0.05s ease, left 0.05s ease, width 0.05s ease, height 0.05s ease;
     align-items: center;
     justify-content: center;
@@ -838,7 +835,6 @@ body.layout-edit-mode .quadrant-title-static {
     justify-content: center;
     align-items: center;
     z-index: 1000;
-    backdrop-filter: blur(4px);
 }
 
 .modal-content {
@@ -1013,6 +1009,16 @@ body.hud-mode:not(.hud-temp-expanded) .tauri-drag-bar {
 body.hud-mode:not(.hud-temp-expanded) #hud-tactical-pod {
     display: flex !important;
 }
+
+/* The app turning into the HUD, and back (H, js/core/workspace.js): the cards keep the size they will
+   have (--hud-w) while the window moves around them, so nothing is laid out again on the way */
+body.hud-morph #hud-tactical-pod { display: flex !important; position: fixed; inset: 0; animation: cxFade 130ms ease both; }
+body.hud-morph #hud-tactical-pod > * { width: var(--hud-w, 338px); max-width: none; }
+body.hud-morph .hud-pod-body { overflow: hidden; }
+body.hud-morph:not(.hud-mode) :is(.app-header, #app-content-wrapper, .app-rail, .section-tabs, .tauri-drag-bar, .focus-strip) { opacity: 0; transition: opacity 90ms linear; }
+body.hud-mode.hud-morph.hud-out #hud-tactical-pod { animation: hudLeave 330ms ease-in both; }
+@keyframes hudLeave { to { opacity: 0; } }
+body.hud-back :is(.app-header, #app-content-wrapper, .app-rail, .section-tabs) { animation: cxFade 150ms ease both; }
 
 .hud-pod-topbar {
     display: flex;
@@ -1496,7 +1502,8 @@ body.mobile-view-mode #module-plan .module-body-padded > div:last-child {
 
 body.mobile-view-mode #plan-mod-left-col {
     width: 100% !important;
-    max-height: 28dvh !important;
+    min-width: 0 !important;
+    max-height: 30dvh !important;
     border-right: none !important;
     border-bottom: 1px solid var(--border-bright) !important;
     padding: 0 0 8px 0 !important;

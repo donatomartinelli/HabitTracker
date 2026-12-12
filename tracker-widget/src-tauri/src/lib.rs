@@ -1,201 +1,3 @@
-use serde::Serialize;
-use std::collections::HashSet;
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
-
-#[derive(Serialize)]
-pub struct SonyTransferredAudio {
-    pub name: String,
-    pub size: u64,
-    pub last_modified_ms: u64,
-    pub saved_path: String,
-    pub base64_data: String,
-}
-
-fn encode_base64_std(bytes: &[u8]) -> String {
-    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity((bytes.len() + 2) / 3 * 4);
-    for chunk in bytes.chunks(3) {
-        let b0 = chunk[0] as u32;
-        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
-        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
-        let triple = (b0 << 16) | (b1 << 8) | b2;
-
-        out.push(TABLE[((triple >> 18) & 0x3F) as usize] as char);
-        out.push(TABLE[((triple >> 12) & 0x3F) as usize] as char);
-        if chunk.len() > 1 {
-            out.push(TABLE[((triple >> 6) & 0x3F) as usize] as char);
-        } else {
-            out.push('=');
-        }
-        if chunk.len() > 2 {
-            out.push(TABLE[(triple & 0x3F) as usize] as char);
-        } else {
-            out.push('=');
-        }
-    }
-    out
-}
-
-fn is_audio_extension(path: &Path) -> bool {
-    if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
-        matches!(
-            ext.to_ascii_lowercase().as_str(),
-            "mp3" | "wav" | "m4a" | "ogg" | "aac" | "flac" | "webm"
-        )
-    } else {
-        false
-    }
-}
-
-#[tauri::command]
-fn poll_and_move_sony_audio(
-    custom_archive_dir: Option<String>,
-    processed_signatures: Vec<String>,
-    include_pending_archive: bool,
-) -> Result<Vec<SonyTransferredAudio>, String> {
-    let default_archive = r"C:\Users\donat\Desktop\Progetti\SonyArchive";
-    let archive_path = match custom_archive_dir {
-        Some(ref s) if !s.trim().is_empty() => PathBuf::from(s.trim()),
-        _ => PathBuf::from(default_archive),
-    };
-
-    let _ = fs::create_dir_all(&archive_path);
-    let mut newly_moved_paths: Vec<PathBuf> = Vec::new();
-
-    // 1. Scansiona le unità rimovibili (D: .. Z:) cercando VOICE\A
-    for drive_letter in b'D'..=b'Z' {
-        let drive_char = drive_letter as char;
-        let voice_a_dir = PathBuf::from(format!(r"{}:\VOICE\A", drive_char));
-
-        if !voice_a_dir.exists() || !voice_a_dir.is_dir() {
-            continue;
-        }
-
-        let entries = match fs::read_dir(&voice_a_dir) {
-            Ok(rd) => rd,
-            Err(_) => continue,
-        };
-
-        let mut usb_files: Vec<PathBuf> = entries
-            .filter_map(|e| e.ok().map(|de| de.path()))
-            .filter(|p| p.is_file() && is_audio_extension(p))
-            .collect();
-
-        usb_files.sort_by_key(|p| fs::metadata(p).and_then(|m| m.modified()).unwrap_or(UNIX_EPOCH));
-
-        for src_path in usb_files {
-            let file_name = match src_path.file_name().and_then(|n| n.to_str()) {
-                Some(n) => n.to_string(),
-                None => continue,
-            };
-
-            let meta = match fs::metadata(&src_path) {
-                Ok(m) => m,
-                Err(_) => continue,
-            };
-            let src_size = meta.len();
-            if src_size == 0 {
-                continue;
-            }
-
-            let mut dest_path = archive_path.join(&file_name);
-            if dest_path.exists() {
-                let same_size = fs::metadata(&dest_path).map(|m| m.len() == src_size).unwrap_or(false);
-                if !same_size {
-                    let last_mod = meta
-                        .modified()
-                        .ok()
-                        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                        .map(|d| d.as_millis() as u64)
-                        .unwrap_or(0);
-                    let stem = src_path.file_stem().and_then(|s| s.to_str()).unwrap_or("audio");
-                    let ext = src_path.extension().and_then(|e| e.to_str()).unwrap_or("mp3");
-                    dest_path = archive_path.join(format!("{}_{}.{}", stem, last_mod, ext));
-                }
-            }
-
-            if fs::copy(&src_path, &dest_path).is_ok() {
-                let copy_verified = fs::metadata(&dest_path)
-                    .map(|dm| dm.len() == src_size)
-                    .unwrap_or(false);
-
-                if copy_verified {
-                    let _ = fs::remove_file(&src_path);
-                    newly_moved_paths.push(dest_path);
-                }
-            }
-        }
-    }
-
-    // 2. Se abbiamo appena spostato file da USB oppure l'utente ha premuto [SYNC SONY],
-    //    raccoglie da SonyArchive tutti i file non ancora trascritti.
-    if newly_moved_paths.is_empty() && !include_pending_archive {
-        return Ok(Vec::new());
-    }
-
-    let processed_set: HashSet<String> = processed_signatures.into_iter().collect();
-
-    let candidate_paths: Vec<PathBuf> = if include_pending_archive {
-        match fs::read_dir(&archive_path) {
-            Ok(rd) => {
-                let mut all: Vec<PathBuf> = rd
-                    .filter_map(|e| e.ok().map(|de| de.path()))
-                    .filter(|p| p.is_file() && is_audio_extension(p))
-                    .collect();
-                all.sort_by_key(|p| fs::metadata(p).and_then(|m| m.modified()).unwrap_or(UNIX_EPOCH));
-                all
-            }
-            Err(_) => newly_moved_paths,
-        }
-    } else {
-        newly_moved_paths
-    };
-
-    let mut result = Vec::new();
-
-    for path in candidate_paths {
-        let file_name = match path.file_name().and_then(|n| n.to_str()) {
-            Some(n) => n.to_string(),
-            None => continue,
-        };
-        let meta = match fs::metadata(&path) {
-            Ok(m) => m,
-            Err(_) => continue,
-        };
-        let size = meta.len();
-        if size == 0 {
-            continue;
-        }
-        let last_modified_ms = meta
-            .modified()
-            .ok()
-            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-            .map(|d| d.as_millis() as u64)
-            .unwrap_or(0);
-
-        let sig_full = format!("{}_{}_{}", file_name, size, last_modified_ms);
-        let sig_name_size = format!("{}_{}", file_name, size);
-
-        if processed_set.contains(&sig_full) || processed_set.contains(&sig_name_size) {
-            continue;
-        }
-
-        if let Ok(bytes) = fs::read(&path) {
-            result.push(SonyTransferredAudio {
-                name: file_name,
-                size,
-                last_modified_ms,
-                saved_path: path.to_string_lossy().to_string(),
-                base64_data: encode_base64_std(&bytes),
-            });
-        }
-    }
-
-    Ok(result)
-}
-
 // Windows 11 paints a window's acrylic only while the window is active: as soon as you click
 // another app it becomes a flat grey, so the glass HUD looked opaque most of the time. The window
 // is told it is always active (WM_NCACTIVATE with TRUE); it has no title bar, so nothing else changes.
@@ -217,6 +19,203 @@ mod glass {
             let _ = SetWindowSubclass(hwnd, Some(keep_active), 0xC0A7, 0);
         }
     }
+}
+
+// THE WINDOW THAT GLIDES (the HUD, js/core/workspace.js): from the whole app to the small window and
+// back in one continuous movement. Position and size change together, once per frame of the screen;
+// from the page they would be two separate calls, and you would see the jumps.
+#[cfg(windows)]
+mod glide {
+    use serde::Serialize;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+    use windows::Win32::Foundation::{HWND, POINT, RECT};
+    use windows::Win32::Graphics::Dwm::{DwmFlush, DwmSetWindowAttribute, DWMWA_TRANSITIONS_FORCEDISABLED};
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, HMONITOR, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+    use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetClientRect, GetWindowPlacement, GetWindowRect, IsZoomed, SetWindowPlacement, SetWindowPos, ShowWindow, SWP_NOACTIVATE, SWP_NOOWNERZORDER,
+        SWP_NOZORDER, SW_SHOWMAXIMIZED, SW_SHOWNORMAL, WINDOWPLACEMENT,
+    };
+
+    static RUN: AtomicU64 = AtomicU64::new(0);                // a new glide takes over the one before
+    static NORMAL: Mutex<Option<[i32; 4]>> = Mutex::new(None); // where a maximized window goes when restored
+
+    // The outer frame of the window, in real pixels
+    #[derive(Serialize, Clone, Copy)]
+    pub struct Frame {
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32,
+        maximized: bool,
+    }
+
+    fn frame(hwnd: HWND) -> Result<Frame, String> {
+        let mut r = RECT::default();
+        unsafe { GetWindowRect(hwnd, &mut r) }.map_err(|e| e.to_string())?;
+        Ok(Frame { x: r.left, y: r.top, width: r.right - r.left, height: r.bottom - r.top, maximized: unsafe { IsZoomed(hwnd) }.as_bool() })
+    }
+
+    fn monitor(m: HMONITOR) -> (RECT, f64) {
+        let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        let (mut dx, mut dy) = (96u32, 96u32);
+        unsafe {
+            let _ = GetMonitorInfoW(m, &mut info);
+            let _ = GetDpiForMonitor(m, MDT_EFFECTIVE_DPI, &mut dx, &mut dy);
+        }
+        (info.rcWork, dx as f64 / 96.0)
+    }
+
+    // Windows' own animation for maximize and restore would play on top of this one
+    fn transitions(hwnd: HWND, on: bool) {
+        let off: i32 = if on { 0 } else { 1 };
+        unsafe {
+            let _ = DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, &off as *const i32 as *const _, 4);
+        }
+    }
+
+    fn placement(hwnd: HWND) -> WINDOWPLACEMENT {
+        let mut wp = WINDOWPLACEMENT { length: std::mem::size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+        unsafe {
+            let _ = GetWindowPlacement(hwnd, &mut wp);
+        }
+        wp
+    }
+
+    fn put(hwnd: HWND, f: &Frame) {
+        unsafe {
+            let _ = SetWindowPos(hwnd, None, f.x, f.y, f.width, f.height, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        }
+    }
+
+    pub struct Goal {
+        pub width: f64,
+        pub height: f64,
+        pub physical: bool,
+        pub x: Option<i32>,
+        pub y: Option<i32>,
+        pub corner: bool,
+        pub ms: u64,
+        pub maximize: bool,
+    }
+
+    pub fn run(raw: isize, goal: Goal) -> Result<Frame, String> {
+        let hwnd = HWND(raw as *mut _);
+        let id = RUN.fetch_add(1, Ordering::SeqCst) + 1;
+        let before = frame(hwnd)?;
+
+        // a maximized window becomes a normal one exactly where it is
+        if before.maximized {
+            transitions(hwnd, false);
+            let mut wp = placement(hwnd);
+            let n = wp.rcNormalPosition;
+            *NORMAL.lock().unwrap() = Some([n.left, n.top, n.right, n.bottom]);
+            wp.showCmd = SW_SHOWNORMAL.0 as u32;
+            wp.rcNormalPosition = RECT { left: before.x, top: before.y, right: before.x + before.width, bottom: before.y + before.height };
+            unsafe {
+                let _ = SetWindowPlacement(hwnd, &wp);
+            }
+            put(hwnd, &before);
+        }
+
+        // where it goes: sizes from the page are for the content, in its own units
+        let place = match (goal.x, goal.y) {
+            (Some(x), Some(y)) => Some((x, y)),
+            _ => None,
+        };
+        let (area, scale) = monitor(unsafe {
+            match place {
+                Some((x, y)) => MonitorFromPoint(POINT { x: x + 20, y: y + 20 }, MONITOR_DEFAULTTONEAREST),
+                None => MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST),
+            }
+        });
+        let mut to = Frame { x: before.x, y: before.y, width: goal.width.round() as i32, height: goal.height.round() as i32, maximized: false };
+        if !goal.physical {
+            let mut c = RECT::default();
+            unsafe {
+                let _ = GetClientRect(hwnd, &mut c);
+            }
+            to.width = (goal.width * scale).round() as i32 + (before.width - (c.right - c.left)).max(0);
+            to.height = (goal.height * scale).round() as i32 + (before.height - (c.bottom - c.top)).max(0);
+        }
+        if let Some((x, y)) = place {
+            to.x = x;
+            to.y = y;
+        } else if goal.corner {
+            let m = (24.0 * scale).round() as i32;
+            to.x = area.right - to.width - m;
+            to.y = area.top + m;
+        }
+        if !goal.physical {
+            // all of it stays on the screen
+            let m = (8.0 * scale).round() as i32;
+            to.x = to.x.min(area.right - to.width - m).max(area.left);
+            to.y = to.y.min(area.bottom - to.height - m).max(area.top);
+        }
+
+        let start = Instant::now();
+        let total = goal.ms.max(1) as f64;
+        loop {
+            if RUN.load(Ordering::SeqCst) != id {
+                return Ok(before);
+            }
+            let t = (start.elapsed().as_secs_f64() * 1000.0 / total).min(1.0);
+            // a soft start, then it settles slowly
+            let s = 1.0 - (1.0 - t.powf(1.6)).powi(3);
+            let mix = |a: i32, b: i32| (a as f64 + (b - a) as f64 * s).round() as i32;
+            put(hwnd, &Frame { x: mix(before.x, to.x), y: mix(before.y, to.y), width: mix(before.width, to.width), height: mix(before.height, to.height), maximized: false });
+            if t >= 1.0 {
+                break;
+            }
+            let drawn = Instant::now();
+            unsafe {
+                let _ = DwmFlush();                          // until the screen has shown this frame
+            }
+            if drawn.elapsed() < Duration::from_millis(2) {
+                std::thread::sleep(Duration::from_millis(7));
+            }
+        }
+
+        if goal.maximize {
+            transitions(hwnd, false);
+            // maximized first, from where it is; then the place it restores to (all in one call, it would
+            // be seen there for a moment)
+            unsafe {
+                let _ = ShowWindow(hwnd, SW_SHOWMAXIMIZED);
+            }
+            let mut wp = placement(hwnd);
+            wp.showCmd = SW_SHOWMAXIMIZED.0 as u32;
+            if let Some(n) = *NORMAL.lock().unwrap() {
+                wp.rcNormalPosition = RECT { left: n[0], top: n[1], right: n[2], bottom: n[3] };
+            }
+            unsafe {
+                let _ = SetWindowPlacement(hwnd, &wp);
+            }
+        }
+        transitions(hwnd, true);
+        Ok(before)
+    }
+}
+
+// width, height: the content in page pixels, or (physical) the whole window in real pixels.
+// x, y in real pixels; without them the window stays where it is, or goes to the top right corner.
+// Answers with the frame the window had before, to go back to it.
+#[cfg(windows)]
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn glide_window(window: tauri::WebviewWindow, width: f64, height: f64, physical: bool, x: Option<i32>, y: Option<i32>, corner: bool, ms: u64, maximize: bool) -> Result<glide::Frame, String> {
+    let raw = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+    let goal = glide::Goal { width, height, physical, x, y, corner, ms, maximize };
+    tauri::async_runtime::spawn_blocking(move || glide::run(raw, goal)).await.map_err(|e| e.to_string())?
+}
+
+// Elsewhere the page moves the window itself
+#[cfg(not(windows))]
+#[tauri::command]
+async fn glide_window() -> Result<(), String> {
+    Err("not on this system".into())
 }
 
 // BANK (Money → Connect your bank, js/core/bank.js): Cortex reads your bank through Enable Banking (PSD2).
@@ -428,14 +427,14 @@ pub fn run() {
         // api.enablebanking.com and *.icloud.com are allowed (capabilities/default.json)
         .plugin(tauri_plugin_http::init())
         .invoke_handler(tauri::generate_handler![
-            poll_and_move_sony_audio,
             bank::bank_key_load,
             bank::bank_key_import,
             bank::bank_key_forget,
             bank::bank_auth_window,
             apple::apple_cred_load,
             apple::apple_cred_save,
-            apple::apple_cred_forget
+            apple::apple_cred_forget,
+            glide_window
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

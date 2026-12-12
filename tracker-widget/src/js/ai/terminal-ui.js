@@ -617,7 +617,7 @@ document.addEventListener('keydown', (e) => {
 
     const anyModalOpen = Array.from(document.querySelectorAll('.modal-overlay')).some(m => m.style.display === 'flex');
     const pomoOverlay = document.getElementById('pomodoroOverlay');
-    const fullPomoOpen = pomoOverlay && pomoOverlay.style.display === 'flex' && !pomoOverlay.classList.contains('widget-mode');
+    const fullPomoOpen = pomoOverlay && pomoOverlay.style.display === 'flex';
     if (anyModalOpen || fullPomoOpen || e.ctrlKey || e.altKey || e.metaKey) return;
 
     switch (e.key) {

@@ -6,7 +6,7 @@
 // Cortex (another window in front, the app minimised, the tab hidden). Desktop app: Windows
 // notifications (tauri-plugin-notification). Browser / phone: the browser's notifications, once
 // you allow them in Settings → Focus & study. They fire while Cortex is open (no push server).
-// The switch is per device (prefs 'notify').
+// Always silent: Cortex makes no sound. The switch is per device (prefs 'notify').
 
 (function () {
     'use strict';
@@ -33,16 +33,16 @@
             try {
                 let ok = await T.notification.isPermissionGranted();
                 if (!ok) ok = (await T.notification.requestPermission()) === 'granted';
-                if (ok) { T.notification.sendNotification({ title, body }); return true; }
+                if (ok) { T.notification.sendNotification({ title, body, silent: true }); return true; }
             } catch (e) { console.warn('[reminders] desktop notification', e); }
             return false;
         }
         if (webState() !== 'granted') return false;
         try {
             const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
-            if (reg && reg.showNotification) { await reg.showNotification(title, { body, tag, renotify: true }); return true; }
+            if (reg && reg.showNotification) { await reg.showNotification(title, { body, tag, renotify: true, silent: true }); return true; }
         } catch (e) { /* fall back to a page notification */ }
-        try { new Notification(title, { body, tag }); return true; } catch (e) { return false; }
+        try { new Notification(title, { body, tag, silent: true }); return true; } catch (e) { return false; }
     }
 
     function remind(title, body, tag) {
@@ -100,9 +100,7 @@
             try { await Notification.requestPermission(); } catch (e) { /* old browsers */ }
             return webState();
         },
-        test: () => system('Cortex', 'Notifications are on: this is how a reminder looks.', 'test'),
-        // others (js/modules/voice.js): a notification if they are on for this device
-        notify: (title, body, tag) => (enabled() ? system(title, body, tag) : Promise.resolve(false))
+        test: () => system('Cortex', 'Notifications are on: this is how a reminder looks.', 'test')
     };
     window.addEventListener('DOMContentLoaded', () => {
         setTimeout(checkWindows, 5000);

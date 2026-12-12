@@ -7,8 +7,7 @@
 //   width / density     → content centred or full width; compact or comfortable rows
 //   todayCards          → which cards Today shows, in which order
 //   studyLenPicks / studySplitMemo → what study windows learn from your choices (session length, split)
-//   focusSound → a tone when a focus session ends
-//   backdrop            → the vector field behind the app, on/off and its settings (js/modules/backdrop.js)
+//   backdrop            → the moving background, on/off and its settings (js/modules/backdrop.js)
 //   theme               → the colours (terminal, amber, phosphor, ice, graphite, glass)
 //   transparent / glassLevel / glassBlur → desktop app: glass window on/off (T), how much tint it keeps,
 //                         and whether Windows blurs what is behind (acrylic) or it shows sharp
@@ -21,7 +20,7 @@
 
 const PREFS_KEY = 'cortex_prefs';
 const DEVICE_PREFS_KEY = 'cortex_prefs_device';
-const DEVICE_PREF_KEYS = ['theme', 'accent', 'width', 'density', 'transparent', 'glassLevel', 'glassBlur', 'backdrop', 'hudCards', 'hudCompact', 'notify'];
+const DEVICE_PREF_KEYS = ['theme', 'accent', 'width', 'density', 'transparent', 'glassLevel', 'glassBlur', 'backdrop', 'hudCards', 'hudCompact', 'notify', 'planMeals', 'planGhosts'];
 const pickPrefs = (obj, keys) => { const o = {}; keys.forEach(k => { if (obj && obj[k] !== undefined) o[k] = obj[k]; }); return o; };
 const omitPrefs = (obj, keys) => { const o = Object.assign({}, obj || {}); keys.forEach(k => delete o[k]); return o; };
 
@@ -40,7 +39,7 @@ const TODAY_CARD_DEFS = [
 // What the HUD (the small always-on-top window, H) can show: the same cards as Today
 const HUD_CARD_DEFS = [
     { key: 'now',      label: 'Timer / up next', desc: 'The running timer, or what comes next', def: true },
-    { key: 'timeline', label: 'Timeline',        desc: 'The next hours: sessions, events, meals', def: true },
+    { key: 'timeline', label: 'Timeline',        desc: 'The next hours: sessions and events', def: true },
     { key: 'study',    label: 'Study windows',   desc: 'Where and when you study today, with how far you are', def: false },
     { key: 'tasks',    label: 'Tasks',           desc: 'Everything active today, with its progress', def: true },
     { key: 'meals',    label: 'Meals',           desc: 'Eaten or not, one meal at a time', def: false },
@@ -77,7 +76,13 @@ const PREFS_DEFAULTS = {
     todayCards: TODAY_CARD_DEFS.map(c => ({ key: c.key, on: true })),
     studyLenPicks: {},          // session length (30/45/60) → how many times you picked it (js/modules/study.js)
     studySplitMemo: {},         // set of tasks → how you split the time last time
-    focusSound: true,
+    focusAnim: 'breath',        // focus mode: what moves instead of the countdown: breath | field | waves | orbit (js/modules/focus-view.js)
+    focusShowTime: false,       // focus mode in full screen: the countdown always there (false: a tap shows it for 3 s)
+    focusShowTimeHome: false,   // the same for Today's card and the strip under the header
+    focusBackdrop: true,        // focus mode in full screen: the moving background behind the animation
+    planMeals: true,            // Plan → Day: the column of the meals beside the timeline — per device
+    planGhosts: null,           // Plan → Day: the ghost layer chips, open or folded (null: folded on the phone) — per device
+    ghostKinds: ['study', 'transport', 'other'],   // the order of the kinds of ghost layers
     notify: true,               // reminders (study window soon, session done, break over): js/core/reminders.js — per device
     hudCards: HUD_CARD_DEFS.map(c => ({ key: c.key, on: c.def })),
     hudCompact: false,
@@ -85,7 +90,7 @@ const PREFS_DEFAULTS = {
     transparent: false,         // desktop app: glass window
     glassLevel: 0.35,           // how much of the theme's tint stays when transparent (0.1 – 0.9)
     glassBlur: true,            // true = Windows acrylic blurs what is behind; false = it shows sharp through the tint
-    backdrop: { on: false }     // the vector field behind the app (js/modules/backdrop.js fills in the rest)
+    backdrop: { on: false }     // the moving background (js/modules/backdrop.js fills in the rest)
 };
 
 // Where every timeline starts/ends, in decimal hours. planner.js and tasks.js read it.
@@ -136,6 +141,15 @@ function normalizePrefs(p) {
     if (!['centered', 'full'].includes(out.width)) out.width = PREFS_DEFAULTS.width;
     if (!['comfortable', 'compact'].includes(out.density)) out.density = PREFS_DEFAULTS.density;
     const plain = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.assign({}, v) : {});
+    if (!['breath', 'field', 'waves', 'orbit'].includes(out.focusAnim)) out.focusAnim = PREFS_DEFAULTS.focusAnim;
+    out.focusShowTime = out.focusShowTime === true;
+    out.focusShowTimeHome = out.focusShowTimeHome === true;
+    out.focusBackdrop = out.focusBackdrop !== false;
+    out.planMeals = out.planMeals !== false;
+    out.planGhosts = typeof out.planGhosts === 'boolean' ? out.planGhosts : null;
+    const kinds = ['study', 'transport', 'other'];
+    const picked = Array.isArray(out.ghostKinds) ? out.ghostKinds.filter((k, i, a) => kinds.includes(k) && a.indexOf(k) === i) : [];
+    out.ghostKinds = [...picked, ...kinds.filter(k => !picked.includes(k))];
     out.studyLenPicks = plain(out.studyLenPicks);
     out.studySplitMemo = plain(out.studySplitMemo);
     out.backdrop = plain(out.backdrop);

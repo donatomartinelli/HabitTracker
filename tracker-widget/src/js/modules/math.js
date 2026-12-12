@@ -249,6 +249,27 @@ let sessionStats = [];
 
 // Carica problems.json in cache se vuoto (assume che problems.json sia nella root Tauri)
 let mathProblemsLoading = false;
+
+// KaTeX draws the formulas: fetched the first time a problem is shown, not every time Cortex opens.
+// Offline the formulas stay as plain text.
+let formulasReady = null;
+function loadFormulas() {
+    if (formulasReady) return formulasReady;
+    const from = 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/';
+    const script = (file) => new Promise((ok, no) => {
+        const s = document.createElement('script');
+        s.src = from + file;
+        s.onload = ok;
+        s.onerror = no;
+        document.head.appendChild(s);
+    });
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = from + 'katex.min.css';
+    document.head.appendChild(css);
+    formulasReady = script('katex.min.js').then(() => script('contrib/auto-render.min.js')).catch(() => { formulasReady = null; });
+    return formulasReady;
+}
 async function fetchMathProblemsIfNeeded() {
     if (cachedMathProblems.length > 0 || mathProblemsLoading) return;
     mathProblemsLoading = true;
@@ -481,9 +502,12 @@ function renderMathModule() {
         const p = next.problem;
         root.querySelector('#mh-prob-bread').textContent = `[${next.mode}] ${p.course} > ${p.topic}`;
         root.querySelector('#mh-prob-statement').innerHTML = p.statement;
+        root.querySelector('#mh-prob-statement').dataset.id = p.id;
         
-        if (window.renderMathInElement) {
-            window.renderMathInElement(root.querySelector('#mh-prob-statement'), {
+        const at = root.querySelector('#mh-prob-statement');
+        loadFormulas().then(() => {
+            if (!window.renderMathInElement || !at.isConnected || at.dataset.id !== String(p.id)) return;      // offline, or already on the next one
+            window.renderMathInElement(at, {
                 delimiters: [
                     { left: '$$', right: '$$', display: true },
                     { left: '\\[', right: '\\]', display: true },
@@ -492,7 +516,7 @@ function renderMathModule() {
                 ],
                 throwOnError: false
             });
-        }
+        });
     };
 
     root.querySelector('#mh-btn-show-rate').onclick = () => {
