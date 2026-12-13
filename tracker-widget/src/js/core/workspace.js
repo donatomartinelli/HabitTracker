@@ -204,38 +204,6 @@ const dashboardModules = {
         render: () => { if (typeof renderMoneyAtomIncubator === 'function') renderMoneyAtomIncubator(); }
     },
 
-    // 9. STREAK & SUB-MODULES
-    'streak': {
-        name: 'Streak',
-        id: 'module-streak',
-        minW: () => 260,
-        minH: () => 180,
-        render: () => {
-            if (typeof renderTracker === 'function') renderTracker();
-            if (typeof renderFocusLedger === 'function') renderFocusLedger();
-        }
-    },
-    'streak_grid': {
-        name: 'Streak: Habits',
-        id: 'module-streak-grid',
-        minW: () => 250,
-        minH: () => 150,
-        render: () => {
-            if (typeof renderStreakAtomGrid === 'function') renderStreakAtomGrid();
-            else if (typeof renderTracker === 'function') renderTracker();
-        }
-    },
-    'streak_ledger': {
-        name: 'Streak: Focus',
-        id: 'module-streak-ledger',
-        minW: () => 250,
-        minH: () => 160,
-        render: () => {
-            if (typeof renderStreakAtomLedger === 'function') renderStreakAtomLedger();
-            else if (typeof renderFocusLedger === 'function') renderFocusLedger();
-        }
-    },
-
     // 10. UNIVERSITY & SUB-MODULES
     'uni': {
         name: 'University',
@@ -303,7 +271,7 @@ const dashboardModules = {
 };
 
 // Aggiungi 'math' in queste due liste
-const PRIMARY_MODULE_KEYS = ['calendar', 'tasks', 'notes', 'planner', 'plan', 'diet', 'gym', 'money', 'streak', 'uni', 'math', 'reading'];
+const PRIMARY_MODULE_KEYS = ['calendar', 'tasks', 'notes', 'planner', 'plan', 'diet', 'gym', 'money', 'uni', 'math', 'reading'];
 const ALL_MODULE_KEYS = Object.keys(dashboardModules); // Se math è in dashboardModules, viene pescato da qui.
 
 // Assicurati che math sia nel dizionario dei sotto-moduli
@@ -316,20 +284,14 @@ const MACRO_SUBMODULES_MAP = {
     'diet':     ['diet_today', 'diet_week'],
     'gym':      ['gym_today', 'gym_split'],
     'money':    ['m_summary', 'm_tx', 'm_analytics', 'm_vaults', 'm_chart', 'm_bills', 'm_incubator'],
-    'streak':   ['streak_grid', 'streak_ledger'],
     'uni':      ['uni_roadmap', 'uni_lectures', 'uni_appeals', 'uni_libretto'],
     'math':     ['math'],
     'reading':  ['reading']
 };
 
 let macroDefaultTrees = safeJsonParse(cortexStore.getItem('tracker_macro_default_trees'), {});
-let isLayoutEditMode = false;
+let isLayoutEditMode = false;      // the panes of a page are loose (js/core/arrange.js)
 
-let pointerDragCandidate = null;
-let isPointerDragging = false;
-let currentSnapAction = null;
-let dragGhostEl = null;
-let floatingDockPopoverEl = null;
 
 function saveMacroDefaultTrees() {
     if (typeof persistKeysMap === 'function') {
@@ -341,6 +303,7 @@ function saveMacroDefaultTrees() {
 
 // Restituisce l'albero di default per qualsiasi Macro-Modulo (con fallback automatico finché non unisci le Branch 2-4)
 function getMacroDefaultSubtree(macroKey) {
+    if (macroKey === 'today') return makePaneNode('today');     // Overview is a board of cards, not panes
     if (macroDefaultTrees[macroKey]) {
         return JSON.parse(JSON.stringify(macroDefaultTrees[macroKey]));
     }
@@ -373,12 +336,6 @@ function getMacroDefaultSubtree(macroKey) {
         }
         return makePaneNode('gym');
     }
-    if (macroKey === 'streak') {
-        if (typeof renderStreakAtomGrid === 'function') {
-            return makeSplitNode('col', 0.45, makePaneNode('streak_grid'), makePaneNode('streak_ledger'));
-        }
-        return makePaneNode('streak');
-    }
     if (macroKey === 'uni') {
         if (typeof renderUniAtomRoadmap === 'function') {
             return makePaneNode('uni_roadmap');
@@ -393,168 +350,6 @@ function getMacroDefaultSubtree(macroKey) {
     }
     return makePaneNode(macroKey);
 }
-
-function createDefaultMoneySubtree() {
-    return getMacroDefaultSubtree('money');
-}
-
-function saveCurrentAsMacroDefault(macroKey) {
-    const allowedSubs = [macroKey, ...(MACRO_SUBMODULES_MAP[macroKey] || [])];
-    if (!layoutTree) return;
-
-    const filterSubtreeByMacro = (node) => {
-        if (!node) return null;
-        if (node.type === 'pane') {
-            return allowedSubs.includes(node.module) ? JSON.parse(JSON.stringify(node)) : null;
-        }
-        if (node.type === 'split' && Array.isArray(node.children)) {
-            const c0 = filterSubtreeByMacro(node.children[0]);
-            const c1 = filterSubtreeByMacro(node.children[1]);
-            if (!c0 && !c1) return null;
-            if (!c0) return c1;
-            if (!c1) return c0;
-            return {
-                id: 'split_' + Math.random().toString(36).slice(2, 9),
-                type: 'split',
-                dir: node.dir,
-                ratio: node.ratio,
-                children: [c0, c1]
-            };
-        }
-        return null;
-    };
-
-    const extracted = filterSubtreeByMacro(layoutTree);
-    if (!extracted) {
-        if (typeof showToast === 'function') {
-            showToast(`[DEFAULT] Mount ${dashboardModules[macroKey].name} on screen first`);
-        }
-        return;
-    }
-
-    macroDefaultTrees[macroKey] = extracted;
-    saveMacroDefaultTrees();
-    if (typeof showToast === 'function') {
-        showToast(`[★ DEFAULT SAVED] ${dashboardModules[macroKey].name}`);
-    }
-}
-
-// Pop-up hover per vedere i moduli che compongono una Saved View senza testo fisso
-function showPresetModulesHoverPopup(e, presetName, modulesListStr) {
-    const tooltip = document.getElementById('planner-tooltip');
-    if (!tooltip) return;
-    tooltip.innerHTML = `<strong class="u-block u-main" style="margin-bottom:2px;">${escapeHtml(presetName)}</strong><span class="u-muted">${escapeHtml(modulesListStr)}</span>`;
-    tooltip.style.display = 'block';
-    tooltip.style.left = (e.clientX + 14) + 'px';
-    tooltip.style.top = (e.clientY + 14) + 'px';
-}
-
-function movePresetModulesHoverPopup(e) {
-    const tooltip = document.getElementById('planner-tooltip');
-    if (tooltip && tooltip.style.display === 'block') {
-        tooltip.style.left = (e.clientX + 14) + 'px';
-        tooltip.style.top = (e.clientY + 14) + 'px';
-    }
-}
-
-function hidePresetModulesHoverPopup() {
-    const tooltip = document.getElementById('planner-tooltip');
-    if (tooltip) tooltip.style.display = 'none';
-}
-
-// --- MENU A TENDINA FLOTTANTE PER TUTTI I MACRO-MODULI NELLA DOCK [EDIT] ---
-
-function closeFloatingDockPopover() {
-    if (floatingDockPopoverEl) {
-        floatingDockPopoverEl.remove();
-        floatingDockPopoverEl = null;
-    }
-}
-
-function openFloatingDockPopover(anchorBtn, modKey) {
-    if (floatingDockPopoverEl && floatingDockPopoverEl.dataset.modKey === modKey) {
-        closeFloatingDockPopover();
-        return;
-    }
-    closeFloatingDockPopover();
-
-    const subKeys = MACRO_SUBMODULES_MAP[modKey] || [modKey];
-    const activeLeafMods = new Set(collectLeafPanes(layoutTree).map(p => p.module));
-    const rect = anchorBtn.getBoundingClientRect();
-
-    const menu = document.createElement('div');
-    menu.dataset.modKey = modKey;
-    menu.style.cssText = `
-        position: fixed;
-        top: ${Math.round(rect.bottom + 4)}px;
-        left: ${Math.round(Math.max(8, Math.min(window.innerWidth - 230, rect.left - 60)))}px;
-        min-width: 210px;
-        background: #060606;
-        border: 1px solid var(--text-main);
-        padding: 6px;
-        z-index: 9500;
-        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.96);
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-    `;
-
-    subKeys.forEach(sk => {
-        if (!dashboardModules[sk]) return;
-        const subMounted = activeLeafMods.has(sk);
-        const subRow = document.createElement('div');
-        subRow.className = `draggable-mod-chip ${subMounted ? 'in-use' : ''}`;
-        subRow.style.cssText = 'display:flex; justify-content:space-between; align-items:center;';
-        const cleanSubName = dashboardModules[sk].name.replace(/^.*?:\s*/, '');
-        subRow.innerHTML = `<span>${subMounted ? '✓ ' : '+ '}${escapeHtml(cleanSubName)}</span>`;
-
-        bindCustomPointerDragSource(subRow, sk, null, () => {
-            addModuleToTilingLayout(sk, { asPane: true });
-            closeFloatingDockPopover();
-            renderEditDockChips();
-        });
-        menu.appendChild(subRow);
-    });
-
-    // in a section the layout is saved on its own: no "set as default" there
-    if (typeof editDockSectionScope === 'function' && editDockSectionScope()) {
-        document.body.appendChild(menu);
-        floatingDockPopoverEl = menu;
-        return;
-    }
-    const setDefBtn = document.createElement('button');
-    setDefBtn.type = 'button';
-    setDefBtn.className = 'btn btn-primary btn-sm';
-    setDefBtn.style.cssText = 'width:100%; margin-top:2px; font-size:var(--font-2xs);';
-    setDefBtn.textContent = 'Set as default';
-    setDefBtn.onclick = (e) => {
-        e.stopPropagation();
-        saveCurrentAsMacroDefault(modKey);
-        closeFloatingDockPopover();
-    };
-    menu.appendChild(setDefBtn);
-
-    document.body.appendChild(menu);
-    floatingDockPopoverEl = menu;
-}
-
-document.addEventListener('mousedown', (e) => {
-    if (floatingDockPopoverEl && !floatingDockPopoverEl.contains(e.target) && !e.target.closest('.dock-sub-drop-btn')) {
-        closeFloatingDockPopover();
-    }
-});
-
-function ensureDragGhostElement() {
-    if (!dragGhostEl) {
-        dragGhostEl = document.createElement('div');
-        dragGhostEl.id = 'custom-drag-ghost';
-        dragGhostEl.className = 'custom-drag-ghost';
-        document.body.appendChild(dragGhostEl);
-    }
-    return dragGhostEl;
-}
-
-// --- FUNZIONI ALBERO TILING (BINARY SPACE PARTITIONING) ---
 
 function makePaneNode(modKey) {
     return {
@@ -589,11 +384,11 @@ function collectLeafPanes(node, out = []) {
 
 function isMacroContainerKey(modKey) {
     if (modKey === 'money') return true;
+    if (modKey === 'today') return false;
     if (macroDefaultTrees[modKey]) return true;
     if (modKey === 'calendar' && typeof renderCalendarAtomGrid === 'function') return true;
     if (modKey === 'diet' && typeof renderDietAtomToday === 'function') return true;
     if (modKey === 'gym' && typeof renderGymAtomToday === 'function') return true;
-    if (modKey === 'streak' && typeof renderStreakAtomGrid === 'function') return true;
     if (modKey === 'uni' && typeof renderUniAtomRoadmap === 'function') return true;
     if (modKey === 'notes' && typeof renderNotesAtomBrowse === 'function') return true;
     return false;
@@ -626,40 +421,6 @@ function sanitizeLayoutTree(node, seenModules = new Set()) {
         node.children = [left, right];
         node.ratio = Math.max(0.12, Math.min(0.88, parseFloat(node.ratio) || 0.5));
         if (!node.id) node.id = 'split_' + Math.random().toString(36).slice(2, 9);
-        return node;
-    }
-    return null;
-}
-
-function removePaneById(node, targetPaneId) {
-    if (!node) return null;
-    if (node.type === 'pane') {
-        return node.id === targetPaneId ? null : node;
-    }
-    if (node.type === 'split') {
-        const c0 = removePaneById(node.children[0], targetPaneId);
-        const c1 = removePaneById(node.children[1], targetPaneId);
-        if (!c0 && !c1) return null;
-        if (!c0) return c1;
-        if (!c1) return c0;
-        node.children = [c0, c1];
-        return node;
-    }
-    return null;
-}
-
-function removePaneByModule(node, modKey) {
-    if (!node) return null;
-    if (node.type === 'pane') {
-        return node.module === modKey ? null : node;
-    }
-    if (node.type === 'split') {
-        const c0 = removePaneByModule(node.children[0], modKey);
-        const c1 = removePaneByModule(node.children[1], modKey);
-        if (!c0 && !c1) return null;
-        if (!c0) return c1;
-        if (!c1) return c0;
-        node.children = [c0, c1];
         return node;
     }
     return null;
@@ -742,7 +503,6 @@ function applyStartupViewPreferenceOnBoot() {
 function setStartupViewPreference(modeStr) {
     startupView = modeStr || 'last';
     saveWorkspaceState();
-    updateWorkspaceDropdownUI();
 
     let label = 'Last Active Layout';
     if (startupView === 'zero') label = '0 // Zero-UI';
@@ -764,7 +524,6 @@ function setStartupViewPreference(modeStr) {
 
 function initDashboard() {
     applyStartupViewPreferenceOnBoot();
-    initCustomPointerDragEngine();
     renderQuadrantLayout();
 }
 
@@ -776,142 +535,6 @@ function returnAllModulesToRegistry() {
         if (modEl && modEl.parentElement !== registry) {
             registry.appendChild(modEl);
         }
-    });
-}
-
-function toggleLayoutEditMode(forceState = null) {
-    const next = forceState !== null ? Boolean(forceState) : !isLayoutEditMode;
-    if (next === isLayoutEditMode) { renderEditDockChips(); return; }
-    // Leaving: what you arranged in a section is kept as that tab's layout (js/core/navigator.js)
-    if (!next && typeof persistSectionLayout === 'function') persistSectionLayout();
-    // Entering in a section: you edit the tab's overview, not one of its single views
-    if (next && typeof prepareSectionEdit === 'function') prepareSectionEdit();
-    isLayoutEditMode = next;
-    document.body.classList.toggle('layout-edit-mode', isLayoutEditMode);
-    if (!isLayoutEditMode) closeFloatingDockPopover();
-    renderEditDockChips();
-    if (typeof renderSectionTabs === 'function') renderSectionTabs();
-}
-
-// E in a section (Money, Plan…): the dock shows that section's modules first; the others on request
-
-function editDockSectionScope() {
-    if (typeof navState === 'undefined' || navState.mode !== 'section') return null;
-    if (typeof isMobileViewMode !== 'undefined' && isMobileViewMode) return null;
-    if (typeof NAV_SECTIONS === 'undefined' || !NAV_SECTIONS[navState.section]) return null;
-    const tab = navState.lastTab && navState.lastTab[navState.section];
-    if (!tab) return null;
-    const tabs = (typeof visibleTabs === 'function' ? visibleTabs(navState.section) : NAV_SECTIONS[navState.section].tabs).map(t => t.key);
-    const subsOf = (k) => (MACRO_SUBMODULES_MAP[k] || []).filter(s => s !== k && dashboardModules[s]);
-    const own = [];
-    [tab, ...tabs.filter(k => k !== tab)].forEach(k => {
-        const subs = subsOf(k);
-        (subs.length ? subs : [k]).forEach(s => { if (dashboardModules[s] && !own.includes(s)) own.push(s); });
-    });
-    return { section: navState.section, tab, tabs, own, subsOf };
-}
-
-function buildDockChip(label, inUse, onPick, dragKey) {
-    const chip = document.createElement('div');
-    chip.className = `draggable-mod-chip ${inUse ? 'in-use' : ''}`;
-    chip.textContent = `${inUse ? '✓ ' : '+ '}${label}`;
-    chip.title = inUse ? 'Click to remove it · drag it onto a pane to move it there' : 'Click to add it · drag it onto a pane to place it';
-    if (dragKey) bindCustomPointerDragSource(chip, dragKey, null, onPick);
-    else chip.onclick = onPick;
-    return chip;
-}
-
-// "+ Other modules": every other section with its views, to click or drag into this tab
-function openOtherModulesPopover(anchor, scope, activeLeafMods) {
-    if (floatingDockPopoverEl && floatingDockPopoverEl.dataset.modKey === '__others') { closeFloatingDockPopover(); return; }
-    closeFloatingDockPopover();
-    const rect = anchor.getBoundingClientRect();
-    const menu = document.createElement('div');
-    menu.dataset.modKey = '__others';
-    menu.className = 'edit-dock-others';
-    menu.style.top = Math.round(rect.bottom + 4) + 'px';
-    menu.style.left = Math.round(Math.max(8, Math.min(window.innerWidth - 560, rect.left - 200))) + 'px';
-    const sections = (typeof NAV_ORDER !== 'undefined' ? NAV_ORDER : []).filter(k => k !== scope.section && (typeof isSectionEnabled !== 'function' || isSectionEnabled(k)));
-    sections.forEach(secKey => {
-        const tabs = (typeof visibleTabs === 'function' ? visibleTabs(secKey) : NAV_SECTIONS[secKey].tabs).map(t => t.key);
-        const keys = [];
-        tabs.forEach(t => { const subs = scope.subsOf(t); (subs.length ? subs : [t]).forEach(k => { if (dashboardModules[k] && !keys.includes(k)) keys.push(k); }); });
-        if (!keys.length) return;
-        const group = document.createElement('div');
-        group.className = 'edit-dock-others-group';
-        group.innerHTML = `<div class="edit-dock-title">${escapeHtml(NAV_SECTIONS[secKey].label)}</div>`;
-        const row = document.createElement('div');
-        row.className = 'edit-dock-others-row';
-        const short = (k) => dashboardModules[k].name.replace(/^.*?:\s*/, '');
-        keys.forEach(k => {
-            // two views called "Today" in Health: then the full name (Diet: Today, Gym: Today…)
-            const name = keys.filter(x => short(x) === short(k)).length > 1 ? dashboardModules[k].name : short(k);
-            row.appendChild(buildDockChip(name, activeLeafMods.has(k), () => { addModuleToTilingLayout(k, { asPane: true }); closeFloatingDockPopover(); renderEditDockChips(); }, k));
-        });
-        group.appendChild(row);
-        menu.appendChild(group);
-    });
-    document.body.appendChild(menu);
-    floatingDockPopoverEl = menu;
-}
-
-function renderEditDockChips() {
-    const cont = document.getElementById('edit-dock-chips');
-    if (!cont) return;
-    cont.innerHTML = '';
-
-    const activeLeafMods = new Set(collectLeafPanes(layoutTree).map(p => p.module));
-    const scope = editDockSectionScope();
-    document.body.classList.toggle('edit-dock-section', Boolean(scope));
-
-    if (scope) {
-        const title = document.createElement('span');
-        title.className = 'edit-dock-title';
-        title.textContent = NAV_SECTIONS[scope.section].label;
-        cont.appendChild(title);
-        scope.own.forEach(k => {
-            const name = dashboardModules[k].name.replace(/^.*?:\s*/, '');
-            cont.appendChild(buildDockChip(name, activeLeafMods.has(k), () => addModuleToTilingLayout(k, { asPane: true }), k));
-        });
-        const more = document.createElement('button');
-        more.type = 'button';
-        more.className = 'btn btn-sm edit-dock-more dock-sub-drop-btn';
-        more.textContent = '+ Other ▾';
-        more.title = 'Modules from the other sections';
-        more.onclick = (e) => { e.stopPropagation(); openOtherModulesPopover(more, scope, activeLeafMods); };
-        cont.appendChild(more);
-        return;
-    }
-
-    PRIMARY_MODULE_KEYS.forEach(modKey => {
-        const subKeys = MACRO_SUBMODULES_MAP[modKey] || [modKey];
-        const isMounted = activeLeafMods.has(modKey) || subKeys.some(sk => activeLeafMods.has(sk));
-
-        const wrap = document.createElement('div');
-        wrap.style.cssText = 'display:inline-flex; align-items:center; flex-shrink:0;';
-
-        const chip = document.createElement('div');
-        chip.className = `draggable-mod-chip ${isMounted ? 'in-use' : ''}`;
-        chip.textContent = `${isMounted ? '✓ ' : '+ '}${dashboardModules[modKey].name}`;
-
-        bindCustomPointerDragSource(chip, modKey, null, () => {
-            addModuleToTilingLayout(modKey);
-        });
-        wrap.appendChild(chip);
-
-        // Tutti i Macro-Moduli hanno la freccia ▾ per accedere ai loro Sotto-Moduli (1 o N) e salvare il Default
-        const dropBtn = document.createElement('button');
-        dropBtn.type = 'button';
-        dropBtn.className = 'btn btn-sm dock-sub-drop-btn';
-        dropBtn.style.cssText = 'padding:var(--space-1) var(--space-2); margin-left:-1px; font-size:var(--font-2xs); border-color:var(--border-bright);';
-        dropBtn.textContent = '▾';
-        dropBtn.onclick = (e) => {
-            e.stopPropagation();
-            openFloatingDockPopover(dropBtn, modKey);
-        };
-        wrap.appendChild(dropBtn);
-
-        cont.appendChild(wrap);
     });
 }
 
@@ -927,13 +550,7 @@ function addModuleToTilingLayout(modKey, opts = {}) {
     const leaves = collectLeafPanes(layoutTree);
 
     if (leaves.some(l => l.module === modKey)) {
-        if (isLayoutEditMode && leaves.length > 1) {
-            layoutTree = removePaneByModule(layoutTree, modKey);
-            renderQuadrantLayout();
-            renderEditDockChips();
-        } else {
-            dashboardModules[modKey].render();
-        }
+        dashboardModules[modKey].render();
         return;
     }
 
@@ -964,7 +581,6 @@ function addModuleToTilingLayout(modKey, opts = {}) {
     });
 
     renderQuadrantLayout();
-    if (isLayoutEditMode) renderEditDockChips();
 }
 
 function renderQuadrantLayout() {
@@ -973,7 +589,6 @@ function renderQuadrantLayout() {
 
     returnAllModulesToRegistry();
     wrapper.innerHTML = '';
-    hideSnapPreview();
 
     layoutTree = sanitizeLayoutTree(layoutTree, new Set());
     const leaves = collectLeafPanes(layoutTree);
@@ -982,8 +597,6 @@ function renderQuadrantLayout() {
     activeLeft = activeSlots[0] || 'tasks';
     activeRight = activeSlots[1] || 'planner';
 
-    renderEditDockChips();
-    updateWorkspaceDropdownUI();
     renderHudPod();
 
     if (!layoutTree || leaves.length === 0) {
@@ -1028,69 +641,12 @@ function buildTilingDomNode(node, paneCounter, totalPanes) {
         cell.dataset.module = modKey;
         cell.style.flex = '1 1 0%';
 
-        const bar = document.createElement('div');
-        bar.className = 'quadrant-bar';
-        bindCustomPointerDragSource(bar, modKey, node.id, null);
-
-        const leftPart = document.createElement('div');
-        leftPart.className = 'quadrant-bar-left';
-
-        const dragHint = document.createElement('span');
-        dragHint.style.cssText = 'color:var(--text-dim); font-weight:bold;';
-        dragHint.textContent = '::';
-
-        const select = document.createElement('select');
-        select.className = 'quadrant-select';
-        ALL_MODULE_KEYS.forEach(k => {
-            const opt = document.createElement('option');
-            opt.value = k;
-            opt.selected = (k === modKey);
-            const inOther = activeSlots.includes(k) && k !== modKey;
-            opt.textContent = `${dashboardModules[k].name}${inOther ? ' (swap)' : ''}`;
-            select.appendChild(opt);
-        });
-        select.onchange = () => changePaneModuleById(node.id, select.value);
-
-        leftPart.appendChild(dragHint);
-        leftPart.appendChild(select);
-
-        const rightActions = document.createElement('div');
-        rightActions.className = 'quadrant-bar-actions';
-
-        const closeBtn = document.createElement('button');
-        closeBtn.className = 'icon-btn delete';
-        closeBtn.style.fontSize = '0.72rem';
-        closeBtn.textContent = '×';
-        closeBtn.onclick = () => {
-            layoutTree = removePaneById(layoutTree, node.id);
-            renderQuadrantLayout();
-        };
-        rightActions.appendChild(closeBtn);
-
-        bar.appendChild(leftPart);
-        bar.appendChild(rightActions);
-
         const body = document.createElement('div');
         body.className = 'quadrant-body';
-
-        body.addEventListener('mousedown', (e) => {
-            if (!isLayoutEditMode || e.button !== 0) return;
-            if (['SELECT', 'BUTTON', 'INPUT', 'TEXTAREA', 'OPTION'].includes(e.target.tagName)) return;
-            e.preventDefault();
-            e.stopPropagation();
-            pointerDragCandidate = {
-                module: modKey,
-                sourcePaneId: node.id,
-                startX: e.clientX,
-                startY: e.clientY,
-                onClick: null
-            };
-        }, true);
 
         const modElement = document.getElementById(modInfo.id);
         if (modElement) body.appendChild(modElement);
 
-        cell.appendChild(bar);
         cell.appendChild(body);
         return cell;
     }
@@ -1209,290 +765,12 @@ function attachSplitResizer(resizerEl, splitEl, splitNode, childEl0, childEl1) {
 }
 
 // ============================================================================
-// MOTORE CUSTOM MOUSE DRAG & SNAP
 // ============================================================================
-
-function bindCustomPointerDragSource(el, modKey, sourcePaneId, onClickCallback) {
-    el.addEventListener('mousedown', (e) => {
-        if (e.button !== 0) return;
-        if (['SELECT', 'BUTTON', 'INPUT', 'OPTION'].includes(e.target.tagName)) return;
-
-        e.preventDefault();
-        pointerDragCandidate = {
-            module: modKey,
-            sourcePaneId: sourcePaneId,
-            startX: e.clientX,
-            startY: e.clientY,
-            onClick: onClickCallback
-        };
-    });
-}
-
-function initCustomPointerDragEngine() {
-    window.addEventListener('mousemove', (e) => {
-        if (!pointerDragCandidate) return;
-
-        const dist = Math.hypot(e.clientX - pointerDragCandidate.startX, e.clientY - pointerDragCandidate.startY);
-        if (!isPointerDragging && dist > 6) {
-            isPointerDragging = true;
-            closeFloatingDockPopover();
-            const ghost = ensureDragGhostElement();
-            const modName = dashboardModules[pointerDragCandidate.module]?.name || pointerDragCandidate.module;
-            ghost.textContent = modName;
-            ghost.style.display = 'block';
-            document.body.style.userSelect = 'none';
-            document.body.style.cursor = 'grabbing';
-        }
-
-        if (isPointerDragging) {
-            const ghost = ensureDragGhostElement();
-            ghost.style.left = `${e.clientX + 14}px`;
-            ghost.style.top = `${e.clientY + 14}px`;
-            computePointerSnapTarget(e.clientX, e.clientY);
-        }
-    });
-
-    window.addEventListener('mouseup', () => {
-        if (!pointerDragCandidate) return;
-
-        if (isPointerDragging) {
-            const draggedMod = pointerDragCandidate.module;
-            const action = currentSnapAction;
-
-            isPointerDragging = false;
-            pointerDragCandidate = null;
-            currentSnapAction = null;
-
-            if (dragGhostEl) dragGhostEl.style.display = 'none';
-            hideSnapPreview();
-            document.body.style.userSelect = '';
-            document.body.style.cursor = '';
-
-            if (action) {
-                executeSnapDrop(draggedMod, action);
-            }
-        } else {
-            const cb = pointerDragCandidate.onClick;
-            pointerDragCandidate = null;
-            if (typeof cb === 'function') cb();
-        }
-    });
-}
-
-function computePointerSnapTarget(clientX, clientY) {
-    const wrapper = document.getElementById('app-content-wrapper');
-    if (!wrapper) return;
-
-    const wrapRect = wrapper.getBoundingClientRect();
-    if (
-        clientX < wrapRect.left || clientX > wrapRect.right ||
-        clientY < wrapRect.top || clientY > wrapRect.bottom
-    ) {
-        currentSnapAction = null;
-        hideSnapPreview();
-        return;
-    }
-
-    const gx = (clientX - wrapRect.left) / wrapRect.width;
-    const gy = (clientY - wrapRect.top) / wrapRect.height;
-
-    if (!layoutTree) {
-        currentSnapAction = { scope: 'root_empty', zone: 'full' };
-        showSnapPreview(wrapRect.left, wrapRect.top, wrapRect.width, wrapRect.height, 'FULL SCREEN');
-        return;
-    }
-
-    const cornerT = 0.16;
-    if (gx < cornerT && gy < cornerT) {
-        currentSnapAction = { scope: 'screen_corner', corner: 'tl' };
-        showSnapPreview(wrapRect.left, wrapRect.top, wrapRect.width / 2, wrapRect.height / 2, 'TOP-LEFT');
-        return;
-    }
-    if (gx > (1 - cornerT) && gy < cornerT) {
-        currentSnapAction = { scope: 'screen_corner', corner: 'tr' };
-        showSnapPreview(wrapRect.left + wrapRect.width / 2, wrapRect.top, wrapRect.width / 2, wrapRect.height / 2, 'TOP-RIGHT');
-        return;
-    }
-    if (gx < cornerT && gy > (1 - cornerT)) {
-        currentSnapAction = { scope: 'screen_corner', corner: 'bl' };
-        showSnapPreview(wrapRect.left, wrapRect.top + wrapRect.height / 2, wrapRect.width / 2, wrapRect.height / 2, 'BOTTOM-LEFT');
-        return;
-    }
-    if (gx > (1 - cornerT) && gy > (1 - cornerT)) {
-        currentSnapAction = { scope: 'screen_corner', corner: 'br' };
-        showSnapPreview(wrapRect.left + wrapRect.width / 2, wrapRect.top + wrapRect.height / 2, wrapRect.width / 2, wrapRect.height / 2, 'BOTTOM-RIGHT');
-        return;
-    }
-
-    const outerEdgeT = 0.07;
-    if (gx < outerEdgeT) {
-        currentSnapAction = { scope: 'root_edge', edge: 'left' };
-        showSnapPreview(wrapRect.left, wrapRect.top, wrapRect.width / 2, wrapRect.height, 'LEFT HALF');
-        return;
-    }
-    if (gx > (1 - outerEdgeT)) {
-        currentSnapAction = { scope: 'root_edge', edge: 'right' };
-        showSnapPreview(wrapRect.left + wrapRect.width / 2, wrapRect.top, wrapRect.width / 2, wrapRect.height, 'RIGHT HALF');
-        return;
-    }
-    if (gy < outerEdgeT) {
-        currentSnapAction = { scope: 'root_edge', edge: 'top' };
-        showSnapPreview(wrapRect.left, wrapRect.top, wrapRect.width, wrapRect.height / 2, 'TOP HALF');
-        return;
-    }
-    if (gy > (1 - outerEdgeT)) {
-        currentSnapAction = { scope: 'root_edge', edge: 'bottom' };
-        showSnapPreview(wrapRect.left, wrapRect.top + wrapRect.height / 2, wrapRect.width, wrapRect.height / 2, 'BOTTOM HALF');
-        return;
-    }
-
-    const targetEl = document.elementFromPoint(clientX, clientY);
-    const paneEl = targetEl ? targetEl.closest('.quadrant-cell') : null;
-    if (!paneEl) {
-        currentSnapAction = null;
-        hideSnapPreview();
-        return;
-    }
-
-    const paneId = paneEl.dataset.paneId;
-    const pRect = paneEl.getBoundingClientRect();
-    const rx = (clientX - pRect.left) / pRect.width;
-    const ry = (clientY - pRect.top) / pRect.height;
-
-    const edgeT = 0.28;
-    if (rx < edgeT) {
-        currentSnapAction = { scope: 'pane', paneId, zone: 'left' };
-        showSnapPreview(pRect.left, pRect.top, pRect.width / 2, pRect.height, 'SPLIT LEFT');
-    } else if (rx > (1 - edgeT)) {
-        currentSnapAction = { scope: 'pane', paneId, zone: 'right' };
-        showSnapPreview(pRect.left + pRect.width / 2, pRect.top, pRect.width / 2, pRect.height, 'SPLIT RIGHT');
-    } else if (ry < edgeT) {
-        currentSnapAction = { scope: 'pane', paneId, zone: 'top' };
-        showSnapPreview(pRect.left, pRect.top, pRect.width, pRect.height / 2, 'SPLIT TOP');
-    } else if (ry > (1 - edgeT)) {
-        currentSnapAction = { scope: 'pane', paneId, zone: 'bottom' };
-        showSnapPreview(pRect.left, pRect.top + pRect.height / 2, pRect.width, pRect.height / 2, 'SPLIT BOTTOM');
-    } else {
-        currentSnapAction = { scope: 'pane', paneId, zone: 'center' };
-        showSnapPreview(pRect.left, pRect.top, pRect.width, pRect.height, 'REPLACE');
-    }
-}
-
-function showSnapPreview(left, top, width, height, labelText) {
-    const overlay = document.getElementById('snap-preview-overlay');
-    const lbl = document.getElementById('snap-preview-label');
-    if (!overlay || !lbl) return;
-
-    overlay.style.display = 'flex';
-    overlay.style.left = `${Math.round(left)}px`;
-    overlay.style.top = `${Math.round(top)}px`;
-    overlay.style.width = `${Math.round(width)}px`;
-    overlay.style.height = `${Math.round(height)}px`;
-    lbl.textContent = labelText;
-}
-
-function hideSnapPreview() {
-    const overlay = document.getElementById('snap-preview-overlay');
-    if (overlay) overlay.style.display = 'none';
-}
 
 function getOptimalInitialRatio(modLeft, modRight) {
     if (modLeft === 'tasks' && modRight === 'planner') return 0.38;
     if (modLeft === 'planner' && modRight === 'tasks') return 0.62;
     return 0.5;
-}
-
-function executeSnapDrop(modKey, action) {
-    if (!dashboardModules[modKey] || !action) return;
-
-    const createNodeForDrop = (k) => isMacroContainerKey(k) ? getMacroDefaultSubtree(k) : makePaneNode(k);
-
-    if (action.scope === 'root_empty' || !layoutTree) {
-        layoutTree = createNodeForDrop(modKey);
-        renderQuadrantLayout();
-        return;
-    }
-
-    if (action.scope === 'pane' && action.zone === 'center') {
-        if (isMacroContainerKey(modKey)) {
-            layoutTree = replacePaneNode(layoutTree, action.paneId, () => getMacroDefaultSubtree(modKey));
-            renderQuadrantLayout();
-        } else {
-            changePaneModuleById(action.paneId, modKey);
-        }
-        return;
-    }
-
-    const existingLeafs = collectLeafPanes(layoutTree);
-    const targetLeaf = existingLeafs.find(l => l.id === action.paneId);
-    if (targetLeaf && targetLeaf.module === modKey && existingLeafs.length === 1) {
-        return;
-    }
-
-    let cleanTree = removePaneByModule(layoutTree, modKey);
-    if (!cleanTree) {
-        layoutTree = createNodeForDrop(modKey);
-        renderQuadrantLayout();
-        return;
-    }
-
-    if (action.scope === 'root_edge') {
-        const newPane = createNodeForDrop(modKey);
-        const dir = (action.edge === 'left' || action.edge === 'right') ? 'row' : 'col';
-        const isFirst = (action.edge === 'left' || action.edge === 'top');
-        layoutTree = isFirst
-            ? makeSplitNode(dir, 0.5, newPane, cleanTree)
-            : makeSplitNode(dir, 0.5, cleanTree, newPane);
-        renderQuadrantLayout();
-        return;
-    }
-
-    if (action.scope === 'screen_corner') {
-        const newPane = createNodeForDrop(modKey);
-        const corner = action.corner;
-        const isLeft = (corner === 'tl' || corner === 'bl');
-        const isTop = (corner === 'tl' || corner === 'tr');
-
-        if (cleanTree.type === 'split' && cleanTree.dir === 'row') {
-            const sideIdx = isLeft ? 0 : 1;
-            const existingSide = cleanTree.children[sideIdx];
-            cleanTree.children[sideIdx] = isTop
-                ? makeSplitNode('col', 0.5, newPane, existingSide)
-                : makeSplitNode('col', 0.5, existingSide, newPane);
-            layoutTree = cleanTree;
-        } else {
-            layoutTree = isLeft
-                ? makeSplitNode('row', 0.5, newPane, cleanTree)
-                : makeSplitNode('row', 0.5, cleanTree, newPane);
-        }
-        renderQuadrantLayout();
-        return;
-    }
-
-    if (action.scope === 'pane') {
-        const newPane = createNodeForDrop(modKey);
-        const stillHasTarget = collectLeafPanes(cleanTree).some(l => l.id === action.paneId);
-
-        if (!stillHasTarget) {
-            const isFirst = (action.zone === 'left' || action.zone === 'top');
-            const dir = (action.zone === 'left' || action.zone === 'right') ? 'row' : 'col';
-            layoutTree = isFirst
-                ? makeSplitNode(dir, 0.5, newPane, cleanTree)
-                : makeSplitNode(dir, 0.5, cleanTree, newPane);
-        } else {
-            layoutTree = replacePaneNode(cleanTree, action.paneId, (oldPane) => {
-                const dir = (action.zone === 'left' || action.zone === 'right') ? 'row' : 'col';
-                const isFirst = (action.zone === 'left' || action.zone === 'top');
-                const ratio = dir === 'row'
-                    ? (isFirst ? getOptimalInitialRatio(modKey, oldPane.module) : getOptimalInitialRatio(oldPane.module, modKey))
-                    : 0.5;
-                return isFirst
-                    ? makeSplitNode(dir, ratio, newPane, oldPane)
-                    : makeSplitNode(dir, ratio, oldPane, newPane);
-            });
-        }
-        renderQuadrantLayout();
-    }
 }
 
 function changePaneModuleById(paneId, newModKey) {
@@ -1546,94 +824,8 @@ function switchModule(side, rawModKey) {
 }
 
 // ============================================================================
-// MENU WORKSPACE NELLA FINESTRA SETTINGS (SENZA DESCRIZIONI FISSE, HOVER POPUP)
+// SAVED VIEWS
 // ============================================================================
-
-function updateWorkspaceDropdownUI() {
-    const dropEl = document.getElementById('settings-workspace-container') || document.getElementById('dropdown-workspaces');
-    if (!dropEl) return;
-
-    const isLastStartup = (startupView === 'last');
-    const isZeroStartup = (startupView === 'zero');
-    const currentSingleStartupMod = startupView.startsWith('mod:') ? startupView.slice(4) : '';
-
-    let singleModOptionsHtml = `<option value="">-- Module --</option>`;
-    ALL_MODULE_KEYS.forEach(k => {
-        singleModOptionsHtml += `<option value="mod:${k}" ${currentSingleStartupMod === k ? 'selected' : ''}>${dashboardModules[k].name}</option>`;
-    });
-
-    let html = `
-        <div class="u-fs-2xs u-dim u-upper" style="padding:var(--space-2) var(--space-3); border-bottom:1px solid var(--border-color);">
-            Startup Default
-        </div>
-        <div class="startup-option-row ${isLastStartup ? 'active' : ''}" onclick="setStartupViewPreference('last')">
-            <span>Restore Last Active Layout</span>
-            <span>${isLastStartup ? '★' : 'Set'}</span>
-        </div>
-        <div class="startup-option-row ${isZeroStartup ? 'active' : ''}" onclick="setStartupViewPreference('zero')">
-            <span>0 // Zero-UI</span>
-            <span>${isZeroStartup ? '★' : 'Set'}</span>
-        </div>
-        <div class="u-flex u-ai-center u-jc-between u-gap-2" style="padding:var(--space-2) var(--space-3); border-bottom:1px solid var(--border-color);">
-            <span class="u-fs-xs u-muted">Single Module:</span>
-            <select class="form-control form-control-sm" style="width:180px; padding:var(--space-1) var(--space-2);" onchange="if(this.value) setStartupViewPreference(this.value)">
-                ${singleModOptionsHtml}
-            </select>
-        </div>
-
-        <div class="u-fs-2xs u-dim u-upper u-mt-2" style="padding:var(--space-2) var(--space-3); border-bottom:1px solid var(--border-color);">
-            Saved Views
-        </div>
-        <div id="settings-saved-views-list"></div>
-        <div class="u-flex u-gap-2" style="padding:var(--space-3); background:var(--bg-sec); border-top:1px solid var(--border-color);">
-            <input type="text" id="new-preset-name-input" class="form-control form-control-sm" placeholder="View name..." onkeydown="if(event.key==='Enter'){event.preventDefault(); saveCurrentWorkspacePreset('new-preset-name-input');}">
-            <button class="btn btn-primary btn-sm" onclick="saveCurrentWorkspacePreset('new-preset-name-input')">Save view</button>
-        </div>
-    `;
-
-    dropEl.innerHTML = html;
-
-    const listContainer = dropEl.querySelector('#settings-saved-views-list');
-    if (workspacePresets.length === 0) {
-        listContainer.innerHTML = `<div class="u-fs-xs u-dim" style="padding:var(--space-3);">None</div>`;
-    } else {
-        workspacePresets.forEach(p => {
-            const pLeaves = p.tree ? collectLeafPanes(p.tree).map(l => dashboardModules[l.module]?.name || l.module.toUpperCase()) : [];
-            const desc = pLeaves.length === 0 ? 'Empty' : pLeaves.join(' + ');
-            const isPresetStartup = (startupView === `preset:${p.id}`);
-
-            const row = document.createElement('div');
-            row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:var(--space-2) var(--space-3); border-bottom:1px solid #1a1a1a; gap:var(--space-2);';
-            row.onmouseenter = (e) => showPresetModulesHoverPopup(e, p.name, desc);
-            row.onmousemove = movePresetModulesHoverPopup;
-            row.onmouseleave = hidePresetModulesHoverPopup;
-
-            const nameDiv = document.createElement('div');
-            nameDiv.style.cssText = 'cursor:pointer; flex:1; min-width:0; font-size:var(--font-xs); font-weight:bold; color:var(--text-main); overflow:hidden; text-overflow:ellipsis;';
-            nameDiv.textContent = p.name;
-            nameDiv.onclick = () => {
-                hidePresetModulesHoverPopup();
-                applyWorkspacePreset(p.id);
-            };
-
-            const actionsDiv = document.createElement('div');
-            actionsDiv.style.cssText = 'display:flex; align-items:center; gap:var(--space-1); flex-shrink:0;';
-            actionsDiv.innerHTML = `
-                <button class="startup-star-btn ${isPresetStartup ? 'active' : ''}">${isPresetStartup ? '★' : '☆'}</button>
-                <button class="icon-btn delete">×</button>
-            `;
-            actionsDiv.children[0].onclick = () => setStartupViewPreference(`preset:${p.id}`);
-            actionsDiv.children[1].onclick = () => {
-                hidePresetModulesHoverPopup();
-                deleteWorkspacePreset(p.id);
-            };
-
-            row.appendChild(nameDiv);
-            row.appendChild(actionsDiv);
-            listContainer.appendChild(row);
-        });
-    }
-}
 
 function applyWorkspacePreset(presetId) {
     const p = workspacePresets.find(x => x.id === presetId);
@@ -1643,8 +835,6 @@ function applyWorkspacePreset(presetId) {
         layoutTree = p.tree ? JSON.parse(JSON.stringify(p.tree)) : null;
     }
 
-    const dropEl = document.getElementById('dropdown-workspaces');
-    if (dropEl) dropEl.classList.remove('show');
     renderQuadrantLayout();
     if (typeof showToast === 'function') showToast(`[VIEW] ${p.name}`);
 }
@@ -1668,7 +858,6 @@ function saveCurrentWorkspacePreset(inputId = 'new-preset-name-input') {
 
     if (inp) inp.value = '';
     saveWorkspaceState();
-    updateWorkspaceDropdownUI();
     if (typeof showToast === 'function') showToast(`[SAVED] "${name}"`);
 }
 
@@ -1678,7 +867,6 @@ function deleteWorkspacePreset(presetId) {
     }
     workspacePresets = workspacePresets.filter(p => p.id !== presetId);
     saveWorkspaceState();
-    updateWorkspaceDropdownUI();
 }
 
 window.onclick = function(event) {
@@ -1699,7 +887,7 @@ document.addEventListener('keydown', (e) => {
 
     if (e.key === 'e' || e.key === 'E') {
         e.preventDefault();
-        if (typeof arrangeHere === 'function') arrangeHere(); else toggleLayoutEditMode();
+        if (window.CortexArrange) CortexArrange.toggle();
     }
 });
 
@@ -1735,10 +923,10 @@ function resolveModuleKeyFromText(rawText) {
         'workout': 'gym',
         'palestra': 'gym',
         'gym today': 'gym_today',
-        'today & streak': 'streak',
-        'consistency': 'streak',
-        'streak grid': 'streak_grid',
-        'focus ledger': 'streak_ledger',
+        'consistency': 'review',
+        'streak': 'review',
+        'habits': 'review',
+        'focus ledger': 'review',
         'university': 'uni',
         'uni roadmap': 'uni_roadmap',
         'uni lectures': 'uni_lectures',

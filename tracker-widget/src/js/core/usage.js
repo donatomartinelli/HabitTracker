@@ -3,10 +3,10 @@
 // and arranges itself around that (Settings → Modules → What you use).
 //
 // Three things change on their own, and nothing else:
-//   1. USUALLY NOW (rail, under the sections): the one or two modules you open at this time of day.
-//   2. LESS USED (rail): a section you have not opened for three weeks folds away. Open it once, from
-//      anywhere (Alt+number and the command bar always work), and it is back in its place.
-//   3. The two free places of the phone's bottom bar go to the sections you use most.
+//   1. USUALLY NOW (in More): the one or two modules you open at this time of day.
+//   2. LESS USED: a section you have not opened for three weeks leaves the dock and waits in More. Open it
+//      once (Alt+number and the command bar always work), and it is back in its place.
+//   3. On the phone, the free places of the dock go to the sections you use most.
 //
 // What never changes: the order of the sections. A hand that knows where Study is must find it there.
 // The arrangement is decided once a day, when you open Cortex, never under your fingers.
@@ -176,7 +176,7 @@
     function announce(secs) {
         if (typeof root.cortexActionToast !== 'function') return;
         const names = secs.map(s => NAV_SECTIONS[s].label).join(' and ');
-        root.cortexActionToast(`${names}: not opened for 3 weeks, now under Less used`, () => secs.forEach(keepOpen), 'Keep it there');
+        root.cortexActionToast(`${names}: not opened for 3 weeks, now under More`, () => secs.forEach(keepOpen), 'Keep it in the dock');
     }
     // The phone's bar changed: say it once, with the way back
     function announceBar(moved, held) {

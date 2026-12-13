@@ -8,7 +8,7 @@ function initModalsHtml() {
     root.innerHTML = `
 
     <!-- 2. Pomodoro Timer Overlay -->
-    <!-- what moves and when it hides: js/modules/focus-view.js, css/focus.css -->
+    <!-- js/modules/focus-view.js, css/focus.css -->
     <div id="pomodoroOverlay" class="focus-view">
         <button id="btn-widget-mode" class="btn btn-sm fv-min" onclick="toggleWidgetMode()">Minimise</button>
         <div class="fv-stage">
@@ -16,20 +16,14 @@ function initModalsHtml() {
                 <h2 id="pomodoro-task-title">Task Name</h2>
                 <div class="fv-sub" id="fv-sub"></div>
             </div>
-            <div class="fv-center">
-                <div id="fv-anim"></div>
-                <svg class="fv-ring" viewBox="0 0 320 320" id="pomodoro-svg" aria-hidden="true">
-                    <circle stroke="#1a1a1a" stroke-width="4" fill="transparent" r="145" cx="160" cy="160" />
-                    <circle id="pomodoro-circle" class="progress-ring__circle" stroke="#ffffff" stroke-width="4" fill="transparent" r="145" cx="160" cy="160" />
-                </svg>
-                <div class="fv-time" id="pomodoro-time-text">25:00</div>
-            </div>
+            <div class="fv-time" id="pomodoro-time-text" role="timer">25:00</div>
+            <div class="fv-line" aria-hidden="true"><i id="fv-bar"></i></div>
         </div>
         <div class="fv-controls" id="focus-controls">
             <button id="btn-pomodoro-pause" class="btn btn-primary" onclick="togglePomodoroPause()">Pause</button>
-            <button class="btn" onclick="skipPomodoroPhase()">Skip</button>
-            <button class="btn" onclick="resetPomodoroPhase()">Reset</button>
-            <button class="btn btn-danger" onclick="stopPomodoro()">Abort</button>
+            <button class="btn" data-focus-next onclick="skipPomodoroPhase()">Skip</button>
+            <button class="btn" data-focus-reset onclick="resetPomodoroPhase()">Start again</button>
+            <button class="btn btn-danger" data-focus-stop onclick="stopPomodoro()">Stop</button>
         </div>
         <div class="fv-foot" id="focus-live-queue"></div>
     </div>
@@ -850,7 +844,6 @@ initModalsHtml();
 
 function closeModals() {
     qsExpandedMacroKey = null;
-    if (typeof hidePresetModulesHoverPopup === 'function') hidePresetModulesHoverPopup();
     document.querySelectorAll('.modal-overlay:not(.cx-ghost)').forEach(m => {
         // an open modal leaves with a short exit (motion.js); it is closed at once either way
         const open = m.style.display && m.style.display !== 'none';

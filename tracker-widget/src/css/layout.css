@@ -433,64 +433,6 @@ body.terminal-open .app-header,
     display: flex;
 }
 
-/* --- BARRA TOOLBOX IN MODALITÀ [EDIT LAYOUT] --- */
-.edit-dock-bar {
-    display: none;
-    position: absolute;
-    top: 56px;
-    left: 0;
-    width: 100%;
-    height: 42px;
-    background: var(--bg-sec);
-    border-bottom: 1px solid var(--text-main);
-    z-index: 95;
-    padding: 0 20px;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-body.layout-edit-mode .edit-dock-bar {
-    display: flex;
-}
-
-body.layout-edit-mode .layout {
-    padding-top: 98px;
-}
-
-.edit-dock-chips {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    overflow-x: auto;
-}
-
-.draggable-mod-chip {
-    padding: 4px 10px;
-    border: 1px dashed var(--border-bright);
-    background: rgba(255, 255, 255, 0.03);
-    color: var(--text-main);
-    font-size: var(--font-xs);
-    font-weight: bold;
-    cursor: grab;
-    user-select: none;
-    white-space: nowrap;
-    transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
-}
-
-.draggable-mod-chip:hover {
-    border-style: solid;
-    border-color: var(--text-main);
-    background: rgba(255, 255, 255, 0.12);
-}
-
-.draggable-mod-chip.in-use {
-    border-style: solid;
-    border-color: var(--text-dim);
-    color: var(--text-muted);
-}
-
-/* Badge flottante che segue il mouse durante il trascinamento custom */
 .custom-drag-ghost {
     display: none;
     position: fixed;
@@ -608,78 +550,6 @@ body.is-resizing-split .quadrant-cell {
     }
 }
 
-/* Nascosta nella vista normale: zero banner Q1/Q2 sopra i moduli */
-.quadrant-bar {
-    display: none;
-    height: 28px;
-    flex-shrink: 0;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0 10px;
-    background: var(--bg-elevated);
-    border-bottom: 1px dashed var(--border-bright);
-    font-size: var(--font-xs);
-    user-select: none;
-    cursor: grab;
-}
-
-/* Appare SOLO quando attivi Edit Mode (tasto E) */
-body.layout-edit-mode .quadrant-bar {
-    display: flex;
-}
-
-body.layout-edit-mode .quadrant-body {
-    cursor: grab;
-}
-
-.quadrant-bar-left {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-}
-
-.quadrant-tag {
-    color: var(--text-dim);
-    font-weight: bold;
-}
-
-.quadrant-title-static {
-    color: var(--text-main);
-    font-weight: bold;
-    letter-spacing: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.quadrant-select {
-    display: none;
-    background: var(--bg-main);
-    border: 1px solid var(--border-bright);
-    color: var(--text-main);
-    font-size: var(--font-xs);
-    font-weight: bold;
-    cursor: pointer;
-    padding: 1px 5px;
-    outline: none;
-}
-
-body.layout-edit-mode .quadrant-select {
-    display: inline-block;
-}
-
-body.layout-edit-mode .quadrant-title-static {
-    display: none;
-}
-
-.quadrant-bar-actions {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-shrink: 0;
-}
-
 .quadrant-body {
     flex: 1;
     min-height: 0;
@@ -687,29 +557,6 @@ body.layout-edit-mode .quadrant-title-static {
     display: flex;
     flex-direction: column;
     overflow: hidden;
-}
-
-/* --- ANTEPRIMA SNAP ZONE STILE WINDOWS --- */
-.snap-preview-overlay {
-    display: none;
-    position: fixed;
-    pointer-events: none;
-    z-index: 4000;
-    border: 2px solid var(--text-main);
-    background: rgba(255, 255, 255, 0.12);
-    transition: top 0.05s ease, left 0.05s ease, width 0.05s ease, height 0.05s ease;
-    align-items: center;
-    justify-content: center;
-}
-
-.snap-preview-label {
-    background: var(--bg-main);
-    color: var(--text-main);
-    border: 1px solid var(--text-main);
-    padding: 6px 12px;
-    font-size: var(--font-xs);
-    font-weight: bold;
-    letter-spacing: 0;
 }
 
 /* --- RESIZERS ORIZZONTALI E VERTICALI --- */
@@ -990,7 +837,6 @@ body.layout-edit-mode .quadrant-title-static {
 
 body.hud-mode:not(.hud-temp-expanded) .app-header,
 body.hud-mode:not(.hud-temp-expanded) #app-content-wrapper,
-body.hud-mode:not(.hud-temp-expanded) #edit-dock-bar,
 body.hud-mode:not(.hud-temp-expanded) .tauri-drag-bar {
     display: none !important;
 }
@@ -1004,10 +850,10 @@ body.hud-mode:not(.hud-temp-expanded) #hud-tactical-pod {
 body.hud-morph #hud-tactical-pod { display: flex !important; position: fixed; inset: 0; animation: cxFade 130ms ease both; }
 body.hud-morph #hud-tactical-pod > * { width: var(--hud-w, 338px); max-width: none; }
 body.hud-morph .hud-pod-body { overflow: hidden; }
-body.hud-morph:not(.hud-mode) :is(.app-header, #app-content-wrapper, .app-rail, .section-tabs, .tauri-drag-bar, .focus-strip) { opacity: 0; transition: opacity 90ms linear; }
+body.hud-morph:not(.hud-mode) :is(.app-header, #app-content-wrapper, .section-tabs, .mobile-bottom-nav, .tauri-drag-bar, .focus-strip) { opacity: 0; transition: opacity 90ms linear; }
 body.hud-mode.hud-morph.hud-out #hud-tactical-pod { animation: hudLeave 330ms ease-in both; }
 @keyframes hudLeave { to { opacity: 0; } }
-body.hud-back :is(.app-header, #app-content-wrapper, .app-rail, .section-tabs) { animation: cxFade 150ms ease both; }
+body.hud-back :is(.app-header, #app-content-wrapper, .section-tabs, .mobile-bottom-nav) { animation: cxFade 150ms ease both; }
 
 .hud-pod-topbar {
     display: flex;
@@ -1315,10 +1161,6 @@ body.mobile-view-mode .quadrant-cell {
     border: none !important;
 }
 
-body.mobile-view-mode .quadrant-bar {
-    display: none !important;
-}
-
 body.mobile-view-mode .quadrant-body,
 body.mobile-view-mode .module-container {
     flex: 1 1 0% !important;
@@ -1374,36 +1216,6 @@ body.mobile-view-mode .module-body-padded {
     flex-shrink: 0 !important;
     z-index: 1200;
     padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-.mob-nav-tab {
-    flex: 1 1 0%;
-    background: transparent;
-    border: none;
-    border-right: 1px solid var(--border-faint);
-    color: var(--text-dim);
-    font-size: var(--font-2xs);
-    font-weight: bold;
-    letter-spacing: 0;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0 2px;
-}
-
-.mob-nav-tab:last-child {
-    border-right: none;
-}
-
-.mob-nav-tab.active {
-    background: var(--text-main);
-    color: var(--t-bg1);
-}
-
-.mob-nav-views {
-    flex: 0 0 46px;
-    color: var(--accent-gold);
 }
 
 /* Modali in stile Mobile Sheet */

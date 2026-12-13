@@ -10,7 +10,6 @@
      data-through  present = the background shows through the panes too, not only around them
      data-corners  square | soft | round
      data-colours  quiet | full | mono           course and task colours: marks, blocks, none
-     data-nav      side | dock                   the menu on a computer (the phone always has the dock)
    ========================================================================== */
 
 /* ------------------------------------------------------------------ tokens */
@@ -21,7 +20,6 @@
     --r-3: 22px;     /* what floats above: dock, dialogs, the open command bar */
     --r-pill: 16px;  /* what sits inside the dock: r-3 minus its padding */
     --gap: 12px;     /* between panes, and between panes and the window */
-    --rail-w: 220px;
     --dock-h: 60px;
     --t-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
 }
@@ -43,7 +41,6 @@
     --pane: color-mix(in srgb, color-mix(in srgb, var(--t-bg2) 94%, var(--text-main)) var(--pane-a), transparent);
     --float: color-mix(in srgb, color-mix(in srgb, var(--t-bg2) 90%, var(--text-main)) var(--float-a), transparent);
     --chrome-bg: transparent;
-    --rail-bg: transparent;
 }
 :root:is([data-surface="liquid"], [data-surface="frosted"]) {
     --rim: inset 0 1px 0 color-mix(in srgb, var(--text-main) 20%, transparent),
@@ -59,12 +56,12 @@
 :root[data-transparent="1"]:not([data-backdrop]):is([data-surface="liquid"], [data-surface="frosted"]) {
     --pane-a: calc(64% - var(--clear, 0.5) * 60%);
 }
-:root:is([data-transparent="1"], [data-backdrop]) { --chrome-bg: transparent; --rail-bg: transparent; }
-:root[data-backdrop] { --chrome-bg: transparent; --rail-bg: transparent; --pane-veil: var(--pane); }
+:root:is([data-transparent="1"], [data-backdrop]) { --chrome-bg: transparent; }
+:root[data-backdrop] { --chrome-bg: transparent; --pane-veil: var(--pane); }
 
 /* ------------------------------------------------------------------ type: one voice, sentence case */
 b, strong, th { font-weight: 600; }
-.btn, .icon-btn, .rail-item, .section-tab, .dock-item, .palette-group { font-weight: 500 !important; }
+.btn, .icon-btn, .section-tab, .dock-item, .palette-group { font-weight: 500 !important; }
 
 /* ------------------------------------------------------------------ controls */
 .btn, .ghost-btn, .icon-btn, .hdr-icon, .chip-btn, .section-compose, .section-view, .header-focus-btn, .win-ctrl-btn, .startup-star-btn {
@@ -99,15 +96,15 @@ kbd { padding: 1px 5px; border-color: var(--hair); border-radius: min(5px, var(-
 .study-card, .hud-card, .mx-kpi, .mx-pig, .mx-bank, .today-stat, .today-now, .today-week, .today-invite, .cfg-box, .account-status, .ob-area,
 .gym-rest-day, .note-card { border-radius: var(--r-1); }
 .block-absolute, .today-tl-block, .today-link, .today-task, .study-strip, .study-strip-seg { border-radius: var(--r-0); }
-.review-bar, .review-bar > span, .today-link-bar, .today-link-bar > span, .today-progress, .today-progress > div { border-radius: min(2px, var(--r-0)); }
+.today-link-bar, .today-link-bar > span, .today-progress, .today-progress > div { border-radius: min(2px, var(--r-0)); }
 .lvl-0, .lvl-1, .lvl-2, .lvl-3, .lvl-4 { border-radius: min(3px, var(--r-0)); }
 
 .section-label { font-size: 14px; font-weight: 600; color: var(--text-main); }
 .study-prompt, .ev-edit-trigger, .uni-card, .notes-graph-stage, .lec-slots-list > div, .rd-now, .mx-pace, .category-group, .gym-up-chip, .gym-today-head,
 .gym-day-card, .gym-group-cell, .diet2-summary, .weight-card, .diet-wrapper, .diet-rules-bar, .foods-table-wrap, .weight-chart-wrap, .cx-group-body, .cx-theme,
 .m-item-row, #plan-mod-timeline-scroll, .plan-meal, .modules-row, .ob-panel input { border-radius: var(--r-1); }
-.month-day, .uni-card-hours, .uni-prep-badge, .study-chip, .rd-entry, .mx-cat, .meal-food, .gym-letter, .gym-prog-badge, .cx-theme-prev, .cx-swatch, .cell { border-radius: var(--r-0); }
-.cell { border-radius: min(3px, var(--r-0)); }
+.month-day, .uni-card-hours, .uni-prep-badge, .study-chip, .rd-entry, .mx-cat, .meal-food, .gym-letter, .gym-prog-badge, .cx-theme-prev, .cell { border-radius: var(--r-0); }
+.rv-heat > span, .rv-marks i { border-radius: min(3px, var(--r-0)); }
 .cx-btn, .cx-seg, .cx-order-move button, .notes-toggle, .diet-header { border-radius: var(--r-1); }
 .cx-seg button, .notes-slider { border-radius: max(0px, calc(var(--r-1) - 3px)); }
 .cx-switch-track { border-radius: var(--r-1); }
@@ -146,7 +143,7 @@ body:not(.mobile-view-mode) .cx-nav-item.active { background: var(--chip-hi); }
 .action-toast, #terminal-toast { border-radius: var(--r-2); }
 
 /* ------------------------------------------------------------------ header */
-.app-header { border-bottom: none; padding: 0 calc(var(--gap) + 8px); grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.app-header { border-bottom: none; padding: 0 var(--gap); grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
 #global-clock { font-size: var(--font-sm); font-weight: 500; color: var(--text-muted); }
 /* Today already has the clock, large: here the name is enough */
 body:has(#app-content-wrapper #module-today .td-clock) #global-clock { font-size: 0 !important; }
@@ -188,47 +185,10 @@ body:not(.mobile-view-mode) .focus-strip { left: var(--gap); right: var(--gap); 
 .header-focus-sep { display: none; }
 body.mobile-view-mode .focus-strip { width: calc(100% - 24px); margin: 0 12px 6px; }
 
-/* ------------------------------------------------------------------ rail: the sections, one under the other */
-.app-rail {
-    left: var(--gap);
-    bottom: var(--gap);
-    width: calc(var(--rail-w) - var(--gap) * 2);
-    border: none;
-    border-radius: var(--r-2);
-    background: var(--pane);
-    box-shadow: var(--rim);
-    padding: 8px;
-}
-:root[data-frost] .app-rail { backdrop-filter: blur(16px) saturate(1.4); }
-.rail-group { gap: 2px; }
-.rail-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    min-height: 36px;
-    padding: 0 12px;
-    border: none;
-    border-radius: max(0px, calc(var(--r-2) - 6px));
-    font-size: var(--font-sm);
-    color: var(--text-muted);
-}
-.rail-item > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rail-item:hover { background: var(--chip); }
-.rail-item.active { background: var(--chip-hi); color: var(--text-main); }
-.rail-key { border: none; padding: 0; font-size: var(--font-2xs); color: var(--text-dim); font-weight: 400; }
-.rail-item.rail-quiet { min-height: 32px; font-size: var(--font-xs); font-weight: 400 !important; }
-.rail-label { padding: 0 12px 4px; font-size: var(--font-2xs); }
-.rail-usual, .rail-views, .rail-bottom { border-top: 1px solid var(--hair); }
-.rail-usual { margin-top: 0; padding: 12px 0 0; }
-.rail-views { padding-top: 12px; }
-.rail-bottom { padding-top: 8px; }
-.rail-less { border-left-color: var(--hair); margin-left: 12px; padding-left: 4px; }
-
-/* the content, beside it */
+/* ------------------------------------------------------------------ the page */
 body:not(.mobile-view-mode) #app-content-wrapper.layout {
-    margin-left: calc(var(--rail-w) - var(--gap));
-    width: calc(100% - var(--rail-w) + var(--gap));
+    margin-left: 0;
+    width: 100%;
     padding: var(--header-h) var(--gap) var(--gap);
 }
 body:not(.mobile-view-mode):has(.section-tabs:not([hidden])) #app-content-wrapper.layout { padding-top: calc(var(--header-h) + var(--tabs-h)); }
@@ -237,10 +197,9 @@ body.focus-active:not(.mobile-view-mode) { --header-h: calc(56px + var(--focus-h
 /* ------------------------------------------------------------------ one row of tabs */
 :root { --tabs-h: 50px; }
 .section-tabs { border-bottom: none; padding: 0 0 12px; gap: 8px; }
-body:not(.mobile-view-mode) .section-tabs { left: var(--rail-w); right: var(--gap); }
-:root[data-width="centered"] body:not(.mobile-view-mode):not(.tiles-mode) .section-tabs { padding-inline: max(0px, calc((100vw - var(--rail-w) - var(--gap) - var(--content-max)) / 2)); }
+body:not(.mobile-view-mode) .section-tabs { left: var(--gap); right: var(--gap); }
 .section-tabs-list { align-items: center; gap: 2px; height: 38px; padding: 3px; flex: 0 1 auto; scrollbar-width: none; }
-.section-tabs-list:empty { display: none; }
+.section-tabs-list:not(:has(*)) { display: none; }
 .section-tabs-list::-webkit-scrollbar { display: none; }
 .section-tab, .section-view, .section-compose {
     display: inline-flex;
@@ -340,7 +299,10 @@ body.has-dock { --dock-space: calc(var(--dock-h) + 28px + max(0px, env(safe-area
     cursor: pointer;
     transition: background-color var(--dur-base) var(--ease), color var(--dur-base) var(--ease);
 }
-.dock-item.active { background: var(--accent); color: var(--accent-ink); text-shadow: none; }
+.dock-item.active { color: #ffffff; text-shadow: none; }
+/* where you are: one light pill that slides (js/core/navigator.js placeDockPill) */
+.dock-pill { position: absolute; left: 0; top: 6px; height: 48px; width: 0; z-index: 2; border-radius: var(--r-pill); background: #ffffff; mix-blend-mode: difference; pointer-events: none; }   /* what it covers is turned inside out: white names become black, also while it passes */
+.mobile-bottom-nav .dock-item { position: relative; }
 .dock-cmd { flex: 0 0 44px; padding: 0; color: var(--text-main); }
 .dock-item:not(.active):active { background: var(--chip-hi); }
 @media (hover: hover) { .dock-item:not(.active):hover { background: var(--chip-hi); color: var(--text-main); } }
@@ -348,9 +310,7 @@ body.has-dock { --dock-space: calc(var(--dock-h) + 28px + max(0px, env(safe-area
 body.mobile-view-mode .mobile-bottom-nav:has(.dock-item:nth-child(6)) .dock-item { padding: 0 2px; font-size: var(--font-xs); }
 body.has-dock.terminal-open .mobile-bottom-nav { opacity: 0; pointer-events: none; }
 
-/* the dock on a computer: in the middle, as wide as what it holds; the rail leaves its place */
-:root[data-nav="dock"] body:not(.mobile-view-mode) { --rail-w: var(--gap); }
-:root[data-nav="dock"] body:not(.mobile-view-mode) .app-rail { display: none; }
+/* on a computer: in the middle, as wide as what it holds */
 body:not(.mobile-view-mode) .mobile-bottom-nav { left: 50%; right: auto; transform: translateX(-50%); max-width: calc(100vw - 48px); }
 body:not(.mobile-view-mode) .mobile-bottom-nav .dock-item { flex: 0 0 auto; padding: 0 16px; font-size: var(--font-sm); }
 body:not(.mobile-view-mode) .mobile-bottom-nav .dock-cmd { padding: 0 12px; }
@@ -360,17 +320,29 @@ body.has-dock :is(#module-today, #module-review, .module-body-padded, .nb-cards-
 body.has-dock .action-toast, body.mobile-view-mode.has-dock .action-toast { bottom: calc(var(--dock-space) + 4px); }
 body.mobile-view-mode #cx-backdrop-label { bottom: calc(var(--dock-space) + 4px); }
 
-/* More: the same glass, right above the dock */
-.more-sheet, :root:is([data-transparent="1"], [data-backdrop]) .more-sheet { background: rgba(0, 0, 0, 0.45) !important; box-shadow: none; backdrop-filter: none; padding: 0 12px calc(var(--dock-space) - 4px); z-index: 1190; }
-.more-panel { border: none; padding: 8px; background: color-mix(in srgb, var(--pane) 92%, var(--text-main) 2%); max-height: 70vh; overflow-y: auto; position: relative; }
-.more-item { border-radius: max(0px, calc(var(--r-3) - 8px)); padding: 0 14px; min-height: 46px; gap: 12px; font-size: var(--font-sm); }
+/* More: a menu of the same glass that grows out of its button. Nothing behind it gets darker */
+.more-sheet { z-index: 1190; }
+.more-panel {
+    position: absolute;
+    width: min(296px, calc(100vw - 24px));
+    padding: 6px;
+    overflow-y: auto;
+    border-radius: var(--r-3);
+    background: color-mix(in srgb, color-mix(in srgb, var(--t-bg2) 88%, var(--text-main)) 84%, transparent);
+    box-shadow: var(--rim), 0 18px 48px rgba(0, 0, 0, 0.42);
+    animation: cxGrowOut 220ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+:root[data-surface="solid"] .more-panel { background: color-mix(in srgb, var(--t-bg2) 92%, var(--text-main)); }
+@keyframes cxGrowOut { from { opacity: 0; transform: scale(0.86) translateY(10px); } to { opacity: 1; transform: none; } }
+.more-item { border-radius: calc(var(--r-3) - 6px); padding: 0 14px; min-height: 42px; gap: 12px; font-size: var(--font-sm); transition: background-color var(--dur-fast) var(--ease); }
+:root[data-corners="square"] .more-item { border-radius: 0; }
 .more-item .dim { text-align: right; }
-.more-sep { background: var(--hair); margin: 6px 14px; }
-body:not(.mobile-view-mode) .more-sheet { justify-content: center; }
-body:not(.mobile-view-mode) .more-panel { width: min(440px, 100%); }
-@media (hover: hover) { .more-item:hover { background: var(--chip); } }
+.more-sep { height: 1px; background: var(--hair); margin: 6px 14px; }
+.more-item:is(:active, :focus-visible) { background: var(--chip-hi); outline: none; }
+@media (hover: hover) { .more-item:hover { background: var(--chip-hi); } }
+body.mobile-view-mode .more-item { min-height: 46px; }
 
-/* ------------------------------------------------------------------ the phone */
+/* /* ------------------------------------------------------------------ the phone */
 body.mobile-view-mode .quadrant-cell { border-radius: 0; box-shadow: none; }
 body.mobile-view-mode .section-tabs { height: 52px; padding: 2px 12px 6px; }
 body.mobile-view-mode :is(.section-tabs-list, .section-view) { height: 42px; }
@@ -386,3 +358,5 @@ body.mobile-view-mode .modal-content { border-radius: var(--r-3) var(--r-3) 0 0;
 /* the browser's own controls (calendar, arrows, the corner between two scrollbars) in the dark */
 input, select, textarea { color-scheme: dark; }
 ::-webkit-scrollbar-corner { background: transparent; }
+/* Tiles has no tabs: no empty pill */
+.section-tabs-list:not(:has(*)) { display: none; }

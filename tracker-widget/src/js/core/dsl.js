@@ -1,7 +1,6 @@
 // --- js/core/dsl.js ---
 // Motore DSL 100% Locale + Riconoscimento Validità per Fallback AI + Event Parser Avanzato (Data, Orario/Durata, Colore)
 
-let isRedMode = cortexStore.getItem('tracker_red_mode') === 'true';
 
 const EVENT_COLOR_MAP = {
     'red': '#b84b4b',
@@ -108,28 +107,6 @@ function parseEventCommandArgs(restStr) {
     };
 }
 
-function applyRedModeUI() {
-    document.body.classList.toggle('red-mode', isRedMode);
-    if (window.CortexBackdrop) CortexBackdrop.themeChanged();      // its lines take the colour of the text
-    if (window.CortexGlass) CortexGlass.refresh();
-    const btn = document.getElementById('btn-red-mode');
-    if (btn) {
-        btn.textContent = isRedMode ? 'Red: on' : 'Red';
-        btn.classList.toggle('btn-primary', isRedMode);
-    }
-}
-
-function toggleRedMode(forceState = null) {
-    isRedMode = forceState !== null ? Boolean(forceState) : !isRedMode;
-    cortexStore.setItem('tracker_red_mode', isRedMode ? 'true' : 'false');
-    applyRedModeUI();
-    if (typeof showToast === 'function') {
-        showToast(isRedMode ? 'Night red filter on (R)' : 'Night red filter off');
-    }
-}
-
-window.addEventListener('DOMContentLoaded', applyRedModeUI);
-
 // Font choice (per device): vt323 (default) | jetbrains | space | classic
 const FONT_CHOICES = ['vt323', 'jetbrains', 'space', 'classic'];
 function currentFontChoice() {
@@ -212,7 +189,6 @@ const DSL_COMMAND_SPECS = [
     { verb: 'ledger', syntax: 'ledger', fill: 'ledger', desc: 'Open Consistency Grid & Real Focus Hours Ledger' },
     { verb: 'vault', syntax: 'vault', fill: 'vault', desc: 'Open modal to create a new Vault' },
     { verb: 'food', syntax: 'food', fill: 'food', desc: 'Open Nutritional Database (Kcal & Macros/100g)' },
-    { verb: 'red', syntax: 'red [on|off]', fill: 'red', desc: 'Toggle Red Gelatin optical filter' },
     { verb: 'zero', syntax: 'zero', fill: 'zero', desc: 'Switch workspace to Zero-UI Mode' },
     { verb: 'swap', syntax: 'swap', fill: 'swap', desc: 'Swap primary tiling quadrants' },
     { verb: 'goto', syntax: 'goto [@oggi|@domani|YYYY-MM-DD]', fill: 'goto ', desc: 'Jump calendar to target date' },
@@ -282,8 +258,6 @@ function isValidDslCommand(raw) {
         case 'backup':
             return !rest;
         case 'hud':
-        case 'red':
-        case 'redmode':
             return !rest || /^(on|off)$/i.test(rest);
         case 'gym':
             return !rest || /^done$/i.test(rest);
@@ -654,9 +628,6 @@ function getCommandPreview(raw) {
         case 'money':
         case 'balance':
             return `[INSPECT MONEY] Spendable Balance, Vaults & Cashflow`;
-        case 'red':
-        case 'redmode':
-            return `[VISUAL] Toggle Red Gelatin Mode`;
         case 'zero':
             return `[WORKSPACE] Zero-UI Mode`;
         case 'plan':
@@ -1250,13 +1221,6 @@ function executeTerminalCommand(raw) {
 
     if (cmd === 'bal' || cmd === 'money' || cmd === 'balance') {
         renderInstantMoneySummary();
-        return true;
-    }
-
-    if (cmd === 'red' || cmd === 'redmode') {
-        if (rest.toLowerCase() === 'on') toggleRedMode(true);
-        else if (rest.toLowerCase() === 'off') toggleRedMode(false);
-        else toggleRedMode();
         return true;
     }
 

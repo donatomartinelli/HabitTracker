@@ -9,11 +9,15 @@ let currentPlaylistIndex = 0;
 let timeRemaining = 0;
 let totalPhaseTime = 0;
 let phaseEndTimeMs = 0;
+let focusQuietEnd = false;    // the end was already said
 let focusDraft = [];          // the playlist being built in the setup window (never the running one)
 
 // ----------------------------------------------------------------------------
 // Sessions and progress
 // ----------------------------------------------------------------------------
+// When the planned time is over, its minutes are counted at once and the timer goes on: OVERSTUDY.
+// Nothing stops you and nothing you do is lost: what you add ends up in the same session, so 45 minutes
+// that became 70 are one session of 70. It goes on until you take the break, go to the next one or stop.
 // Every session on a task counts for that task, however it was started (Today ▶, an exam,
 // the setup window, a study window, a command). Stopping keeps the minutes you did, and the
 // session leaves its block on today's timeline, so study windows plan around what you really do.
@@ -32,10 +36,39 @@ function makeTaskPhase(t, mins, extra = {}) {
     }, extra);
 }
 
-// Minutes of focus done so far in the phase that is running
-function elapsedPhaseMinutes() {
-    return Math.max(0, Math.round((totalPhaseTime - Math.max(0, timeRemaining)) / 60));
+// The clock as it is now (the last tick may be old: a phone that was asleep, a hidden window)
+function freshFocusTime() {
+    if (isFocusRunning() && !isPomodoroPaused && phaseEndTimeMs) timeRemaining = Math.ceil((phaseEndTimeMs - Date.now()) / 1000);
+    return timeRemaining;
 }
+// Past the planned end of a session, and still going
+function isOverstudy() {
+    const p = isFocusRunning() ? focusPlaylist[currentPlaylistIndex] : null;
+    return Boolean(p && p.type === 'task' && p.credited);
+}
+window.isOverstudy = isOverstudy;
+// Seconds done in the phase that is running (a session can go past its end, a break can't)
+function elapsedPhaseSeconds() {
+    const p = isFocusRunning() ? focusPlaylist[currentPlaylistIndex] : null;
+    return Math.max(0, totalPhaseTime - (p && p.type === 'task' ? timeRemaining : Math.max(0, timeRemaining)));
+}
+function elapsedPhaseMinutes() {
+    freshFocusTime();
+    return Math.round(elapsedPhaseSeconds() / 60);
+}
+// What the button that goes on says
+function focusNextLabel() {
+    if (!isOverstudy()) return 'Skip';
+    const next = focusPlaylist[currentPlaylistIndex + 1];
+    return !next ? 'Finish' : next.type === 'break' ? 'Take the break' : 'Next';
+}
+window.focusNextLabel = focusNextLabel;
+// 24:59, and +03:10 past the end
+function focusClock(secs = timeRemaining) {
+    const s = Math.abs(secs || 0), two = (n) => String(n).padStart(2, '0');
+    return `${secs < 0 ? '+' : ''}${two(Math.floor(s / 60))}:${two(s % 60)}`;
+}
+window.focusClock = focusClock;
 
 // Blocks this session put on the timeline for phases that will not happen any more
 function dropPlannedFocusBlocks(fromIndex) {
@@ -87,14 +120,15 @@ window.getRunningFocusBlockIds = () => {
     const p = focusPlaylist[currentPlaylistIndex];
     return [p.studyBlockId, p.blockId].filter(Boolean);
 };
-// For Today: how far the running phase is (the same numbers as the timer)
+// For Today: how far the running phase is (the same numbers as the timer).
+// elapsedMin = what is not in the log yet (in overstudy the planned minutes already are); totalMin = all of it
 window.getRunningFocusProgress = () => {
     if (!isFocusRunning()) return null;
     const p = focusPlaylist[currentPlaylistIndex];
-    const done = Math.max(0, totalPhaseTime - Math.max(0, timeRemaining));
+    const done = elapsedPhaseSeconds();
     return {
-        type: p.type, taskId: p.type === 'task' ? p.id : null, blockId: p.studyBlockId || p.blockId || null,
-        elapsedMin: done / 60, pct: totalPhaseTime > 0 ? Math.min(1, done / totalPhaseTime) : 0
+        type: p.type, taskId: p.type === 'task' ? p.id : null, blockId: p.studyBlockId || p.blockId || null, over: isOverstudy(),
+        elapsedMin: Math.max(0, done / 60 - (Number(p.credited) || 0)), totalMin: done / 60, pct: totalPhaseTime > 0 ? Math.min(1, done / totalPhaseTime) : 0
     };
 };
 window.isStudyWindowRunning = (winId) => isFocusRunning() && focusPlaylist.slice(currentPlaylistIndex).some(p => p && p.windowId === winId);
@@ -199,7 +233,7 @@ function fitPlaylistToWindows() {
     }
     renderLiveFocusQueue();
     publishFocusSession();
-    if (typeof showToast === 'function') showToast(gone.length ? 'Running late: the last session of the window is dropped, so it still ends on time' : 'Running late: the last session is shorter, so the window still ends on time');
+    if (!isOverstudy() && typeof showToast === 'function') showToast(gone.length ? 'Running late: the last session of the window is dropped, so it still ends on time' : 'Running late: the last session is shorter, so the window still ends on time');
     return true;
 }
 
@@ -341,9 +375,21 @@ function checkOffCompletedTaskInstance(templateId, dateStr = todayStr) {
 // A focus phase on a task is over (finished or skipped): log the minutes once, credit the task.
 // The log id is fixed per session + phase, so two devices finishing the same phase count it once.
 // endMs: when the phase ended (its planned end when it ran to the end, so every device writes the same)
-function completeTaskPhase(phase, minutes, dateStr, phaseIndex, endMs = Date.now()) {
+// Called again for the same phase after an overstudy: the same entry, with the minutes you added.
+function completeTaskPhase(phase, minutes, dateStr, phaseIndex, endMs = Date.now(), sessionId = focusSessionId) {
     if (!phase || phase.type !== 'task' || minutes <= 0) return;
-    const entryId = focusSessionId ? `fl_${focusSessionId}_${phaseIndex}` : null;
+    const entryId = sessionId ? `fl_${sessionId}_${phaseIndex}` : null;
+    const had = entryId && Array.isArray(focusLogs) ? focusLogs.find(l => l && l.id === entryId) : null;
+    if (had) {
+        const extra = Math.round(minutes) - (Number(had.minutes) || 0);
+        if (extra <= 0) return;
+        had.minutes += extra;
+        had.at = Math.round(endMs);
+        if (phase.isStudy && phase.id && window.CortexStudy) CortexStudy.creditMinutes(phase.id, had.date, extra);
+        settlePhaseBlock(phase, had.minutes, had.date, phaseIndex, endMs, sessionId, true);
+        saveData();
+        return;
+    }
     let logged = true;
     if (typeof logFocusSession === 'function') {
         // planned length, study phase and end time let Cortex learn how long you really stay on a session
@@ -357,29 +403,89 @@ function completeTaskPhase(phase, minutes, dateStr, phaseIndex, endMs = Date.now
     }
     // its block on the timeline becomes what really happened
     if (window.CortexStudy && typeof CortexStudy.settleSession === 'function') {
-        CortexStudy.settleSession(phase, minutes, dateStr, endMs, focusSessionId, phaseIndex);
+        settlePhaseBlock(phase, minutes, dateStr, phaseIndex, endMs, sessionId);
         saveData();
     }
+}
+
+// The block of a phase on the timeline = what you did. Past midnight it stays on the day it began;
+// at the end of an overstudy its study window gets as long as you really stayed (grow)
+function settlePhaseBlock(phase, minutes, dateStr, phaseIndex, endMs, sessionId = focusSessionId, grow = false) {
+    if (!window.CortexStudy || typeof CortexStudy.settleSession !== 'function') return;
+    const lastMinute = parseLocalDate(dateStr).getTime() + (24 * 60 - 1) * 60000;
+    CortexStudy.settleSession(phase, minutes, dateStr, Math.min(endMs, lastMinute), sessionId, phaseIndex, grow);
+}
+
+// The planned time is over: its minutes are safe, the timer goes on
+function startOverstudy(phase, endedAt, overdue) {
+    phase.credited = Number(phase.duration) || 1;
+    if (!overdue) document.dispatchEvent(new CustomEvent('cortex:phase-end', { detail: { phase, next: focusPlaylist[currentPlaylistIndex + 1] || null } }));
+    completeTaskPhase(phase, phase.credited, formatDate(new Date(endedAt)), currentPlaylistIndex, endedAt);
+    renderFocusPhaseChrome(phase);
+    renderLiveFocusQueue();
+    syncFocusViewState();
+    publishFocusSession();
+    if (typeof renderTodayModule === 'function') renderTodayModule();
+}
+// While it goes on: every five minutes its block on the timeline grows and the sessions still ahead move.
+// Three hours past the end nobody is there any more: it stops, with the planned minutes only
+const OVERSTUDY_MAX_MS = 3 * 3600000, OVERSTUDY_STEP_MS = 5 * 60000;
+let overstudyStep = '';
+function keepOverstudy(phase, overMs) {
+    if (overMs > OVERSTUDY_MAX_MS) { stopForgottenFocus(phase, overMs); return; }
+    const step = `${focusSessionId}|${currentPlaylistIndex}|${Math.floor(overMs / OVERSTUDY_STEP_MS)}`;
+    if (step === overstudyStep || !focusSessionStartedHere) return;
+    const first = !overstudyStep.startsWith(`${focusSessionId}|${currentPlaylistIndex}|`);
+    overstudyStep = step;
+    if (first && overMs < OVERSTUDY_STEP_MS) return;
+    const entry = focusLogs.find(l => l && l.id === `fl_${focusSessionId}_${currentPlaylistIndex}`);
+    settlePhaseBlock(phase, elapsedPhaseMinutes(), entry ? entry.date : todayStr, currentPlaylistIndex, Date.now());
+    if (!syncSessionBlocks()) {
+        saveData();
+        if (typeof renderDayPlannerModule === 'function') renderDayPlannerModule();
+    }
+}
+function stopForgottenFocus(phase, overMs) {
+    const sid = focusSessionId, idx = currentPlaylistIndex, endedAt = phaseEndTimeMs;
+    const planned = Number(phase.credited) || 0, all = planned + Math.round(overMs / 60000);
+    const day = formatDate(new Date(endedAt));
+    settlePhaseBlock(phase, planned, day, idx, endedAt, sid);      // the block goes back to the planned time
+    dropPlannedFocusBlocks(idx + 1);
+    saveData();
+    stopPomodoro({ silent: true });
+    replanStudyAfterFocus();
+    if (typeof renderTodayModule === 'function') renderTodayModule();
+    const said = `The timer of ${phase.title} ran for hours after its end and stopped. ${planned} min are counted.`;
+    if (overMs < 2 * OVERSTUDY_MAX_MS && typeof window.cortexActionToast === 'function') {
+        window.cortexActionToast(said, () => {
+            completeTaskPhase(phase, all, day, idx, endedAt + overMs, sid);
+            if (typeof renderTodayModule === 'function') renderTodayModule();
+        }, `Count all ${Math.floor(all / 60)}h ${String(all % 60).padStart(2, '0')}m`);
+    } else if (typeof showToast === 'function') showToast(said);
 }
 
 function skipPomodoroPhase() {
     if (focusPlaylist.length === 0 || currentPlaylistIndex >= focusPlaylist.length) return;
 
     const phase = focusPlaylist[currentPlaylistIndex];
+    const wasOver = isOverstudy();
     if (phase.type === 'task') {
-        completeTaskPhase(phase, Math.max(1, elapsedPhaseMinutes()), todayStr, currentPlaylistIndex, Date.now());
+        const mins = Math.max(1, elapsedPhaseMinutes());
+        completeTaskPhase(phase, mins, todayStr, currentPlaylistIndex, Date.now());
+        if (wasOver && typeof showToast === 'function') { showToast(`${mins} min of ${phase.title} counted`); focusQuietEnd = true; }
     }
 
     clearInterval(pomodoroInterval);
     currentPlaylistIndex++;
     startCurrentPlaylistPhase();
+    focusQuietEnd = false;
     // A task ended early: unless a study window's own playlist goes on, today's windows use the time it freed
     const windowGoesOn = focusPlaylist.slice(currentPlaylistIndex).some(p => p && p.windowId);
     if (phase.type === 'task' && !windowGoesOn) replanStudyAfterFocus();
 }
 
 function resetPomodoroPhase() {
-    if (focusPlaylist.length === 0) return;
+    if (focusPlaylist.length === 0 || isOverstudy()) return;       // these minutes are already counted
     timeRemaining = totalPhaseTime;
     phaseEndTimeMs = Date.now() + (timeRemaining * 1000);
     updatePomodoroDisplay();
@@ -692,12 +798,13 @@ function syncFocusViewState() {
     const showStrip = isActive && !isFocusTimerShownElsewhere();
     focusStripShown = showStrip;
     document.body.classList.toggle('focus-running', isActive);
+    document.body.classList.toggle('focus-over', isActive && isOverstudy());
     document.body.classList.toggle('focus-active', showStrip);
     if (inlineWrap) inlineWrap.style.display = showStrip ? 'flex' : 'none';
     if (progTrack) progTrack.style.display = showStrip ? 'block' : 'none';
 
     if (overlay) overlay.style.display = isActive && isFullscreenFocusOpen ? 'flex' : 'none';
-    // what moves in place of the number, in full screen and on Today (js/modules/focus-view.js)
+    // full screen, and the moving background that rests meanwhile (js/modules/focus-view.js)
     if (window.CortexFocusView) CortexFocusView.sync();
 }
 
@@ -728,7 +835,8 @@ function toggleWidgetMode() {
 function startCurrentPlaylistPhase(opts = {}) {
     if (currentPlaylistIndex >= focusPlaylist.length) {
         stopPomodoro();
-        if (typeof showToast === 'function') showToast('[FOCUS] Session completed & tasks checked off!');
+        if (!focusQuietEnd && typeof showToast === 'function') showToast('Focus finished, everything is counted');
+        focusQuietEnd = false;
         return;
     }
 
@@ -782,17 +890,14 @@ function renderFocusPhaseChrome(phase, opts = {}) {
     if (pauseBtnHdr) pauseBtnHdr.textContent = isPomodoroPaused ? 'Resume' : 'Pause';
 
     const activeColor = phase.type === 'task' ? (phase.color || '#ffffff') : '#888888';
+    const over = isOverstudy();
+    document.body.classList.toggle('focus-over', over);
+    document.querySelectorAll('[data-focus-next]').forEach(b => { b.textContent = focusNextLabel(); });
+    document.querySelectorAll('[data-focus-reset]').forEach(b => { b.hidden = over; });
 
     // Aggiorna Fullscreen Overlay
     const titleEl = document.getElementById('pomodoro-task-title');
-    const circle = document.getElementById('pomodoro-circle');
-    if (phase.type === 'task') {
-        if (titleEl) titleEl.innerText = focusTitleWithSubject(phase);
-        if (circle) circle.setAttribute('stroke', activeColor);
-    } else {
-        if (titleEl) titleEl.innerText = 'Break';
-        if (circle) circle.setAttribute('stroke', '#666666');
-    }
+    if (titleEl) titleEl.innerText = phase.type === 'task' ? focusTitleWithSubject(phase) : 'Break';
 
     // Aggiorna Header Inline Pill & Progress Bar
     const hdrPill = document.getElementById('header-focus-pill');
@@ -805,7 +910,7 @@ function renderFocusPhaseChrome(phase, opts = {}) {
         hdrPill.classList.toggle('is-paused', isPomodoroPaused);
     }
     if (hdrTitle) {
-        hdrTitle.textContent = phase.type === 'task' ? phase.title + (phase.phaseLabel ? ` · ${phase.phaseLabel}` : '') : 'Break';
+        hdrTitle.textContent = phase.type === 'task' ? (over ? 'Overstudy · ' : '') + phase.title + (phase.phaseLabel ? ` · ${phase.phaseLabel}` : '') : 'Break';
     }
     if (hdrIcon) {
         hdrIcon.innerHTML = focusStateIcon(isPomodoroPaused);
@@ -819,9 +924,7 @@ function renderFocusPhaseChrome(phase, opts = {}) {
 
 let shownPomodoroTime = '';
 function updatePomodoroDisplay() {
-    const m = Math.floor(Math.abs(timeRemaining) / 60).toString().padStart(2, '0');
-    const s = (Math.abs(timeRemaining) % 60).toString().padStart(2, '0');
-    const formattedTime = `${timeRemaining < 0 ? '-' : ''}${m}:${s}`;
+    const formattedTime = focusClock();
 
     // the timer looks four times a second: nothing is redrawn until the second (or the length) changes
     const key = `${formattedTime}|${totalPhaseTime}`;
@@ -836,22 +939,12 @@ function updatePomodoroDisplay() {
     const hdrTimeEl = document.getElementById('header-focus-time');
     if (hdrTimeEl) hdrTimeEl.textContent = formattedTime;
 
-    const percent = totalPhaseTime > 0 ? Math.max(0, Math.min(1, timeRemaining / totalPhaseTime)) : 0;
-
-    // 3. Linea di progresso inferiore nell'Header
-    const hdrProgBar = document.getElementById('header-focus-progress-bar');
-    if (hdrProgBar) {
-        hdrProgBar.style.width = `${(percent * 100).toFixed(2)}%`;
-    }
-
-    // 4. Cerchio SVG Fullscreen
-    const radius = 145;
-    const circumference = 2 * Math.PI * radius;
-    const circle = document.getElementById('pomodoro-circle');
-    if (circle) {
-        circle.style.strokeDasharray = `${circumference} ${circumference}`;
-        circle.style.strokeDashoffset = circumference - (percent * circumference);
-    }
+    // 3. The lines: under the header and in full screen they fill up; in overstudy they stay full
+    const done = totalPhaseTime > 0 ? Math.max(0, Math.min(1, 1 - timeRemaining / totalPhaseTime)) : 0;
+    ['header-focus-progress-bar', 'fv-bar'].forEach(id => {
+        const bar = document.getElementById(id);
+        if (bar) bar.style.width = `${(done * 100).toFixed(2)}%`;
+    });
 }
 
 function runPomodoroTick() {
@@ -863,21 +956,20 @@ function runPomodoroTick() {
     updatePomodoroDisplay();
 
     if (timeRemaining <= 0) {
-        clearInterval(pomodoroInterval);
         const phase = focusPlaylist[currentPlaylistIndex];
-        if (!phase) { stopPomodoro(); return; }
+        if (!phase) { clearInterval(pomodoroInterval); stopPomodoro(); return; }
         const endedAt = phaseEndTimeMs;
         // Ended a while ago (app was closed, or another device ran it): catch up quietly
         const overdue = nowMs - endedAt > 5000;
-        // js/core/reminders.js: "session done" / "break over", also as a system notification when you are away
-        if (!overdue) document.dispatchEvent(new CustomEvent('cortex:phase-end', { detail: { phase, next: focusPlaylist[currentPlaylistIndex + 1] || null } }));
-
         if (phase.type === 'task') {
-            const endDate = typeof formatDate === 'function' ? formatDate(new Date(endedAt)) : todayStr;
-            completeTaskPhase(phase, phase.duration, endDate, currentPlaylistIndex, endedAt);
-            if (typeof renderTodayModule === 'function') renderTodayModule();
+            if (phase.credited) keepOverstudy(phase, nowMs - endedAt);
+            else startOverstudy(phase, endedAt, overdue);
+            return;
         }
-
+        // A break ends on its own and the next session starts
+        // (js/core/reminders.js: "break over", also as a system notification when you are away)
+        clearInterval(pomodoroInterval);
+        if (!overdue) document.dispatchEvent(new CustomEvent('cortex:phase-end', { detail: { phase, next: focusPlaylist[currentPlaylistIndex + 1] || null } }));
         currentPlaylistIndex++;
         // The next phase starts when this one ended: same timing on every device
         startCurrentPlaylistPhase({ startAt: endedAt, quiet: overdue });
@@ -1000,7 +1092,7 @@ function serializeFocusSession() {
         total: totalPhaseTime,
         paused: isPomodoroPaused,
         endMs: isPomodoroPaused ? null : phaseEndTimeMs,
-        remaining: isPomodoroPaused ? Math.max(0, timeRemaining) : null
+        remaining: isPomodoroPaused ? timeRemaining : null          // below zero: paused in overstudy
     });
 }
 
@@ -1049,14 +1141,15 @@ function focusSessionEndsAt(st) {
     const rest = (st.playlist || []).slice(st.index + 1).reduce((a, p) => a + (Number(p.duration) || 0), 0);
     return Number(st.endMs) + rest * 60000;
 }
-const FOCUS_STALE_MS = 12 * 60 * 60 * 1000;
+const FOCUS_STALE_MS = 48 * 60 * 60 * 1000;
 
 // Make this device show the shared session (or stop, if it was stopped elsewhere)
 function adoptFocusSession(json, opts = {}) {
     let st = null;
     try { st = json ? JSON.parse(json) : null; } catch (e) { st = null; }
     let valid = st && Array.isArray(st.playlist) && st.playlist.length && st.index >= 0 && st.index < st.playlist.length;
-    // Finished more than 12 hours ago: forgotten, not something to count now. Clear it everywhere.
+    // Finished more than two days ago: forgotten, not something to count now. Clear it everywhere.
+    // (Sooner than that the planned minutes are counted: see startOverstudy and stopForgottenFocus.)
     const endsAt = valid ? focusSessionEndsAt(st) : null;
     if (valid && endsAt !== null && Date.now() - endsAt > FOCUS_STALE_MS) {
         valid = false;
@@ -1071,7 +1164,7 @@ function adoptFocusSession(json, opts = {}) {
             if (focusPlaylist.length) {
                 const wasRunning = Boolean(focusSessionId);
                 stopPomodoro({ silent: true });
-                if (opts.fromOtherDevice && wasRunning && typeof showToast === 'function') showToast('[FOCUS] Stopped on another device');
+                if (opts.fromOtherDevice && wasRunning && typeof showToast === 'function') showToast('Focus stopped on another device');
             }
             focusSessionId = null;
             focusSessionRef = null;
@@ -1086,7 +1179,7 @@ function adoptFocusSession(json, opts = {}) {
             isPomodoroPaused = Boolean(st.paused);
             totalPhaseTime = Number(st.total) || (focusPlaylist[currentPlaylistIndex].duration * 60);
             if (isPomodoroPaused) {
-                timeRemaining = Math.max(0, Number(st.remaining) || 0);
+                timeRemaining = Number(st.remaining) || 0;
                 phaseEndTimeMs = Date.now() + timeRemaining * 1000;
             } else {
                 phaseEndTimeMs = Number(st.endMs) || Date.now();
@@ -1102,8 +1195,8 @@ function adoptFocusSession(json, opts = {}) {
             clearInterval(pomodoroInterval);
             pomodoroInterval = setInterval(runPomodoroTick, 250);
             if (isNew && opts.fromOtherDevice && typeof showToast === 'function') {
-                const m = Math.max(0, Math.floor(timeRemaining / 60));
-                showToast(`[FOCUS] Running from your ${focusSessionFrom || 'other device'}: ${phase.type === 'task' ? phase.title : 'break'} · ${m} min left`);
+                const m = Math.floor(Math.abs(timeRemaining) / 60);
+                showToast(`Running from your ${focusSessionFrom || 'other device'}: ${phase.type === 'task' ? phase.title : 'break'}, ${timeRemaining < 0 ? `${m} min over` : `${m} min left`}`);
             }
         }
     } finally {

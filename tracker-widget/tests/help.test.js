@@ -138,6 +138,6 @@ test('a sentence that starts like a command is still a sentence', () => {
     ['gym every monday and thursday at 6pm', 'domani dentista alle 15', 'today call mum', 'money for the trip 40€', 'plan the week']
         .forEach(s => assert.equal(ctx.isValidDslCommand(s), false, s));
     assert.equal(ctx.CortexNL.interpret('domani dentista alle 15', nlCtx)[0].cmd, 'event @2026-12-08 15:00-16:00 dentista');
-    ['gym', 'gym done', 'domani', 'today', 'hud off', 'red on', 'plan', 'plan tomorrow', 'diet @domani', 'schedule @2026-12-24', 'uni info', 'read 20', 'money']
+    ['gym', 'gym done', 'domani', 'today', 'hud off', 'plan', 'plan tomorrow', 'diet @domani', 'schedule @2026-12-24', 'uni info', 'read 20', 'money']
         .forEach(s => assert.equal(ctx.isValidDslCommand(s), true, s));
 });

@@ -31,7 +31,6 @@ function normalizeToSingleLeafModuleKey(modKey) {
         'gym': 'gym_today',
         'diet': 'diet_today',
         'calendar': 'cal_grid',
-        'streak': 'streak_grid',
         'uni': 'uni_roadmap'
     };
     return mapDefaults[modKey] || modKey;
@@ -136,7 +135,6 @@ function syncMobileModeUI() {
 
     if (!isMobileViewMode) {
         topStrip.style.display = 'none';
-        if (typeof getPref !== 'function' || getPref('nav') !== 'dock') bottomBar.style.display = 'none';
         return;
     }
 
@@ -144,7 +142,6 @@ function syncMobileModeUI() {
     const tab = typeof navState !== 'undefined' && navState.mode === 'section' && navState.lastTab ? navState.lastTab[navState.section] : null;
     const dated = !tab || (['tasks', 'plan', 'planner', 'calendar'].includes(tab)) || ['gym', 'gym-today', 'diet', 'diet-today'].includes(activeMobileModKey);
     topStrip.style.display = dated ? 'flex' : 'none';
-    bottomBar.style.display = 'flex';
 
     updateMobileUndoRedoButtonsUI();
 

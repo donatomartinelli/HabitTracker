@@ -108,43 +108,12 @@
     margin-bottom: 12px;
 }
 
-/* --- CONSISTENCY TRACKER --- */
-.tracker-wrapper {
-    width: 100%;
-    overflow-x: auto;
-    padding-bottom: 10px;
-    text-align: center;
-}
-
-.tracker-grid {
-    display: inline-grid;
-    grid-template-rows: repeat(7, 15px);
-    grid-auto-flow: column;
-    gap: 3px;
-    text-align: left;
-}
-
-.cell {
-    width: 15px;
-    height: 15px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    cursor: pointer;
-}
-
+/* --- one square per day (weekly review) --- */
 .lvl-none { background: transparent; border-color: rgba(255, 255, 255, 0.06); }
 .lvl-1 { background: color-mix(in srgb, var(--text-main) 22%, var(--t-bg1)); border-color: color-mix(in srgb, var(--text-main) 29%, var(--t-bg1)); }
 .lvl-2 { background: color-mix(in srgb, var(--text-main) 47%, var(--t-bg1)); border-color: color-mix(in srgb, var(--text-main) 53%, var(--t-bg1)); }
 .lvl-3 { background: color-mix(in srgb, var(--text-main) 73%, var(--t-bg1)); border-color: color-mix(in srgb, var(--text-main) 80%, var(--t-bg1)); }
 .lvl-4 { background: var(--text-main); border-color: var(--text-main); }
-
-.tracker-strip-1d {
-    display: flex;
-    gap: 3px;
-    justify-content: flex-end;
-    align-items: center;
-    height: 12px;
-    overflow: hidden;
-}
 
 /* --- DAILY TASKS --- */
 .daily-columns-wrap {
@@ -834,60 +803,6 @@ input:checked + .notes-slider .t-label.browse { color: var(--t-bg1); }
     padding: 6px 8px;
     background: rgba(255, 255, 255, 0.02);
     border: 1px solid var(--border-color);
-}
-
-/* --- FOCUS LEDGER (CONTACHILOMETRI ORE REALI) --- */
-.ledger-summary-bar {
-    display: flex;
-    gap: 12px;
-    margin: 20px 0 15px;
-}
-
-.ledger-stat-box {
-    flex: 1;
-    background: rgba(255, 255, 255, 0.02);
-    border: 1px solid var(--border-color);
-    padding: 10px 12px;
-}
-
-.ledger-stat-val {
-    font-size: var(--font-lg);
-    font-weight: bold;
-    color: var(--text-main);
-    margin-top: 4px;
-}
-
-.ledger-cat-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    max-height: 220px;
-    overflow-y: auto;
-    margin-bottom: 15px;
-}
-
-.ledger-cat-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 7px 10px;
-    background: rgba(255, 255, 255, 0.015);
-    border: 1px solid var(--border-color);
-    font-size: var(--font-xs);
-}
-
-.ledger-bar-track {
-    flex: 1;
-    height: 6px;
-    background: var(--track);
-    margin: 0 14px;
-    position: relative;
-    overflow: hidden;
-}
-
-.ledger-bar-fill {
-    height: 100%;
-    background: var(--text-main);
 }
 
 /* --- NOTES BATCH BAR --- */

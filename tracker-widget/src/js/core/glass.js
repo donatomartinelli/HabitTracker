@@ -24,7 +24,7 @@
     let defs = null;
 
     function on() {
-        return can && root.dataset.surface === 'liquid' && !document.body.classList.contains('red-mode')
+        return can && root.dataset.surface === 'liquid'
             && !asks('(prefers-reduced-transparency: reduce)') && !asks('(prefers-reduced-motion: reduce)');
     }
 

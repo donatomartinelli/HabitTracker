@@ -628,11 +628,6 @@ document.addEventListener('keydown', (e) => {
             e.preventDefault();
             if (typeof openSettingsModal === 'function') openSettingsModal();
             break;
-        case 'r':
-        case 'R':
-            e.preventDefault();
-            if (typeof toggleRedMode === 'function') toggleRedMode();
-            break;
         case 'ArrowLeft':
             e.preventDefault(); 
             if (typeof shiftSelectedDate === 'function') shiftSelectedDate(-1); 

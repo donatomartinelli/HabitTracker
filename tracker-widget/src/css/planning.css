@@ -591,7 +591,7 @@ body:not(.mobile-view-mode) #today-tasks { max-width: 1100px; }
 
 /* ==================================================================
    Round 3: food by food, routines, Tasks view, places, university,
-   rail views, Customize panel
+   Customize panel
    ================================================================== */
 
 /* --- Meals: each food is a toggle (✓ eaten · ✗ not eaten · plain = not logged) --- */
@@ -722,58 +722,12 @@ body.mobile-view-mode .tv-row > .check-box { width: 22px; height: 22px; }
     .prep-block .study-seg { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
 }
 
-/* --- Rail: saved views under the sections --- */
-.rail-top { display: flex; flex-direction: column; gap: var(--space-3); min-height: 0; overflow-y: auto; }
-.rail-views { border-top: 1px solid var(--border-color); padding-top: var(--space-2); }
-.rail-usual .rail-label { letter-spacing: 0; white-space: nowrap; }
-.rail-usual { border-top: 1px solid var(--border-color); margin-top: var(--space-3); padding: var(--space-3) 0; }
-.rail-less { border-left: 1px solid var(--border-color); margin-left: var(--space-3); }
-.rail-label { font-size: var(--font-2xs); color: var(--text-dim); letter-spacing: var(--tracking-label); padding: 0 var(--space-3) var(--space-1); }
-.rail-item.rail-view { text-transform: none; font-weight: normal; letter-spacing: 0; white-space: normal; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-
 /* --- Customize a tab --- */
 .section-compose { margin-left: auto; background: transparent; border: 1px solid var(--border-color); color: var(--text-muted); font: inherit; font-size: var(--font-xs); padding: 2px var(--space-2); cursor: pointer; flex-shrink: 0; }
 .section-compose:hover { color: var(--text-main); border-color: var(--border-bright); }
 .section-subtabs + .section-compose { margin-left: var(--space-2); }
 .section-compose.active { background: var(--text-main); color: var(--t-bg1, #000); border-color: var(--text-main); }
 
-/* Edit (E) inside a section: that section's modules first, the rest on request (js/core/workspace.js) */
-.edit-dock-section-only { display: none; }
-body.edit-dock-section .edit-dock-section-only { display: inline-flex; }
-body.edit-dock-section .edit-dock-views { display: none; }
-.edit-dock-title { font-size: var(--font-2xs); letter-spacing: var(--tracking-label); color: var(--text-dim); margin-right: var(--space-1); flex-shrink: 0; }
-.edit-dock-more { flex-shrink: 0; margin-left: var(--space-2); }
-.edit-dock-hint { font-size: var(--font-2xs); color: var(--text-dim); align-items: center; white-space: nowrap; }
-/* while arranging, the dock takes the place of the section tabs (its [DONE] closes it) */
-body.layout-edit-mode:not(.tiles-mode) #section-tabs { visibility: hidden; }
-body.layout-edit-mode .edit-dock-bar { background: var(--t-bg2, #0a0a0a); }
-.edit-dock-others {
-    position: fixed; z-index: 9500; width: 540px; max-width: calc(100vw - 16px); max-height: 70vh; overflow-y: auto;
-    background: var(--t-bg1, #060606); border: 1px solid var(--border-bright); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.8);
-    padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-3);
-}
-.edit-dock-others-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.compose-overlay { z-index: 2600; }
-.compose-list { display: flex; flex-direction: column; border-top: 1px solid var(--border-color); }
-.compose-row { display: flex; justify-content: space-between; align-items: center; padding: var(--space-2) 0; border-bottom: 1px solid var(--border-faint); }
-.compose-row.is-off .compose-on span { color: var(--text-dim); }
-.compose-on { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; font-size: var(--font-sm); }
-.compose-on input { accent-color: var(--accent); width: 15px; height: 15px; }
-.compose-move button { width: 28px; height: 26px; background: transparent; border: 1px solid var(--border-color); color: var(--text-muted); cursor: pointer; font: inherit; }
-.compose-move button:disabled { opacity: 0.25; cursor: default; }
-.compose-arr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
-.compose-arr-btn { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); background: transparent; border: 1px solid var(--border-color); color: var(--text-muted); font: inherit; font-size: var(--font-xs); padding: var(--space-2); cursor: pointer; }
-.compose-arr-btn.active { border-color: var(--accent); color: var(--text-main); background: var(--bg-elevated); }
-.compose-ico { width: 44px; height: 28px; display: grid; gap: 2px; }
-.compose-ico i { background: var(--text-dim); display: block; }
-.compose-arr-btn.active .compose-ico i { background: var(--accent); }
-.compose-ico-row { grid-template-columns: repeat(3, 1fr); }
-.compose-ico-col { grid-template-rows: repeat(3, 1fr); }
-.compose-ico-main { grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; }
-.compose-ico-main i:first-child { grid-row: 1 / 3; }
-.compose-ico-main i:nth-child(3) { display: block; }
-.compose-ico-grid { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
-.compose-foot { display: flex; align-items: center; gap: var(--space-2); }
 
 /* ------------------------------------------------------------------
    Study window drawn on the timeline (js/modules/study-draft.js)

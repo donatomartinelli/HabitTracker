@@ -215,7 +215,7 @@ const ALL_STORAGE_KEYS = [
     'tracker_diet_data', 'tracker_diet_rules', 'tracker_gym_plan', 'tracker_gym_routine', 'tracker_food_db', 'tracker_body_logs',
     'tracker_uni_data',
     'tracker_gemini_key', 'tracker_gemini_audio_key', 'tracker_processed_audio', 'tracker_extracted_notes',
-    'tracker_opacity', 'tracker_red_mode', 'tracker_layout_tree', 'tracker_workspace_presets', 'tracker_startup_view',
+    'tracker_opacity', 'tracker_layout_tree', 'tracker_workspace_presets', 'tracker_startup_view',
     'tracker_custom_aliases', 'tracker_routines', 'tracker_routine_logs', 'tracker_nl_learning',
     'tracker_study_plans', 'tracker_diet_logs', 'tracker_gym_sessions', 'tracker_reading', 'cortex_apple_sync'
 ];
@@ -742,7 +742,6 @@ function buildBackupObject() {
         'tracker_gemini_key': geminiApiKey,
         'tracker_extracted_notes': cortexStore.getItem('tracker_extracted_notes') || '[]',
         'tracker_opacity': savedOpacity,
-        'tracker_red_mode': cortexStore.getItem('tracker_red_mode') || 'false',
         'tracker_layout_tree': JSON.stringify(layoutTree),
         'tracker_workspace_presets': JSON.stringify(workspacePresets),
         'tracker_startup_view': startupView,

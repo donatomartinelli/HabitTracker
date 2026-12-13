@@ -99,3 +99,23 @@ test('il vecchio difetto: il telefono offline non cancella più il lavoro del PC
     assert.equal(out.templates.length, 4);
     assert.equal(out.mBalance, 87.5);
 });
+
+test('schede di Today: la lista vecchia di un dispositivo e quella nuova dell\'altro → una scheda per chiave', () => {
+    const keys = ['now', 'week', 'study', 'tasks'];
+    const pc = { todayCards: keys.map((key, i) => ({ key, on: true, x: i % 2 ? 7 : 0, w: 5 })) };
+    const phone = { todayCards: keys.map(key => ({ key, on: key !== 'week' })) };
+    for (const base of [undefined, {}, { todayCards: keys.map(key => ({ key, on: true })) }]) {
+        const out = m(base, pc, phone).merged.todayCards.map(c => c.key);
+        assert.deepEqual(out, keys);
+    }
+});
+
+test('schede di Today: una vista aggiunta sul telefono e una scheda spostata sul PC → restano entrambe', () => {
+    const base = { c: [{ key: 'now', on: true }, { key: 'week', on: true, x: 0 }, { key: 'tasks', on: true, x: 7 }] };
+    const pc = { c: [{ key: 'now', on: true }, { key: 'tasks', on: true, x: 0 }, { key: 'week', on: true, x: 0 }] };
+    const phone = { c: [...base.c, { key: 'mod:review', on: true, x: 0 }] };
+    const out = m(base, pc, phone).merged.c;
+    assert.deepEqual(out.map(c => c.key), ['now', 'tasks', 'mod:review', 'week'].sort((a, b) => out.findIndex(c => c.key === a) - out.findIndex(c => c.key === b)));
+    assert.equal(new Set(out.map(c => c.key)).size, 4);
+    assert.equal(out.find(c => c.key === 'tasks').x, 0);
+});

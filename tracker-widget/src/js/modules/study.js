@@ -699,7 +699,8 @@
     // ------------------------------------------------------------------
     // The phase's block on the timeline becomes the real time you focused; a session that had no
     // block (the exam button, the setup window...) gets one, so the day shows what you did.
-    function settleSession(phase, minutes, date, endMs, sessionId, phaseIndex) {
+    // grow: you stayed past the end of the study window, so the window ends when you did
+    function settleSession(phase, minutes, date, endMs, sessionId, phaseIndex, grow = false) {
         if (!phase || phase.type !== 'task' || !phase.id || !(minutes > 0)) return;
         const t = (typeof templates !== 'undefined' ? templates : []).find(x => x.id === phase.id);
         if (!t) return;
@@ -718,6 +719,8 @@
         Object.assign(b, { start: fmt(startMin), end: fmt(Math.max(startMin + 1, endMin)), minutes: len, done: true });
         if (b.studyWindowId) { b.pinned = true; b.auto = false; }
         if (phase.phase && !b.phase) b.phase = phase.phase;
+        const win = grow && b.studyWindowId ? findWindow(date, b.studyWindowId) : null;
+        if (win && endMin > toMin(win.end)) win.end = fmt(endMin);
     }
 
     // Something the plan did not foresee happened today (a different timer, a stop, a skip):
@@ -1058,8 +1061,6 @@
             // Each session fills up as you study it: done = full, the one running = as far as the timer,
             // missed = faded. Always drawn inside the window.
             const run = date === todayStr && typeof window.getRunningFocusProgress === 'function' ? window.getRunningFocusProgress() : null;
-            // the timer is hidden on Today: the session you are in is lit, how far it got is not shown
-            const calm = Boolean(window.CortexFocusView && CortexFocusView.hiddenHome());
             const runningHere = Boolean(run && run.blockId && ses.some(b => b.id === run.blockId));
             const strip = ses.map(b => {
                 const bs = Math.max(s, toMin(b.start)), be = Math.min(e, toMin(b.end));
@@ -1067,12 +1068,12 @@
                 const l = Math.max(0, Math.min(100, ((bs - s) / total) * 100));
                 const w = Math.max(0.5, Math.min(100 - l, ((be - bs) / total) * 100));
                 const running = Boolean(run && run.blockId === b.id);
-                const fill = b.done ? 100 : running ? (calm ? 100 : run.pct * 100) : 0;
+                const fill = b.done ? 100 : running ? run.pct * 100 : 0;
                 const missed = !b.done && !running && date === todayStr && toMin(b.end) <= nowMin;
-                return `<span data-glide="seg-${esc(b.id)}" class="study-strip-seg ${b.done ? 'is-done' : ''} ${running ? 'is-running' : ''} ${missed ? 'is-missed' : ''}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%;--c:${esc(b.color || '#fff')}" title="${esc(b.start)}–${esc(b.end)} ${esc(b.title)}${b.phase ? ' · ' + esc(phaseLabel(b.phase)) : ''}${b.done ? ' · done' : ''}"><i ${running && !calm ? 'data-run-fill' : ''} style="width:${fill.toFixed(1)}%"></i></span>`;
+                return `<span data-glide="seg-${esc(b.id)}" class="study-strip-seg ${b.done ? 'is-done' : ''} ${running ? 'is-running' : ''} ${missed ? 'is-missed' : ''}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%;--c:${esc(b.color || '#fff')}" title="${esc(b.start)}–${esc(b.end)} ${esc(b.title)}${b.phase ? ' · ' + esc(phaseLabel(b.phase)) : ''}${b.done ? ' · done' : ''}"><i ${running ? 'data-run-fill' : ''} style="width:${fill.toFixed(1)}%"></i></span>`;
             }).join('');
             const nowMark = live && !runningHere ? `<span class="study-strip-now" style="left:${Math.max(0, Math.min(100, ((nowMin - s) / total) * 100)).toFixed(2)}%"></span>` : '';
-            const doneMin = ses.filter(b => b.done).reduce((a, b) => a + blockLen(b), 0) + (runningHere && !calm ? run.elapsedMin : 0);
+            const doneMin = ses.filter(b => b.done && !(runningHere && b.id === run.blockId)).reduce((a, b) => a + blockLen(b), 0) + (runningHere ? run.totalMin : 0);
             const nextSes = ses.find(b => !b.done && toMin(b.end) > nowMin);
             const playIco = typeof focusStateIcon === 'function' ? focusStateIcon(false) : '▶';
             html += `

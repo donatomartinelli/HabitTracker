@@ -1,7 +1,7 @@
 // --- js/core/keyguard.js ---
 // WHAT YOU TYPE STAYS WHERE YOU TYPE IT
 //
-// Cortex has single-key shortcuts (E arrange, H HUD, V switcher, N note, R red, T today, P plan…).
+// Cortex has single-key shortcuts (E arrange, H HUD, V switcher, N note, T today, P plan…).
 // They must never fire while you write. Two things used to break that:
 //   1. A field redrawn under your fingers (a sync from the phone, the HUD's minute tick, a time
 //      field that re-drew the panel at every digit) loses focus: the next keys went to the page

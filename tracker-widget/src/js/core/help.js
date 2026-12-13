@@ -3,7 +3,7 @@
 // exact commands), the keys, each section and module, Apple, devices and sync, every
 // setting and your data. Chapters on the left, one search box across all of them.
 //
-// Opens with ?, "help" / "aiuto" / "guida" in the command bar, Help in the rail and in the phone's More
+// Opens with ?, "help" / "aiuto" / "guida" in the command bar, Help under More in the dock
 // sheet, and Settings → General / Commands. Same frame as Settings (css/settings.css, .hx-* rules).
 // Click an example to put it in the command bar (it is typed, not run).
 //
@@ -28,12 +28,12 @@
             intro: 'Cortex keeps your day, study, money and health in one place, on all your devices. Anything can be done three ways: click it, type it, or say it.',
             groups: [
                 G('How it is organised', [
-                    R('Sections', 'Today, Plan, Notes, Study, Money, Health: the menu on the left, or the glass dock at the bottom (always on the phone; on a computer, Settings → Appearance → Menus). {Alt+1}, {Alt+2}… jump to them.'),
+                    R('Sections', 'Today, Plan, Notes, Study, Money, Health: in the dock at the bottom. More has the rest: what you usually open at this time, your saved views, Settings and Help. {Alt+1}, {Alt+2}… jump to a section.'),
                     R('Tabs', 'One row for each section (Plan → Day, Week, Calendar). When a tab has more than one view, the menu next to the row holds them.'),
-                    R('Arrange', 'Put other modules next to the one you are looking at, move them and resize them: Arrange at the top right, or {E}. On Today it moves the cards.'),
-                    R('Tiles', 'A free board: any modules side by side, saved as named views that appear in the menu. {Alt+0} opens it, {V} picks the modules.'),
+                    R('Arrange', 'Every page is made of pieces you can move. {E} or Arrange at the top right: take a piece anywhere and move it, the others make room. The dock turns into Add, Undo, Reset and Done; drop a piece on it to take it off the page. {Esc} ends.'),
+                    R('Tiles', 'A free board: any views side by side, saved with a name and opened from More. {Alt+0} opens it, {V} picks the views.'),
                     R('Modules', 'Switch off what you do not use (Modules in the menu, or Settings → Modules). Nothing is deleted: switched on again, it is all there.'),
-                    R('It adapts to you', 'Under the sections, Usually now shows what you open at this time of day. A section you have not opened for three weeks folds under Less used: open it once and it is back. On the phone, the dock keeps the three sections you use most; you can also choose them yourself in Settings → Appearance. The order never changes; the counts stay on this device. Settings → Modules switches it off.'),
+                    R('It adapts to you', 'More opens with what you usually open at this time of day. A section you have not opened for three weeks moves under More: open it once and it is back in the dock. On the phone the dock keeps the three sections you use most; you can also choose them in Settings → Appearance. The order never changes; the counts stay on this device. Settings → Modules switches it off.'),
                     R('The header', 'Sync (it says how it stands; click to sync now), settings, and in the desktop app the glass window, – and ×. The command bar sits in the middle.'),
                     R('The focus strip', 'While a timer runs, a strip under the header: Resume, Skip, Full (full screen), Stop, and a progress line.')
                 ]),
@@ -133,7 +133,7 @@
                     C('gym done', 'Saves today’s workout with its weights.', ['gym done', 'workout'], ['workout']),
                     C('diet [@date]', 'Meals and macros of the day.', ['diet', 'diet @domani']),
                     C('food', 'The food table (kcal and macros per 100 g).', ['food'], ['macros']),
-                    C('ledger', 'Health → Streak: the habit grid and your focus hours.', ['ledger'], ['stats'])
+                    C('ledger', 'Today → Weekly review: consistency, habits and your focus hours.', ['ledger'], ['stats'])
                 ]),
                 G('Study', [
                     C('uni [info]', 'Opens University; `uni info` shows averages, credits and exam dates at a glance.', ['uni', 'uni info']),
@@ -151,7 +151,6 @@
                     C('swap', 'Swaps the first two tiles ({S}).', ['swap']),
                     C('zero', 'Empties the tiles board.', ['zero']),
                     C('hud [on | off]', 'The HUD: the small window on top of the others ({H}, desktop app).', ['hud', 'hud off']),
-                    C('red [on | off]', 'The night red filter ({R}).', ['red', 'red off'], ['redmode']),
                     C('settings', 'Opens Settings ({,}).', ['settings'], ['cfg']),
                     C('help', 'Opens this page ({?}).', ['help', '?'], ['?', 'aiuto', 'guida']),
                     C('undo', 'Undoes the last change ({Ctrl+Z}).', ['undo']),
@@ -179,13 +178,12 @@
                     R('{Alt+1} … {Alt+6}', 'The sections, in the order of the menu.'),
                     R('{Alt+0}', 'Tiles.'),
                     R('{V}', 'Quick switcher: open modules, alone or side by side.'),
-                    R('{E}', 'Arrange the page: the cards on Today, the panels everywhere else.'),
+                    R('{E}', 'Arrange the page. There, arrows move the piece you are on, {Shift} and arrows size it, {Delete} takes it off, {Ctrl+Z} undoes.'),
                     R('{S}', 'Swap the first two tiles.'),
                     R('{N} · {Alt+N}', 'Quick note ({Alt+N} works even while you write).'),
                     R('{←} {→}', 'Previous and next day.'),
                     R('{T}', 'Back to today. In the desktop app it also switches the glass window.'),
                     R('{P}', 'Plan tomorrow (Plan → Day on tomorrow).'),
-                    R('{R}', 'Night red filter.'),
                     R('{H} · {Alt+H}', 'HUD (desktop app).'),
                     R('{Ctrl+Z} · {Ctrl+Y}', 'Undo and redo ({Ctrl+Shift+Z} also redoes).'),
                     R('{Ctrl+S}', 'Save everything now (Cortex also saves by itself).'),
@@ -210,10 +208,10 @@
         },
         {
             id: 'today', title: 'Today',
-            intro: 'The home screen: at the top, what to do now; below, the cards you choose, in two columns on a computer and in one on the phone.',
+            intro: 'The home screen: at the top, what to do now; below, a board of cards you move and size as you like, one under the other on the phone.',
             groups: [
                 G('Overview', [
-                    R('What to do now', 'How long you are free and what fits: the subject with the closest exam, as long as the time allows. One button starts it; Something else shows the others. While a timer runs it has its buttons (Resume, Skip, Full screen, Stop); the time is hidden and a small animation moves in its place, a tap on it shows the time for 3 seconds.'),
+                    R('What to do now', 'How long you are free and what fits: the subject with the closest exam, as long as the time allows. One button starts it; Something else shows the others. While a timer runs it has its buttons (Pause, Skip, Full screen, Stop).'),
                     R('The strip', 'Under it, the whole day on one line: what is planned, what is free, where you are.'),
                     R('Week priorities', 'The three things you picked in the weekly review.'),
                     R('Study windows', 'Where and when you study today, with the plan of sessions and breaks.'),
@@ -223,15 +221,17 @@
                     R('Routines', 'Your checklists (morning, evening…), collapsible.'),
                     R('Numbers', 'Streak, focus hours and money free to spend.'),
                     R('The day', 'Hour by hour: fixed tasks, study sessions, events, and what would fit in the gaps. What has passed folds under Earlier. Meals keep to their own card.'),
-                    R('Arrange this page', 'At the bottom of Today, or {E}: drag the cards up, down or to the other column, hide them, bring them back.')
-                ], 'Which cards show, in which order and column, the big clock and the strip: Settings → Today.'),
+                    R('Arrange this page', 'Pull a card by its title (phone: hold a finger on it) and drop it where you want. Pull its sides to make it wider or narrower, the bottom edge to give it a height. Add brings back the hidden cards, and puts any other view on Today: the month, your notes, your exams…')
+                ], 'Which cards show, the big clock and the strip: Settings → Today.'),
                 G('Tasks', [
                     R('The list', 'Every task of the selected day by category, with its progress; {←} {→} change day.'),
                     R('⚙', 'Categories, day phases, routines, medicines and their stock.')
                 ]),
                 G('Weekly review', [
-                    R('The week', 'How it went compared with the week before: focus hours, tasks, gym, money.'),
-                    R('Next week', 'Pick three priorities: they show on Today all week.')
+                    R('The week', 'Tasks, focus, gym and money against the same days of the week before; focus day by day and by subject; the exams ahead. The arrows go back through the weeks.'),
+                    R('Priorities', 'Tick the three of this week and pick three for the next: they show on Today all week.'),
+                    R('Consistency', 'A year of days in squares, by tasks or by focus hours: press a square to open its week.', ['ledger']),
+                    R('Habits', 'Each repeating task, day by day.')
                 ])
             ]
         },
@@ -291,11 +291,11 @@
             groups: [
                 G('Timer', [
                     R('Start', '▶ on a task, on an exam, in a study window, {Alt+Shift+Space}, or type it.', ['focus 50 report', 'focus']),
-                    R('While it runs', 'The strip under the header: Resume, Skip, Full, Stop; double-click it for full screen.'),
-                    R('Full screen', 'No number to watch, only an animation: Breath, Breathing field, Waves or Orbit (Settings → Focus & study). A tap shows the time and the buttons for 3 seconds; {Space} pauses, {Enter} shows the time, {Esc} goes back. Your moving background can stay behind it.'),
-                    R('Show the time', 'Settings → Focus & study: one switch for full screen, one for Today.'),
-                    R('When a phase ends', 'A ring of light crosses the screen. Cortex makes no sound.'),
-                    R('Every session counts', 'Stopping keeps the minutes you did; the session leaves its block on today’s timeline and in Streak → Focus ledger.')
+                    R('While it runs', 'The strip under the header: Pause, Skip, Full screen, Stop; double-click it for full screen. The moving background rests until you finish.'),
+                    R('Full screen', 'The time, what you are doing and a thin line, nothing that moves. The buttons leave when you stop moving. {Space} pauses, {Esc} goes back.'),
+                    R('Overstudy', 'When the time is up and you go on, so does the timer: the planned minutes are already counted and the rest is added when you press Finish, so an hour that became an hour and twenty is logged as that. The block on the timeline grows with you. If you forget it, after three hours it stops by itself with the planned minutes, and one tap counts all of them.'),
+                    R('When the time is up', 'A ring of light crosses the screen. Cortex makes no sound. Breaks end by themselves.'),
+                    R('Every session counts', 'Stopping keeps the minutes you did; the session leaves its block on today’s timeline and its hours in the Weekly review.')
                 ]),
                 G('Study windows', [
                     R('Create', 'Press Study window and drag on the day’s timeline (phone: hold, then drag). It starts empty.'),
@@ -374,7 +374,7 @@
         },
         {
             id: 'health', title: 'Health',
-            intro: 'Gym, Diet and Streak.',
+            intro: 'Gym and Diet.',
             groups: [
                 G('Gym', [
                     R('Schedule', '⚙ → Schedule: which days and when. It becomes the “Palestra” task everywhere, Apple Calendar included.'),
@@ -388,10 +388,6 @@
                     R('Week', 'All the meals of the week in one grid.'),
                     R('Food table', 'kcal and macros per 100 g.', ['food']),
                     R('Scale', 'Your weight and its trend.', ['weight 72.4'])
-                ]),
-                G('Streak', [
-                    R('Habit grid', 'How consistent each task was, day by day.'),
-                    R('Focus ledger', 'Real focus hours per day and per task.', ['ledger'])
                 ])
             ]
         },
@@ -438,11 +434,11 @@
             groups: [
                 G('Sections', [
                     R('General', 'Start screen, day hours (top and bottom of every timeline), your own pages and saved views, this help.'),
-                    R('Appearance', 'Your devices; theme (Terminal, Amber, Phosphor, Ice, Graphite, Glass); cards and menus of liquid glass, frosted or solid, how clear, and their corners; the menu on the left or the dock, and what it holds; glass window, blur and tint (desktop); accent colour; course colours quiet, full or none; night red filter; font; content width; density.'),
-                    R('Today', 'The big clock, the strip of the day, which cards Today shows, their order and their column.'),
-                    R('Focus & study', 'Focus mode: the animation, when to show the time, the background in full screen. How study windows plan, what Cortex learned (Forget), places and timetables, tasks and routines, reminders and notifications.'),
+                    R('Appearance', 'Your devices; theme (Terminal or Glass); cards and menus of liquid glass, frosted or solid, how clear, and their corners; what the dock holds; glass window, blur and tint (desktop); course colours quiet, full or none; font; content width; density.'),
+                    R('Today', 'The big clock, the strip of the day, which cards Today shows.'),
+                    R('Focus & study', 'How study windows plan, what Cortex learned (Forget), places and timetables, tasks and routines, reminders and notifications.'),
                     R('HUD', 'Compact, the shortcuts from any app (desktop), the HUD’s cards and their order.'),
-                    R('Background', 'What moves behind the app (this device only), around the cards or through them: a vector field, with its particles, colours and how the cursor stirs it, or a lattice, a real function on the integers drawn as a moving 3D surface. Changing one turns it slowly into the next; Change every… walks through them. What the cards let through is in Appearance.'),
+                    R('Background', 'What moves behind the app (this device only), around the cards or through them: a vector field, with its particles, colours and how the cursor stirs it, or a lattice, a real function on the integers drawn as a moving 3D surface. It rests while you focus, unless you want it there too. Changing one turns it slowly into the next; Change every… walks through them. What the cards let through is in Appearance.'),
                     R('Modules', 'What you use: how often you open each module, and whether Cortex adapts to it. Switch modules on or off; Today is always on.'),
                     R('Account & sync', 'Sign in, sync now, saved conflicts, your devices, calendars (Apple, Google, Outlook), sync through a GitHub Gist.'),
                     R('iPhone', 'Alarm, Reminders and Notes through Apple Shortcuts: switch, link, test and guide.'),
@@ -502,9 +498,9 @@
         salvadanai: 'piggy', risparmi: 'piggy save', banca: 'bank', conto: 'bank balance', abbonament: 'subscription',
         bollett: 'bill', desider: 'wishlist', comprar: 'wishlist buy', categori: 'category',
         palestra: 'gym', allenament: 'workout gym', scheda: 'split', dieta: 'diet', pasti: 'meals', pasto: 'meal',
-        cibo: 'food', peso: 'weight', bilancia: 'scale', farmac: 'medicine', medicin: 'medicine', costanza: 'streak',
+        cibo: 'food', peso: 'weight', bilancia: 'scale', farmac: 'medicine', medicin: 'medicine', costanza: 'consistency',
         dispositiv: 'devices', sincron: 'sync', account: 'account', access: 'sign', tema: 'theme', sfondo: 'background',
-        vetro: 'glass', trasparen: 'glass transparen', carattere: 'font', filtro: 'filter', rosso: 'red',
+        vetro: 'glass', trasparen: 'glass transparen', carattere: 'font', rosso: 'red',
         modul: 'modules', sezion: 'section', schede: 'tabs', finestr: 'window', esport: 'export', backup: 'backup',
         dati: 'data', privacy: 'privacy', segnal: 'feedback', comand: 'command', frase: 'sentence', scriv: 'type',
         luogh: 'places', post: 'places', orari: 'timetable', mattin: 'morning', pomerigg: 'afternoon', sera: 'evening',

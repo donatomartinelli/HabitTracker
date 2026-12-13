@@ -7,7 +7,7 @@
 // worker so the app stays quick. When the background is on, the app's surfaces turn into veils so it
 // shows through (same look as the transparent window, see css/base.css). Off by default. It pauses
 // when the window is hidden and does not run at all with "reduce motion" on.
-// Focus mode borrows it as its own background: CortexBackdrop.hold() / release().
+// While a focus session runs it rests (CortexBackdrop.rest), unless you want it there too: 'In focus' below.
 // Started from the Lively wallpaper "Campo vettoriale" (same fields, same options).
 
 (function () {
@@ -109,7 +109,7 @@
     let cfg = prefCfg();
     let canvas = null, labelEl = null, worker = null, local = null, booting = false;
     let queue = [];                    // what was asked before the worker was ready
-    let held = null;                   // focus mode has the background: { breath }
+    let resting = false;               // a focus session is running: off for now
     let running = false, shownLoad = -1, cycleId = 0, labelId = 0, sizeId = 0, moveId = 0, move = null;
     let onBattery = false;
     if (navigator.getBattery) {
@@ -174,8 +174,7 @@
     }
 
     // ------------------------------------------------------------------ events
-    // (in focus mode nothing stirs it: it has to stay calm)
-    const point = (p) => { move = held ? null : p; if (!moveId) moveId = requestAnimationFrame(() => { moveId = 0; if (running) tell('pointer', move); }); };
+    const point = (p) => { move = p; if (!moveId) moveId = requestAnimationFrame(() => { moveId = 0; if (running) tell('pointer', move); }); };
     function pace() { if (running) tell('limit', (!document.hasFocus() || onBattery) ? 20 : 144); }
     function fit() { if (canvas) tell('size', innerWidth, innerHeight, window.devicePixelRatio || 1); }
     function bindEvents() {
@@ -216,7 +215,7 @@
     function writeLabel(before, secs) {
         if (!labelEl) return;
         clearTimeout(labelId);
-        labelEl.hidden = !cfg.label || !cfg.on;
+        labelEl.hidden = !cfg.label || !cfg.on || resting;
         // small screens have no empty corner: the equation shows up and goes
         labelEl.style.animation = 'none';
         void labelEl.offsetWidth;
@@ -247,11 +246,11 @@
         sync();
     }
     function sync() {
-        const want = (cfg.on || Boolean(held)) && !reduced();
+        const want = cfg.on && !resting && !reduced();
         const root = document.documentElement;
-        root.toggleAttribute('data-backdrop', cfg.on && !reduced());
-        root.toggleAttribute('data-through', cfg.on && cfg.where === 'through' && !reduced());
-        if (!cfg.on) { root.style.removeProperty('--field-load'); shownLoad = -1; }
+        root.toggleAttribute('data-backdrop', want);
+        root.toggleAttribute('data-through', want && cfg.where === 'through');
+        if (!want) { root.style.removeProperty('--field-load'); shownLoad = -1; }
         if (!want) {
             if (running) { running = false; clearInterval(cycleId); tell('run', false); tell('clear'); }
             if (canvas) canvas.hidden = true;
@@ -260,10 +259,9 @@
         }
         boot();
         canvas.hidden = false;
-        canvas.style.opacity = String(held ? max(cfg.show, held.show) : cfg.show);
+        canvas.style.opacity = String(cfg.show);
         tell('configure', cfg, themeHex(), 0);
         fit();
-        tell('breathe', Boolean(held && held.breath));
         const was = running;
         running = true;
         pace();
@@ -271,9 +269,8 @@
         writeLabel();
     }
 
-    // Focus mode in full screen: the background alone, at full strength, also when it is off in Settings
-    function hold(opts = {}) { held = { breath: opts.breath === true, show: opts.show || 0.9 }; point(null); sync(); return !reduced(); }
-    function release() { if (!held) return; held = null; sync(); }
+    // A focus session is running (js/modules/focus-view.js): nothing moves behind what you are doing
+    function rest(on) { if (resting === Boolean(on)) return; resting = Boolean(on); point(null); sync(); }
 
     // One setting changed (Settings → Background): applied at once, saved with the other prefs
     function set(k, v, opts = {}) {
@@ -286,7 +283,7 @@
         const changes = ['field', 'latFn', 'fx', 'fy', 'latF'].includes(k);
         const secs = !changes ? 0 : opts.secs !== undefined ? opts.secs : min(4, cfg.morph);
         tell('configure', cfg, themeHex(), secs);
-        if (k === 'show') canvas.style.opacity = String(held ? max(cfg.show, held.show) : cfg.show);
+        if (k === 'show') canvas.style.opacity = String(cfg.show);
         if (k === 'cycle' || k === 'morph' || k === 'scene' || (changes && opts.save !== false)) startCycle();
         if (changes || k === 'label' || k === 'scene') writeLabel(k === 'scene' ? null : before, secs);
     }
@@ -295,7 +292,7 @@
     function themeChanged() { if (running && cfg.themeColor) tell('configure', cfg, themeHex(), 0); }
 
     window.CortexBackdrop = {
-        SCHEMA, DEFAULTS, FIELD_NAMES, LATTICE_NAMES, apply, set, themeChanged, normalize, equation, hold, release, themeHex,
+        SCHEMA, DEFAULTS, FIELD_NAMES, LATTICE_NAMES, apply, set, themeChanged, normalize, equation, rest, isResting: () => resting, themeHex,
         label: (v) => LABELS[v] || v,
         get: () => Object.assign({}, cfg),
         error: () => E().check(cfg),

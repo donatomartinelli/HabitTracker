@@ -28,22 +28,10 @@
     <link rel="stylesheet" href="css/focus.css">
     <link rel="stylesheet" href="css/skin.css">
     <link rel="stylesheet" href="css/today.css">
+    <link rel="stylesheet" href="css/arrange.css">
 
 </head>
 <body>
-
-    <!-- FILTRO OTTICO SVG PER GELATINA ROSSA -->
-    <svg width="0" height="0" style="position: absolute; pointer-events: none;">
-        <defs>
-            <filter id="red-gel-filter" color-interpolation-filters="sRGB">
-                <feColorMatrix type="matrix" values="
-                    0.45 0.40 0.15 0 0
-                    0.00 0.00 0.00 0 0
-                    0.00 0.00 0.00 0 0
-                    0.00 0.00 0.00 1 0" />
-            </filter>
-        </defs>
-    </svg>
 
     <div data-tauri-drag-region class="tauri-drag-bar"></div>
     
@@ -110,12 +98,11 @@
             <button type="button" class="focus-strip-main" onclick="openFullscreenFocusOverlay()" title="Open full screen">
                 <span id="header-focus-icon" class="header-focus-icon"><svg class="fx-ico" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2.2 1.2 8.8 5 2.2 8.8z" fill="currentColor"/></svg></span>
                 <span id="header-focus-time" class="header-focus-time">25:00</span>
-                <span class="header-focus-sep">//</span>
                 <span id="header-focus-title" class="header-focus-title">Task</span>
             </button>
             <div class="header-focus-actions">
                 <button type="button" id="btn-header-focus-pause" class="header-focus-btn" onclick="togglePomodoroPause()">Pause</button>
-                <button type="button" class="header-focus-btn" onclick="skipPomodoroPhase()">Skip</button>
+                <button type="button" class="header-focus-btn" data-focus-next onclick="skipPomodoroPhase()">Skip</button>
                 <button type="button" class="header-focus-btn hide-narrow" onclick="openFullscreenFocusOverlay()">Full screen</button>
                 <button type="button" class="header-focus-btn danger" onclick="stopPomodoro()" aria-label="Stop focus">×</button>
             </div>
@@ -146,23 +133,6 @@
 
     <div id="terminalOverlay" class="ask-backdrop-overlay" onclick="if(event.target === this) closeTerminal()"></div>
 
-    <!-- BARRA MODULI TRASCINABILI (Visibile quando premi E) -->
-    <div id="edit-dock-bar" class="edit-dock-bar">
-        <div id="edit-dock-chips" class="edit-dock-chips"></div>
-        <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-            <span class="edit-dock-section-only edit-dock-hint">Saved as you go</span>
-            <button class="btn btn-sm edit-dock-section-only" onclick="resetSectionLayout()" title="Back to how this tab was at the start">Reset</button>
-            <input type="text" id="dock-preset-name" class="form-control form-control-sm edit-dock-views" style="width:140px;" placeholder="View name..." onkeydown="if(event.key==='Enter'){event.preventDefault(); saveCurrentWorkspacePreset('dock-preset-name');}">
-            <button class="btn btn-primary btn-sm edit-dock-views" onclick="saveCurrentWorkspacePreset('dock-preset-name')">Save view</button>
-            <button class="btn btn-sm btn-primary" onclick="toggleLayoutEditMode(false)">Done</button>
-        </div>
-    </div>
-
-    <!-- OVERLAY ANTEPRIMA SNAP -->
-    <div id="snap-preview-overlay" class="snap-preview-overlay">
-        <div id="snap-preview-label" class="snap-preview-label">Snap</div>
-    </div>
-
     <!-- BARRA CONTROLLI RAPIDI & SOTTO-MODULI PER MODALITÀ MOBILE / TOUCH -->
     <div id="mobile-top-nav-strip" class="mobile-top-nav-strip" style="display: none;">
         <div class="mobile-date-quick-row">
@@ -179,14 +149,13 @@
         <div id="mobile-submod-pills" class="mobile-submod-pills" style="display: none;"></div>
     </div>
 
-    <!-- NAVIGAZIONE: menu laterale (desktop) e schede della sezione — gestiti da js/core/navigator.js -->
-    <nav id="app-rail" class="app-rail" aria-label="Sections"></nav>
+    <!-- NAVIGAZIONE: le schede della sezione — js/core/navigator.js -->
     <div id="section-tabs" class="section-tabs" hidden></div>
 
     <!-- CONTENITORE TILING DINAMICO -->
     <div id="app-content-wrapper" class="layout"></div>
 
-    <!-- BARRA IN BASSO PER TELEFONO (riempita da navigator.js) + foglio "More" -->
+    <!-- IL DOCK e il suo menu "More" (riempiti da navigator.js) -->
     <nav id="mobile-bottom-nav" class="mobile-bottom-nav" style="display: none;" aria-label="Sections"></nav>
     <div id="more-sheet" class="more-sheet" hidden></div>
 
@@ -357,36 +326,6 @@
         <div id="module-m-bills" class="module-container"></div>
         <div id="module-m-analytics" class="module-container"></div>
         <div id="module-m-incubator" class="module-container"></div>
-
-        <!-- 8. STREAK & SOTTO-MODULI (streak_grid, streak_ledger) -->
-        <div id="module-streak" class="module-container">
-            <div class="module-body-padded" style="flex: 1; display: flex; flex-direction: column; gap: 16px; overflow-y: auto;">
-                <div class="section-header-row" style="margin-bottom: 0; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">
-                    <div>
-                        <span class="section-label">Consistency &amp; Streak</span>
-                        <span id="tracker-metrics" style="font-size: var(--font-xs); color: var(--text-dim); margin-left: 6px; font-variant-numeric: tabular-nums;">Today 0/0</span>
-                    </div>
-                    <div id="tracker-strip-1d" class="tracker-strip-1d"></div>
-                </div>
-
-                <div>
-                    <div class="sub-column-header">Habit Grid</div>
-                    <div class="tracker-wrapper" style="padding-bottom: 6px; text-align: left;">
-                        <div class="tracker-grid" id="github-tracker" style="margin-top: 4px;"></div>
-                    </div>
-                </div>
-
-                <div style="flex: 1; display: flex; flex-direction: column; min-height: 0;">
-                    <div class="sub-column-header" style="display: flex; justify-content: space-between; align-items: center;">
-                        <span>Focus Hours Ledger</span>
-                        <span id="focus-ledger-summary" style="color: var(--text-main); font-weight: bold;">Total: 0.0h</span>
-                    </div>
-                    <div id="focus-ledger-container" style="flex: 1; overflow-y: auto;"></div>
-                </div>
-            </div>
-        </div>
-        <div id="module-streak-grid" class="module-container"></div>
-        <div id="module-streak-ledger" class="module-container"></div>
 
         <!-- 9. UNIVERSITY & SOTTO-MODULI (uni_roadmap, uni_lectures, uni_appeals, uni_libretto) -->
         <div id="module-uni" class="module-container">

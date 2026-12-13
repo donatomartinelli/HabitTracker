@@ -2,9 +2,10 @@
 // TODAY: the home screen of Cortex.
 //   At the top → what to do now: the clock, the time you have before the next thing, what fits in it
 //                (js/modules/next.js), the running timer, and the whole day as one strip.
-//   Below      → cards in two columns: tasks, the day hour by hour, study windows, coming up, meals…
-// Which cards show, in which order and column is yours: "Arrange" on the page itself (or E), or
-// Settings → Today (js/core/prefs.js). On narrow screens everything stacks in that order.
+//   Below      → a board of cards: tasks, the day hour by hour, study windows, coming up, meals… and
+//                any view of another section you add.
+// Which cards, where and how wide is yours: pull one by its title, or "Arrange" (js/core/arrange.js).
+// On narrow screens they stack in the same order.
 
 (function () {
     'use strict';
@@ -44,9 +45,7 @@
             const prog = timeTarget ? Object.assign({}, CortexStudy.progress(t, todayStr)) : null;
             // the session running on it counts as it goes, so the bar moves with the timer
             if (prog) {
-                // (with the timer hidden on Today it moves when the session ends, not while you are in it)
-                const calm = window.CortexFocusView && CortexFocusView.hiddenHome();
-                const run = !calm && typeof window.getRunningFocusProgress === 'function' ? window.getRunningFocusProgress() : null;
+                const run = typeof window.getRunningFocusProgress === 'function' ? window.getRunningFocusProgress() : null;
                 prog.live = Boolean(run && run.type === 'task' && run.taskId === t.id);
                 prog.base = prog.done;
                 if (prog.live) prog.done += run.elapsedMin;
@@ -161,22 +160,22 @@
         const running = typeof focusPlaylist !== 'undefined' && focusPlaylist.length > 0 && currentPlaylistIndex < focusPlaylist.length;
         if (running) {
             const phase = focusPlaylist[currentPlaylistIndex];
-            const secs = Math.abs(timeRemaining || 0);
             // fills up as the session goes, like the study strip and the task bars
             const pct = totalPhaseTime > 0 ? Math.max(0, Math.min(100, (1 - timeRemaining / totalPhaseTime) * 100)) : 0;
             const title = phase.type === 'task' ? phase.title : 'Break';
+            // past its planned end a session goes on, and what you do keeps counting (js/modules/focus.js)
+            const over = isOverstudy(), goOn = focusNextLabel();
             const nextPhase = focusPlaylist[currentPlaylistIndex + 1];
             const info = typeof getFocusSessionInfo === 'function' ? getFocusSessionInfo() : null;
             const fromTxt = info && !info.here && info.from ? ` · from your ${esc(info.from)}` : '';
             const queue = focusPlaylist.length > 1
                 ? `<div class="today-now-queue dim">${currentPlaylistIndex + 1} of ${focusPlaylist.length}${nextPhase ? ` · next: ${nextPhase.type === 'break' ? `break ${nextPhase.duration}m` : esc(nextPhase.title)}` : ''}</div>`
                 : '';
-            if (window.CortexFocusView && CortexFocusView.hiddenHome()) return CortexFocusView.homeCard(fromTxt);
             return `
-                <div class="today-now is-live ${phase.type === 'break' ? 'is-break' : ''} ${isPomodoroPaused ? 'is-paused' : ''}">
+                <div class="today-now is-live ${over ? 'is-over' : ''} ${phase.type === 'break' ? 'is-break' : ''} ${isPomodoroPaused ? 'is-paused' : ''}">
                     <div class="today-now-row">
-                        <span class="today-now-label">${isPomodoroPaused ? 'Paused' : (phase.type === 'break' ? 'Break' : 'Focus')}${fromTxt}</span>
-                        <span class="today-now-time">${pad(Math.floor(secs / 60))}:${pad(secs % 60)}</span>
+                        <span class="today-now-label">${isPomodoroPaused ? 'Paused' : (over ? `Overstudy, ${phase.credited} min counted` : phase.type === 'break' ? 'Break' : 'Focus')}${fromTxt}</span>
+                        <span class="today-now-time">${focusClock()}</span>
                     </div>
                     <div class="today-now-title">${esc(title)}${phase.phaseLabel ? ` <span class="dim">· ${esc(phase.phaseLabel)}</span>` : ''}</div>
                     ${phase.phaseHint ? `<div class="today-now-hint dim">${esc(phase.phaseHint)}</div>` : ''}
@@ -184,9 +183,9 @@
                     ${queue}
                     <div class="today-now-actions">
                         <button type="button" class="btn btn-sm" onclick="togglePomodoroPause(); renderTodayModule();">${isPomodoroPaused ? 'Resume' : 'Pause'}</button>
-                        <button type="button" class="btn btn-sm" onclick="skipPomodoroPhase(); renderTodayModule();">Skip</button>
-                        <button type="button" class="ghost-btn" onclick="openFullscreenFocusOverlay()">Fullscreen</button>
-                        <button type="button" class="ghost-btn danger" onclick="stopPomodoro(); renderTodayModule();" aria-label="Stop focus">Stop</button>
+                        <button type="button" class="btn btn-sm ${over ? 'btn-primary' : ''}" onclick="skipPomodoroPhase(); renderTodayModule();">${goOn}</button>
+                        <button type="button" class="ghost-btn" onclick="openFullscreenFocusOverlay()">Full screen</button>
+                        ${goOn === 'Finish' ? '' : '<button type="button" class="ghost-btn danger" onclick="stopPomodoro(); renderTodayModule();" aria-label="Stop focus">Stop</button>'}
                     </div>
                 </div>`;
         }
@@ -459,7 +458,7 @@
             const g = gaps.find(x => !x.shown && x.end <= start);
             if (!g) return;
             g.shown = true;
-            if (g.start === cur && !nowDrawn) { rows.push(nowLine()); nowDrawn = true; }
+            if (g.start === cur && !nowDrawn) { rows.push(nowLine()); nowDrawn = true; } else maybeNow(g.start);
             rows.push(gapRow(g));
         };
 
@@ -529,107 +528,71 @@
         return `<div class="today-stats">${cells.join('')}</div>`;
     }
 
-    function cardOrder() {
-        const list = typeof getPref === 'function' ? getPref('todayCards') : null;
-        return Array.isArray(list) && list.length ? list : [
-            { key: 'now', on: true, col: 'top' }, { key: 'tasks', on: true, col: 'main' }, { key: 'timeline', on: true, col: 'side' }
-        ];
+    // ------------------------------------------------------------------
+    // The page: what to do now at the top, then a board of cards (js/core/cards.js says where each one
+    // goes, js/core/arrange.js moves them). Every card keeps its element from one drawing to the next:
+    // only the ones whose words changed are written again, so a view you added from another section
+    // (a card 'mod:<view>') keeps what you are doing in it.
+    // ------------------------------------------------------------------
+    const phoneNow = () => typeof isMobileViewMode !== 'undefined' && isMobileViewMode;
+    const cardList = () => (typeof getPref === 'function' ? getPref('todayCards') : []);
+    const arranging = () => Boolean(window.CortexArrange && CortexArrange.on('today'));
+    const isLive = (root) => Boolean(root && root.isConnected && !root.closest('#module-registry'));
+    const viewOf = (key) => (key.startsWith('mod:') && dashboardModules[key.slice(4)] ? key.slice(4) : null);
+    const nameOf = (key) => (window.CortexArrange ? CortexArrange.nameOf(key) : key);
+    let trial = null;           // the cards as they would be, while you are moving one
+    let inHand = null;          // … and that one, which follows the pointer by itself
+    let placed = null;          // where everything is now: { rects, height, W, single, col, gap }
+    let boardEye = null;
+
+    // New words in a part of the page, and its buttons wired again. Unchanged words: nothing is touched
+    function write(el, html) {
+        if (el._html === html) return false;
+        el.innerHTML = html;
+        el._html = html;
+        bindCards(el);
+        return true;
     }
 
-    // ------------------------------------------------------------------
-    // Arranging the page: drag a card by its bar, or use the buttons (the only way on a touch screen
-    // where dragging would scroll). Saved as you go in the same list Settings → Today shows.
-    // ------------------------------------------------------------------
-    let arranging = false;
-    const cardLabel = (key) => ((typeof TODAY_CARD_DEFS !== 'undefined' ? TODAY_CARD_DEFS : []).find(d => d.key === key) || { label: key }).label;
-    function arrange(on = !arranging) {
-        arranging = Boolean(on);
-        renderTodayModule();
-        if (typeof renderSectionTabs === 'function') renderSectionTabs();
-    }
-    function saveCards(list) { if (typeof setPref === 'function') setPref('todayCards', list, { rerender: false }); renderTodayModule(); }
-    function arrangeBar(c, i, list, isPhone) {
-        const l = esc(cardLabel(c.key));
-        return `
-            <div class="td-bar" data-grip="${c.key}">
-                <span class="td-bar-name">${l}</span>
-                <button type="button" data-up="${c.key}" ${i === 0 ? 'disabled' : ''} aria-label="Move ${l} up">↑</button>
-                <button type="button" data-down="${c.key}" ${i === list.length - 1 ? 'disabled' : ''} aria-label="Move ${l} down">↓</button>
-                ${isPhone ? '' : `<button type="button" data-swap="${c.key}" aria-label="Move ${l} to the other column">${c.col === 'main' ? '→' : '←'}</button>`}
-                <button type="button" data-hide="${c.key}" aria-label="Hide ${l}">Hide</button>
+    function skeleton(root) {
+        let td = root.querySelector(':scope > .td');
+        if (td && td.querySelector(':scope > .td-board')) return td;
+        root.innerHTML = `
+            <div class="td">
+                <div class="td-top"></div>
+                <div class="td-board"></div>
+                <div class="today-empty td-none" hidden>Every card is hidden. Press Arrange to choose what Overview shows.</div>
+                <button type="button" class="ghost-btn td-hint">Arrange this page</button>
             </div>`;
+        td = root.querySelector('.td');
+        placed = null;
+        td.querySelector('.td-hint').addEventListener('click', () => CortexArrange.start());
+        if (boardEye) boardEye.disconnect();
+        if (typeof ResizeObserver !== 'undefined') {
+            boardEye = new ResizeObserver(() => layoutBoard());
+            boardEye.observe(td.querySelector('.td-board'));
+        }
+        return td;
     }
-    function arrangeHead(order, heroOn) {
-        const off = order.filter(c => !c.on).map(c => c.key);
-        if (!heroOn) off.unshift('now');
-        return `
-            <div class="td-arrange">
-                <span>Drag the cards where you want them.</span>
-                ${off.map(k => `<button type="button" class="td-chip" data-show="${k}">+ ${esc(cardLabel(k))}</button>`).join('')}
-                <span class="td-arrange-end">
-                    ${heroOn ? '<button type="button" class="ghost-btn" data-hide="now">Hide the top</button>' : ''}
-                    ${typeof isMobileViewMode !== 'undefined' && isMobileViewMode ? '' : '<button type="button" class="ghost-btn" data-other-modules title="Put Notes, the timer or any other module next to Today">Add other modules</button>'}
-                    <button type="button" class="btn btn-primary btn-sm" data-arrange-done>Done</button>
-                </span>
-            </div>`;
+
+    // A view of another section goes home before its card does
+    function sendHome(el) {
+        const reg = document.getElementById('module-registry');
+        const mod = el && el.querySelector('.td-view > .module-container');
+        if (mod && reg) reg.appendChild(mod);
     }
-    function bindArrange(root) {
-        root.querySelector('[data-arrange]')?.addEventListener('click', () => { arrange(true); root.scrollTop = 0; });
-        if (!arranging) return;
-        const list = () => cardOrder().map(c => Object.assign({}, c));
-        const change = (key, patch) => saveCards(list().map(c => (c.key === key ? Object.assign(c, patch) : c)));
-        // up / down: past the next card that is in the same column (or simply the next one on the phone)
-        const move = (key, dir) => {
-            const all = list(), phone = typeof isMobileViewMode !== 'undefined' && isMobileViewMode;
-            const i = all.findIndex(c => c.key === key);
-            for (let j = i + dir; j >= 0 && j < all.length; j += dir) {
-                if (!all[j].on || all[j].col === 'top' || (!phone && all[j].col !== all[i].col)) continue;
-                const [c] = all.splice(i, 1);
-                all.splice(j, 0, c);
-                saveCards(all);
-                return;
-            }
-        };
-        const on = (attr, fn) => root.querySelectorAll(`[${attr}]`).forEach(b => b.addEventListener('click', () => fn(b.getAttribute(attr))));
-        on('data-up', (k) => move(k, -1));
-        on('data-down', (k) => move(k, 1));
-        on('data-swap', (k) => change(k, { col: list().find(c => c.key === k).col === 'main' ? 'side' : 'main' }));
-        on('data-hide', (k) => change(k, { on: false }));
-        on('data-show', (k) => change(k, { on: true }));
-        root.querySelector('[data-arrange-done]')?.addEventListener('click', () => arrange(false));
-        root.querySelector('[data-other-modules]')?.addEventListener('click', () => { arrange(false); if (typeof toggleLayoutEditMode === 'function') toggleLayoutEditMode(true); });
-        root.querySelectorAll('[data-grip]').forEach(bar => bar.addEventListener('pointerdown', (e) => startDrag(e, bar, root)));
+    function mountView(el, view) {
+        const body = el.querySelector('.td-card-body');
+        const info = dashboardModules[view], mod = document.getElementById(info.id);
+        if (!mod) return;
+        // the view says its own name: the card says which section it comes from
+        const from = typeof findSectionForModule === 'function' ? findSectionForModule(view) : null;
+        write(body, `<div class="today-section-head td-from"><span>${esc(from && from.secKey !== 'today' ? NAV_SECTIONS[from.secKey].label : nameOf('mod:' + view))}</span><button type="button" class="ghost-btn" data-open-view="${esc(view)}" aria-label="Open ${esc(nameOf('mod:' + view))}">Open</button></div><div class="td-view"></div>`);
+        const host = body.querySelector('.td-view');
+        if (mod.parentElement !== host) host.appendChild(mod);
+        if (typeof activeSlots !== 'undefined' && !activeSlots.includes(view)) activeSlots.push(view);
+        try { info.render(); } catch (e) { console.error(`[CORTEX] Error rendering "${view}":`, e); }
     }
-    // The card itself follows the pointer from place to place; letting go reads the page back as the order
-    function startDrag(e, bar, root) {
-        if (e.button !== 0 || e.pointerType === 'touch' || e.target.closest('button')) return;
-        e.preventDefault();
-        const card = bar.closest('.today-card');
-        const cols = [...root.querySelectorAll('.td-col')];
-        card.classList.add('is-dragging');
-        const onMove = (ev) => {
-            const col = cols.find(c => { const r = c.getBoundingClientRect(); return ev.clientX >= r.left && ev.clientX <= r.right; }) || card.parentElement;
-            const others = [...col.querySelectorAll(':scope > .today-card')].filter(c => c !== card);
-            const before = others.find(c => { const r = c.getBoundingClientRect(); return ev.clientY < r.top + Math.min(r.height / 2, 80); }) || null;
-            if (card.parentElement !== col || card.nextElementSibling !== before) col.insertBefore(card, before);
-        };
-        const onUp = () => {
-            document.removeEventListener('pointermove', onMove);
-            document.removeEventListener('pointerup', onUp);
-            document.removeEventListener('pointercancel', onUp);
-            card.classList.remove('is-dragging');
-            // the order of the phone is the one your eye follows: from the top down, left before right
-            const seen = cols.flatMap((c, ci) => [...c.querySelectorAll(':scope > .today-card')].map((el, i) => ({ key: el.dataset.card, col: c.dataset.col, ci, i })))
-                .sort((a, b) => a.i - b.i || a.ci - b.ci);
-            const all = list0();
-            const moved = seen.map(s => Object.assign({}, all.find(c => c.key === s.key), { col: s.col }));
-            saveCards([...all.filter(c => c.col === 'top'), ...moved, ...all.filter(c => c.col !== 'top' && !seen.some(s => s.key === c.key))]);
-        };
-        document.addEventListener('pointermove', onMove);
-        document.addEventListener('pointerup', onUp);
-        document.addEventListener('pointercancel', onUp);
-    }
-    const list0 = () => cardOrder().map(c => Object.assign({}, c));
 
     function renderTodayModule() {
         renders++;
@@ -638,7 +601,11 @@
         const root = document.getElementById('module-today');
         if (!root) return;
         // Drawing a study window: day view + panel instead of the cards (js/modules/study-draft.js)
-        if (window.CortexStudyDraft && CortexStudyDraft.isActive('today')) { CortexStudyDraft.renderToday(root); return; }
+        if (window.CortexStudyDraft && CortexStudyDraft.isActive('today')) {
+            root.querySelectorAll('.td-board > .today-card').forEach(sendHome);
+            CortexStudyDraft.renderToday(root);
+            return;
+        }
         const motionSnap = M ? M.snapshot(root) : null;
 
         // Today always shows today, whatever date other modules are browsing
@@ -647,7 +614,6 @@
         const doneCount = items.filter(i => i.done).length;
         const isAllDone = items.length > 0 && doneCount === items.length;
         const celebrating = isAllDone && M && M.isJust('alldone', todayStr);
-        const isPhone = typeof isMobileViewMode !== 'undefined' && isMobileViewMode;
 
         const openRoutines = new Set([...root.querySelectorAll('.today-routine[open] summary span:first-child')].map(e => e.textContent));
         const earlier = root.querySelector('.td-earlier');
@@ -655,7 +621,6 @@
         const keepInput = root.querySelector('#today-add-input');
         const draft = keepInput ? keepInput.value : '';
         const hadFocus = keepInput && document.activeElement === keepInput;
-        const prevScroll = root.scrollTop;
 
         const cardHtml = {
             week: () => renderWeekPriorities(),
@@ -679,40 +644,49 @@
                 <div class="today-timeline">${renderTimeline()}</div>`
         };
 
-        const order = cardOrder().filter(c => cardHtml[c.key]);
-        const cardOf = (c, i, list) => {
-            const html = cardHtml[c.key]();
-            if (!html && !arranging) return '';
-            return `<div class="today-card${c.key === 'tasks' && celebrating ? ' is-alldone' : ''}" data-card="${c.key}">
-                ${arranging ? arrangeBar(c, i, list, isPhone) : ''}
-                <div class="td-card-body" ${arranging ? 'inert' : ''}>${html || '<div class="today-empty">Nothing to show today.</div>'}</div>
-            </div>`;
-        };
-        const on = order.filter(c => c.on);
-        const colHtml = (col) => { const list = isPhone ? on : on.filter(c => c.col === col); return list.map((c, i) => cardOf(c, i, list)).join(''); };
-        const main = colHtml('main'), side = isPhone ? '' : colHtml('side');
-        const heroOn = cardOrder().some(c => c.key === 'now' && c.on);
-        const bare = !heroOn && !main && !side;
+        const td = skeleton(root), board = td.querySelector(':scope > .td-board');
+        const edit = arranging(), live = isLive(root);
+        const heroOn = cardList().some(c => c.key === 'now' && c.on);
+        write(td.querySelector(':scope > .td-top'), `${heroOn ? renderHero() : ''}${renderReviewInvite()}`);
 
-        root.innerHTML = `
-            <div class="td ${arranging ? 'is-arranging' : ''}">
-                ${heroOn ? renderHero() : ''}
-                ${renderReviewInvite()}
-                ${arranging ? arrangeHead(order, heroOn) : ''}
-                ${bare && !arranging ? '<div class="today-empty">Every card is hidden. Press Arrange to choose what Today shows.</div>' : `
-                <div class="td-grid ${main && side || arranging && !isPhone ? '' : 'is-single'}">
-                    <div class="td-col" data-col="main">${main}</div>
-                    ${isPhone ? '' : `<div class="td-col" data-col="side">${side}</div>`}
-                </div>`}
-                ${arranging ? '' : '<div class="td-foot"><button type="button" class="ghost-btn" data-arrange>Arrange this page</button></div>'}
-            </div>`;
-        if (prevScroll) root.scrollTop = prevScroll;
+        const keep = [];
+        cardList().filter(c => c.on && c.key !== 'now').forEach(c => {
+            const view = viewOf(c.key);
+            if (c.key.startsWith('mod:') ? !view || !live || !isViewOn(view) : !cardHtml[c.key]) return;
+            let html = view ? null : cardHtml[c.key]();
+            if (!view && !html) {
+                if (!edit) return;
+                html = `<div class="today-section-head"><span>${esc(nameOf(c.key))}</span></div><div class="today-empty">Nothing to show today.</div>`;
+            }
+            let el = board.querySelector(`:scope > [data-card="${c.key}"]`);
+            if (!el) {
+                el = document.createElement('div');
+                el.className = 'today-card';
+                el.dataset.card = c.key;
+                el.innerHTML = '<div class="td-card-body"></div>';
+                board.appendChild(el);
+                if (boardEye) boardEye.observe(el);
+            }
+            if (view) mountView(el, view); else write(el.firstElementChild, html);
+            keep.push(el);
+        });
+        [...board.children].forEach(el => {
+            if (!el.dataset.card || keep.includes(el)) return;
+            sendHome(el);
+            if (boardEye) boardEye.unobserve(el);
+            el.remove();
+        });
+        // the order in the page is the one you see (it is what Tab follows)
+        keep.forEach((el, i) => { if (board.children[i] !== el) board.insertBefore(el, board.children[i] || null); });
+        board.querySelector('[data-card="tasks"]')?.classList.toggle('is-alldone', Boolean(celebrating));
+        td.querySelector(':scope > .td-none').hidden = heroOn || keep.length > 0;
+        td.classList.toggle('is-arranging', edit);
 
         root.querySelectorAll('.today-routine').forEach(d => {
             if (openRoutines.has(d.querySelector('summary span')?.textContent)) d.open = true;
         });
         const input = root.querySelector('#today-add-input');
-        if (input) {
+        if (input && input !== keepInput) {
             input.value = draft;
             if (hadFocus) input.focus();
             input.addEventListener('keydown', (e) => {
@@ -726,14 +700,54 @@
             });
         }
 
-        bindCards(root);
-        bindArrange(root);
+        layoutBoard();
+        if (edit) CortexArrange.dress();
         if (M) M.replay(root, motionSnap);
+    }
+    const isViewOn = (view) => {
+        const hit = typeof findSectionForModule === 'function' ? findSectionForModule(view) : null;
+        return !hit || typeof isModuleEnabled !== 'function' || isModuleEnabled(hit.tabKey);
+    };
+
+    // Widths first, then how tall each card came out, then its place
+    function layoutBoard(list = trial || cardList()) {
+        const root = document.getElementById('module-today');
+        const board = root && root.querySelector(':scope > .td > .td-board');
+        if (!board || !board.clientWidth || !isLive(root)) return null;
+        const W = board.clientWidth, gap = parseFloat(getComputedStyle(board).getPropertyValue('--gap')) || 12;
+        const single = phoneNow() || W < 760, folded = single && arranging();
+        const col = (W + gap) / CortexCards.COLS;
+        const els = {};
+        [...board.children].forEach(el => { if (el.dataset.card) els[el.dataset.card] = el; });
+        const shown = list.filter(c => els[c.key]);
+        shown.forEach(c => {
+            const el = els[c.key];
+            const w = single ? W : Math.round(c.w * col - gap);
+            if (el._w !== w) { el.style.width = `${w}px`; el._w = w; }
+            // on the phone, while you arrange, the cards fold: you see all of them at once
+            const h = folded ? '' : c.h ? `${c.h}px` : '';
+            if (el.style.height !== h) el.style.height = h;
+            el.classList.toggle('is-fixed', Boolean(h));
+        });
+        const heights = {};
+        shown.forEach(c => { heights[c.key] = els[c.key].offsetHeight; });
+        const p = CortexCards.pack(shown, c => heights[c.key], { gap, single });
+        // cards slide to a new place; not the first time, and not while the window is being resized
+        board.classList.toggle('is-smooth', Boolean(placed && placed.W === W));
+        shown.forEach(c => {
+            const el = els[c.key], r = p.rects[c.key];
+            r.px = single ? 0 : Math.round(c.x * col); r.pw = el._w;
+            if (c.key === inHand) return;
+            const at = `translate(${r.px}px, ${Math.round(r.y)}px)`;
+            if (el.style.transform !== at) el.style.transform = at;
+        });
+        board.style.height = `${Math.ceil(p.height)}px`;
+        placed = { rects: p.rects, heights, height: p.height, W, single, col, gap, els, list: shown };
+        return placed;
     }
 
     // What the cards do (Today and the HUD draw the same cards, so they share this)
     function bindCards(root) {
-        if (window.CortexFocusView) CortexFocusView.mount(root);
         root.querySelectorAll('[data-rt-step]').forEach(b => b.addEventListener('click', () => {
             if (M) M.mark('step', b.dataset.rtStep);
             if (typeof toggleRoutineStepCheckbox === 'function') toggleRoutineStepCheckbox(b.dataset.rt, b.dataset.rtStep, todayStr);
@@ -766,6 +780,10 @@
             try { quickStartTaskFocus(el.dataset.go, { minutes: Number(el.dataset.goMin) || undefined }); } finally { selectedDateStr = prev; }
             moreOpen = false;
             renderTodayModule();
+        }));
+        root.querySelectorAll('[data-open-view]').forEach(b => b.addEventListener('click', () => {
+            const hit = findSectionForModule(b.dataset.openView);
+            if (hit) navigateToSection(hit.secKey, hit.tabKey);
         }));
         root.querySelector('[data-else]')?.addEventListener('click', () => { moreOpen = !moreOpen; renderTodayModule(); });
         root.querySelectorAll('[data-nav]').forEach(el => {
@@ -973,7 +991,15 @@
         return '';
     }
 
-    window.CortexToday = { cardHtml: hudCardHtml, bindCards, liveTick: (el) => liveTick(el), watchAllDone, arrange, isArranging: () => arranging };
+    window.CortexToday = { cardHtml: hudCardHtml, bindCards, liveTick: (el) => liveTick(el), watchAllDone,
+        // for js/core/arrange.js: the board as it is, as it would be, and the new one to keep
+        board: {
+            root: () => document.getElementById('module-today'),
+            at: () => placed,
+            list: () => cardList().map(c => Object.assign({}, c)),
+            show: (list, key = null) => { trial = list; inHand = list ? key : null; return layoutBoard(); },
+            save: (list) => { trial = inHand = null; setPref('todayCards', list, { rerender: false }); renderTodayModule(); }
+        } };
 
     // Register as a module of the tiling engine (usable as a tile too)
     if (typeof dashboardModules !== 'undefined') {
@@ -998,9 +1024,9 @@
         const run = typeof window.getRunningFocusProgress === 'function' ? window.getRunningFocusProgress() : null;
         const t = el.querySelector('.today-now-time');
         if (!t) return false;
-        const secs = Math.abs(timeRemaining || 0);
-        t.textContent = `${pad(Math.floor(secs / 60))}:${pad(secs % 60)}`;
-        if (window.CortexFocusView && CortexFocusView.hiddenHome()) return true;   // nothing else may tick
+        t.textContent = focusClock();
+        // the planned time just ended: the card changes its words and its buttons
+        if (isOverstudy() !== Boolean(el.querySelector('.today-now.is-over'))) return false;
         const bar = el.querySelector('.today-progress > div');
         if (bar && totalPhaseTime > 0) bar.style.width = `${Math.max(0, Math.min(100, (1 - timeRemaining / totalPhaseTime) * 100)).toFixed(1)}%`;
         if (run) {
@@ -1019,7 +1045,7 @@
     setInterval(() => {
         const el = document.getElementById('module-today');
         if (!el || !el.isConnected || el.closest('#module-registry')) return;
-        if (arranging || document.getElementById('study-editor') || document.getElementById('meal-sheet')) return;
+        if (arranging() || document.getElementById('study-editor') || document.getElementById('meal-sheet')) return;
         const running = typeof focusPlaylist !== 'undefined' && focusPlaylist.length > 0 && currentPlaylistIndex < focusPlaylist.length;
         const m = new Date().getMinutes();
         // never redraw under what you are typing (the to-do box, the page you reached last night…)

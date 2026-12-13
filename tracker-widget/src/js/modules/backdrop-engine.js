@@ -131,7 +131,6 @@
 
         let cfg = null, color = '#ffffff';
         let W = 0, H = 0, D = 1, U = 1, t = 0, last = 0, rafId = 0, on = false, cap = 144;
-        let breath = false, breathT = 0, breathK = 0;                      // 0 … 1, eased in and out
         let ptrScreen = null, ptr = null, ptrK = 0, sign = 1;
         let scene = 'field', veil = 0;                                     // veil: 0 … 1 while a scene comes in
         const fields = blend(), lattices = blend();
@@ -253,11 +252,6 @@
         }
 
         function drawField(dt, strength) {
-            // one slow breath every 12 s: the flow nearly rests, then goes again
-            const b = 0.5 - 0.5 * cos(breathT * 2 * PI / 12);
-            const pace = 1 + breathK * (0.25 + 1.15 * b - 1);
-            const light = 1 + breathK * (0.55 + 0.45 * b - 1);
-
             fadeFrames += dt / FRAME;
             if (fadeFrames >= fadeK) {
                 const a = 1 - pow(1 - clamp(cfg.fade, 0.001, 0.99), fadeFrames);
@@ -271,7 +265,7 @@
             }
             if (strength <= 0) return;
 
-            const h = 0.6 * dt * cfg.speed * pace, mode = cfg.themeColor ? 'mono' : cfg.colorMode;
+            const h = 0.6 * dt * cfg.speed, mode = cfg.themeColor ? 'mono' : cfg.colorMode;
             const paths = palette.map(() => new Path2D());
             const cx = W / 2, cy = H / 2, aged = dt / FRAME;
             for (let i = 0; i < N; i++) {
@@ -290,7 +284,7 @@
             }
             ctx.lineWidth = cfg.width;
             ctx.lineCap = 'round';
-            paths.forEach((p, i) => { ctx.strokeStyle = palette[i](strength * light); ctx.stroke(p); });
+            paths.forEach((p, i) => { ctx.strokeStyle = palette[i](strength); ctx.stroke(p); });
         }
 
         // ---- lattice
@@ -322,12 +316,10 @@
         function drawLattice(dt, strength) {
             if (!net || net.R !== cfg.latN / 2) net = makeNet();
             const list = lattices.list();
-            const b = 0.5 - 0.5 * cos(breathT * 2 * PI / 12);
-            const swell = 1 + breathK * (0.45 + 0.75 * b - 1);
             yaw += dt * cfg.latTurn * 0.06;
             const R = net.R, tilt = cfg.latTilt * PI / 180, cp = cos(tilt), sp = sin(tilt), cw = cos(yaw), sw = sin(yaw);
             const dist = R * 1.3, f = (max(W, H * 1.15) / 2) * dist / (0.78 * R), cx = W / 2, cy = H * 0.45;
-            const amp = cfg.latHeight * swell;
+            const amp = cfg.latHeight;
 
             // the cursor lifts (or presses) the net where it points
             let bm = 0, bn = 0, bump = 0;
@@ -396,8 +388,6 @@
         }
         function step(dt) {
             t += dt;
-            breathK = clamp(breathK + (breath ? dt : -dt) / 2, 0, 1);
-            if (breathK) breathT += dt; else breathT = 0;
             // cursor: followed softly, its effect fades in and out
             if (ptrScreen) {
                 const lattice = scene === 'lattice';
@@ -440,7 +430,6 @@
             },
             clear() { if (W) ctx.clearRect(0, 0, W, H); veil = 0; },
             limit(fps) { cap = fps; },
-            breathe(v) { breath = Boolean(v); },
             pointer(p) { ptrScreen = p; },
             click(x, y) {
                 if (!cfg || cfg.click === 'nessuno' || scene !== 'field') return;
@@ -452,7 +441,7 @@
                 }
             },
             // for the tests
-            peek: () => ({ scene, veil, weights: fields.list().map(i => [i.key, i.w]), latWeights: lattices.list().map(i => [i.key, i.w]), count: N, xs: X, breathK, at: (x, y) => { F(x, y); return [acc[0], acc[1]]; } })
+            peek: () => ({ scene, veil, weights: fields.list().map(i => [i.key, i.w]), latWeights: lattices.list().map(i => [i.key, i.w]), count: N, xs: X, at: (x, y) => { F(x, y); return [acc[0], acc[1]]; } })
         };
     }
 

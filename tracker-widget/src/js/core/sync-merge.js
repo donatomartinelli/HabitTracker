@@ -9,7 +9,7 @@
 //                                            la versione perdente va nell'elenco dei conflitti
 //
 // Regole per le liste:
-//   - liste di oggetti con "id" (task, spese, eventi...) → unione elemento per elemento
+//   - liste di oggetti con "id" (task, spese, eventi...) o "key" (le schede di Today) → elemento per elemento
 //   - altre liste (categorie, log senza id...)           → unione come insieme
 //
 // Funzioni pure, senza dipendenze: testabili anche fuori dal browser (node).
@@ -41,13 +41,14 @@
         return v === undefined ? undefined : JSON.parse(JSON.stringify(v));
     }
 
-    function isIdArray(arr) {
+    // true se ogni elemento ha il campo f, sempre diverso: allora quel campo dice chi e' chi
+    function isKeyed(arr, f) {
         if (!Array.isArray(arr)) return false;
         const seen = new Set();
         for (const el of arr) {
             if (!isPlainObject(el)) return false;
-            if (el.id === undefined || el.id === null || el.id === '') return false;
-            const k = String(el.id);
+            if (el[f] === undefined || el[f] === null || el[f] === '') return false;
+            const k = String(el[f]);
             if (seen.has(k)) return false;
             seen.add(k);
         }
@@ -66,9 +67,8 @@
         }
         if (Array.isArray(local) && Array.isArray(remote)) {
             const b = Array.isArray(base) ? base : [];
-            if (isIdArray(local) && isIdArray(remote) && (b.length === 0 || isIdArray(b))) {
-                return mergeIdArrays(b, local, remote, path, ctx);
-            }
+            const f = ['id', 'key'].find(k => isKeyed(local, k) && isKeyed(remote, k) && (b.length === 0 || isKeyed(b, k)));
+            if (f) return mergeKeyed(f, b, local, remote, path, ctx);
             return mergeSetArrays(Array.isArray(base) ? base : null, local, remote);
         }
 
@@ -108,8 +108,8 @@
         return out;
     }
 
-    function mergeIdArrays(base, local, remote, path, ctx) {
-        const byId = (arr) => new Map(arr.map(el => [String(el.id), el]));
+    function mergeKeyed(f, base, local, remote, path, ctx) {
+        const byId = (arr) => new Map(arr.map(el => [String(el[f]), el]));
         const B = byId(base), L = byId(local), R = byId(remote);
         const result = [];
         const emitted = new Set();
@@ -131,16 +131,16 @@
 
         // Ordine: quello locale, poi gli elementi nuovi del remoto nella loro posizione relativa
         for (const el of local) {
-            const id = String(el.id);
+            const id = String(el[f]);
             const v = resolve(id);
             emitted.add(id);
             if (v !== MISSING) result.push(v);
         }
         let insertAt = 0;
         for (const el of remote) {
-            const id = String(el.id);
+            const id = String(el[f]);
             if (emitted.has(id)) {
-                const idx = result.findIndex(x => String(x.id) === id);
+                const idx = result.findIndex(x => String(x[f]) === id);
                 if (idx !== -1) insertAt = idx + 1;
                 continue;
             }

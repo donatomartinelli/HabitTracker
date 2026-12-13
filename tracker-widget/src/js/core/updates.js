@@ -55,9 +55,9 @@
         try { st.info = await invoke('live_info'); } catch (e) { return; }      // a program from before live.rs
         st.ready = Boolean(st.info.ready);
         changed();
-        // this version works: the rail is on screen
+        // this version works: its menu, the dock, is on screen
         const up = setInterval(() => {
-            if (!document.querySelector('#app-rail .rail-item, #mobile-bottom-nav .mob-nav-tab')) return;
+            if (!document.querySelector('#mobile-bottom-nav .dock-item')) return;
             clearInterval(up);
             invoke('live_ok').catch(() => {});
         }, 1000);

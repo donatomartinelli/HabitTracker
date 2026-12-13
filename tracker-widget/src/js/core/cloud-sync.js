@@ -415,7 +415,7 @@ function rerenderAllAfterSync() {
         'refreshActivePanesInPlace', 'renderTasks', 'renderCalendar', 'renderWeeklyPlanner',
         'renderDayPlannerModule', 'renderDiet', 'renderGymDashboard', 'renderMoneyDashboard',
         'renderUniDashboard', 'renderNoteCategories', 'syncMobileModeUI', 'renderTodayModule', 'renderReadingModule',
-        'updateWorkspaceDropdownUI', 'updateExternalBridgeSettingsUI'
+        'updateExternalBridgeSettingsUI'
     ];
     for (const fn of calls) {
         try { if (typeof window[fn] === 'function') window[fn](); }

@@ -1,0 +1,110 @@
+/* ==========================================================================
+   ARRANGE (js/core/arrange.js): the pieces of the page come loose. Each one is
+   under a thin veil with its name; the one you hold follows you, a dashed
+   outline waits for it, the dock turns into a tray.
+   ========================================================================== */
+
+/* ------------------------------------------------------------------ the veil over a piece */
+.arr-cover {
+    position: absolute; inset: 0; z-index: 8; border-radius: inherit; cursor: grab;
+    background: color-mix(in srgb, var(--t-bg1) 22%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-main) 22%, transparent);
+    touch-action: pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
+    animation: fvIn 160ms ease both;
+    transition: box-shadow var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+}
+.arr-cover.is-fixed { cursor: default; inset: 0 0 12px; border-radius: var(--r-2); }
+.arr-cover:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-main) 60%, transparent); outline: none; }
+.arr-cover:focus-visible { box-shadow: inset 0 0 0 2px var(--text-main); }
+.arr-name, .arr-x {
+    position: absolute; top: 8px; height: 32px; display: inline-flex; align-items: center; border: none;
+    border-radius: var(--r-1); background: color-mix(in srgb, var(--t-bg2) 86%, var(--text-main)); color: var(--text-main);
+    font: inherit; font-size: var(--font-xs); box-shadow: var(--rim);
+}
+.arr-name { left: 8px; max-width: calc(100% - 60px); padding: 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; touch-action: none; }
+.arr-x { right: 8px; width: 32px; justify-content: center; padding: 0; cursor: pointer; }
+.arr-x:hover { background: var(--text-main); color: var(--t-bg1); }
+.arr-x::after { content: ''; position: absolute; inset: -6px; }
+
+/* the name takes the place of the title under it */
+.arr-cover::before { content: ''; position: absolute; inset: 1px 1px auto; height: 60px; border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; background: linear-gradient(color-mix(in srgb, var(--t-bg2) 96%, transparent) 40px, transparent); pointer-events: none; }
+.arr-cover.is-fixed::before { display: none; }
+body.arranging :is(.section-compose, .td-date) { visibility: hidden; }
+
+/* the edges you can pull: a small bar that shows when you are near */
+.arr-edge { position: absolute; touch-action: none; }
+.arr-edge::after { content: ''; position: absolute; left: 50%; top: 50%; translate: -50% -50%; border-radius: 3px; background: color-mix(in srgb, var(--text-main) 46%, transparent); transition: background-color var(--dur-fast) var(--ease), scale var(--dur-fast) var(--ease); }
+.arr-edge:is(.is-l, .is-r) { top: 44px; bottom: 16px; width: 18px; cursor: ew-resize; }
+.arr-edge:is(.is-l, .is-r)::after { width: 4px; height: min(40px, 70%); }
+.arr-edge.is-l { left: -8px; }
+.arr-edge.is-r { right: -8px; }
+.arr-edge.is-b { left: 16px; right: 16px; bottom: -8px; height: 18px; cursor: ns-resize; }
+.arr-edge.is-b::after { width: 40px; height: 4px; }
+.arr-edge:hover::after, .is-sized .arr-edge::after { background: var(--text-main); }
+.is-sized > .arr-cover { box-shadow: inset 0 0 0 2px var(--text-main); }
+body.arr-sizing-x, body.arr-sizing-x * { cursor: ew-resize !important; }
+body.arr-sizing-y, body.arr-sizing-y * { cursor: ns-resize !important; }
+
+/* ------------------------------------------------------------------ the piece in your hand */
+.is-held { z-index: 30 !important; transition: scale 180ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 140ms ease !important; pointer-events: none; animation: none !important; }
+.is-held > .arr-cover { background: transparent; box-shadow: inset 0 0 0 2px var(--text-main); }
+.today-card.is-held, .quadrant-cell.is-held { box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55); background: color-mix(in srgb, var(--t-bg2) 94%, var(--text-main)) !important; }
+.is-held.is-leaving { opacity: 0.45; }
+.arr-slot { position: absolute; left: 0; top: 0; border-radius: var(--r-2); border: 1.5px dashed color-mix(in srgb, var(--text-main) 46%, transparent); background: color-mix(in srgb, var(--text-main) 6%, transparent); pointer-events: none; transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), width 180ms cubic-bezier(0.2, 0.8, 0.2, 1), height 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.arr-slot[hidden] { display: none; }
+body.arr-holding, body.arr-holding * { cursor: grabbing !important; }
+.is-new > .arr-cover::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--text-main); opacity: 0; pointer-events: none; animation: arrNew 900ms ease; }
+@keyframes arrNew { 0%, 30% { opacity: 0.24; } }
+
+/* Overview: on the phone the cards fold, so you see them all */
+body.arranging #module-today .td { padding-bottom: 40px; }
+body.arranging .td-card-body { pointer-events: none; }
+body.arranging.mobile-view-mode .td-board > .today-card { height: 108px; overflow: hidden; }
+body.arranging.mobile-view-mode .td-board .td-card-body { -webkit-mask-image: linear-gradient(#000 30%, transparent 96%); mask-image: linear-gradient(#000 30%, transparent 96%); }
+body.arranging.mobile-view-mode .arr-cover { background: color-mix(in srgb, var(--t-bg1) 36%, transparent); }
+body.arranging .td-top { position: relative; }
+
+/* ------------------------------------------------------------------ the panes of the other pages */
+.arr-stage { position: relative; flex: 1; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.arr-stage > .quadrant-cell { position: absolute; left: 0; top: 0; contain: layout paint style; transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1), width 260ms cubic-bezier(0.2, 0.8, 0.2, 1), height 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.arr-stage.is-still > .quadrant-cell { transition: none; }
+.arr-stage .arr-cover { touch-action: none; }
+.arr-divider { position: absolute; z-index: 9; touch-action: none; }
+.arr-divider.is-row { cursor: ew-resize; }
+.arr-divider.is-col { cursor: ns-resize; }
+.arr-divider::after { content: ''; position: absolute; left: 50%; top: 50%; translate: -50% -50%; border-radius: 3px; background: color-mix(in srgb, var(--text-main) 46%, transparent); }
+.arr-divider.is-row::after { width: 4px; height: 40px; }
+.arr-divider.is-col::after { width: 40px; height: 4px; }
+.arr-divider:hover::after { background: var(--text-main); }
+.arr-stage.is-moving .arr-divider { opacity: 0; }
+/* the dock's room: the tray floats over the page, the last row of panes stops above it */
+body.arranging-panes #app-content-wrapper.layout { padding-bottom: calc(var(--dock-h) + 28px) !important; }
+
+/* ------------------------------------------------------------------ the tray */
+body.arranging #mobile-bottom-nav { opacity: 0; pointer-events: none; }
+.arr-tray { z-index: 1250; display: flex; align-items: center; animation: arrTray 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes arrTray { from { opacity: 0; translate: 0 16px; } }
+.arr-tray .dock-item { color: var(--text-main); }
+.arr-tray .dock-item:disabled { opacity: 0.36; cursor: default; background: transparent; }
+.arr-tray .dock-item.is-done, .arr-tray .dock-item.is-done:hover { background: var(--accent); color: var(--accent-ink); }
+.arr-bin { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: inherit; color: var(--text-main); font-size: var(--font-sm); opacity: 0; pointer-events: none; transition: opacity 140ms ease, background-color 140ms ease; }
+.arr-tray.is-bin .dock-item { opacity: 0; transition: opacity 120ms ease; }
+.arr-tray.is-bin .arr-bin { opacity: 1; }
+.arr-tray.is-over .arr-bin { background: var(--accent); color: var(--accent-ink); }
+
+/* ------------------------------------------------------------------ what you can add */
+.arr-gallery { position: fixed; z-index: 1240; left: 50%; bottom: calc(var(--dock-space) - 4px); margin-left: calc(min(820px, 100vw - 24px) / -2); width: min(820px, calc(100vw - 24px)); max-height: min(560px, calc(100dvh - 160px)); padding: 0; overflow: hidden; display: flex; transform-origin: 40% 100%; }
+.arr-gallery-in { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px; }
+.arr-gallery h3 { font-size: var(--font-sm); font-weight: 600; margin: 24px 0 8px; border: 0; }
+.arr-gallery h3:first-child { margin-top: 0; }
+.arr-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.arr-item { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; min-height: 64px; border: none; border-radius: var(--r-1); background: var(--chip); color: var(--text-main); font: inherit; font-size: var(--font-sm); text-align: left; cursor: pointer; transition: background-color var(--dur-fast) var(--ease); }
+.arr-item strong { font-weight: 500; }
+.arr-item span { font-size: var(--font-xs); color: var(--text-muted); line-height: 1.4; }
+.arr-item:is(:hover, :focus-visible) { background: var(--chip-hi); outline: none; }
+body.mobile-view-mode .arr-items { grid-template-columns: minmax(0, 1fr); }
+
+/* every day, on the computer: a card can be pulled by its title */
+body:not(.mobile-view-mode):not(.arranging) .td-board > .today-card > .td-card-body > .today-section-head:first-child { cursor: grab; }
+/* a card without a title keeps all of itself visible */
+.today-card:not(:has(> .td-card-body > .today-section-head)) > .arr-cover::before { display: none; }

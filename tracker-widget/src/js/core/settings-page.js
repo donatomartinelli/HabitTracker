@@ -95,7 +95,7 @@
                         ${button('Delete', `data-view-del="${esc(p.id)}"`, 'is-quiet is-danger')}
                     </span>
                 </div>`).join('')
-            : '<div class="cx-empty">No saved views. Arrange the panels of a page, then save them here.</div>';
+            : '<div class="cx-empty">No saved views. Arrange a page, then save it here.</div>';
         return `
             ${group('Start', row('Start screen', 'What Cortex opens when you launch it.', startSel))}
             ${group('Day hours', `
@@ -103,21 +103,14 @@
                 ${row('Day ends at', 'Bottom of the timelines.', `<select class="cx-select" data-pref-select="dayEnd">${timeOptions(1200, 1440, 30, getPref('dayEnd'))}</select>`)}
             `, 'The day phases (early morning, late morning, afternoon, evening) keep their times and stretch to these limits. The same on all your devices.')}
             ${isPhone() ? '' : group('Your own pages', `
-                ${row('Put panels side by side', 'Any module next to any other: drag them where you want. Press E on any page except Today, which has its own Arrange.', button('Arrange panels', 'data-act="edit-layout"'))}
-                ${row('Save this arrangement', 'Keep the panels you have now as a named view.', `<span class="cx-inline"><input type="text" class="cx-input" id="cx-view-name" placeholder="View name" maxlength="40">${button('Save', 'data-act="save-view"')}</span>`)}
+                ${row('Arrange this page', 'Grab a card and move it, pull its corner to resize it, add any other view of Cortex. Shortcut: E.', button('Arrange', 'data-act="edit-layout"'))}
+                ${row('Save this arrangement', 'Keep it as a named view, under More in the dock.', `<span class="cx-inline"><input type="text" class="cx-input" id="cx-view-name" placeholder="View name" maxlength="40">${button('Save', 'data-act="save-view"')}</span>`)}
                 <div class="cx-list">${viewsHtml}</div>`)}
             ${group('Help', row('Everything Cortex does', 'Sections and modules, what you can type, the keys and every setting. Shortcut: ?', button('Open Help', 'data-act="shortcuts"')))}
         `;
     }
 
     function sectionAppearance() {
-        const accent = getPref('accent');
-        const presetHit = (typeof ACCENT_PRESETS !== 'undefined' ? ACCENT_PRESETS : []).find(p => p.color.toLowerCase() === accent.toLowerCase());
-        const swatches = `
-            <div class="cx-swatches" role="radiogroup" aria-label="Accent colour">
-                ${(typeof ACCENT_PRESETS !== 'undefined' ? ACCENT_PRESETS : []).map(p => `<button type="button" class="cx-swatch ${presetHit && presetHit.id === p.id ? 'active' : ''}" style="--sw:${p.color}" data-accent="${p.color}" aria-label="${esc(p.label)}" title="${esc(p.label)}"></button>`).join('')}
-                <label class="cx-swatch is-custom ${presetHit ? '' : 'active'}" style="--sw:${esc(accent)}" title="Custom colour"><input type="color" value="${esc(accent)}" data-accent-custom aria-label="Custom accent colour"></label>
-            </div>`;
         const fontNow = (() => { try { return localStorage.getItem('cortex_font') || 'vt323'; } catch (e) { return 'vt323'; } })();
         const fonts = seg('font', [
             { value: 'vt323', label: 'Terminal', style: "font-family:'VT323',monospace!important;font-size-adjust:.56" },
@@ -125,13 +118,12 @@
             { value: 'space', label: 'Space', style: "font-family:'Space Mono',monospace!important" },
             { value: 'classic', label: 'System', style: 'font-family:var(--font-system)!important' }
         ], fontNow);
-        const red = typeof isRedMode !== 'undefined' && isRedMode;
         const theme = getPref('theme');
         const themes = `
             <div class="cx-themes" role="radiogroup" aria-label="Theme">
                 ${(typeof THEMES !== 'undefined' ? THEMES : []).map(t => `
                     <button type="button" class="cx-theme ${t.id === theme ? 'active' : ''}" data-theme-pick="${esc(t.id)}" role="radio" aria-checked="${t.id === theme}"
-                        style="--tb:${t.bg};--tf:${t.fg};--td:${t.dim};--ta:${t.accent}">
+                        style="--tb:${t.bg};--tf:${t.fg};--td:${t.dim}">
                         <span class="cx-theme-prev ${t.glass ? 'is-glass' : ''}"><b>12:04</b><i></i><span>study 45m</span></span>
                         <span class="cx-theme-name">${esc(t.label)}</span>
                     </button>`).join('')}
@@ -151,22 +143,20 @@
         const level = Math.round(getPref('glassLevel') * 100);
         return `
             ${group('Your devices', '<div class="cx-devices" data-devices></div>', 'Your data (tasks, notes, study, timer…) reaches every device in a second or two. How it looks — everything on this page, the background and the HUD — is set on each device on its own.')}
-            ${group('Theme', row('Theme', 'All dark, all terminal. Glass is made for the transparent window.', themes, { stack: true }))}
+            ${group('Theme', row('Theme', 'Terminal: black. Glass: deep blue, made for the transparent window.', themes, { stack: true }))}
             ${group('Cards and menus', `
                 ${row('Made of', 'What cards, menus and the dock are made of, over the moving background.', surfaces, { stack: true })}
                 ${surface === 'solid' ? '' : row('How clear', 'Clearer shows more of the background; towards 0% the text is easier to read.', `<span class="cx-inline"><input type="range" min="0" max="100" step="5" value="${clear}" data-clear class="cx-range" aria-label="How clear the glass is"><span class="cx-range-val" data-clear-val>${clear}%</span></span>`)}
                 ${row('Corners', 'Of cards, buttons and menus.', seg('corners', [{ value: 'square', label: 'Square' }, { value: 'soft', label: 'Soft' }, { value: 'round', label: 'Round' }], getPref('corners')))}
             `)}
-            ${menusGroup()}
+            ${dockGroup()}
             ${isTauri() ? group('Transparency', `
                 ${row('Transparent window', 'Glass: the desktop shows through, blurred. Switch it any time with T or the Glass button.', toggle('cx-glass', glassOn))}
                 ${row('Blur what is behind', 'On: Windows blurs the desktop under the glass (easier to read). Off: it shows sharp through the tint.', toggle('cx-glass-blur', getPref('glassBlur') !== false))}
                 ${row('How much tint stays', 'Low = more glass, high = easier to read on a busy desktop.', `<span class="cx-inline"><input type="range" min="10" max="90" step="5" value="${level}" data-glass-level class="cx-range"><span class="cx-range-val" data-glass-val>${level}%</span></span>`)}
             `, 'Off, the window is fully opaque.') : ''}
             ${group('Colours', `
-                ${row('Accent colour', 'Primary buttons, active tabs, the line that marks now, live study windows.', swatches)}
                 ${row('Course and task colours', 'Quiet: a small mark next to the name. Full: coloured blocks on the timelines. None: black and white.', seg('colours', [{ value: 'quiet', label: 'Quiet' }, { value: 'full', label: 'Full' }, { value: 'mono', label: 'None' }], getPref('colours')))}
-                ${row('Night red filter', 'Turns everything red to protect your eyes in the dark. Shortcut: R.', toggle('cx-red', red))}
             `)}
             ${group('Text and layout', `
                 ${row('Font', 'Used across the whole app, on this device.', fonts)}
@@ -176,10 +166,9 @@
         `;
     }
 
-    // Where the menu is and what the dock holds
-    function menusGroup() {
+    // What the dock holds
+    function dockGroup() {
         const phone = isPhone();
-        const docked = phone || getPref('nav') === 'dock';
         const others = (typeof visibleSections === 'function' ? visibleSections() : []).filter(k => k !== 'today');
         const own = getPref('dock').filter(k => others.includes(k));
         const auto = !own.length;
@@ -190,31 +179,23 @@
             const full = !auto && !on && own.length >= most;
             return `<button type="button" class="cx-pick ${on ? 'active' : ''}" data-dock-pick="${esc(k)}" aria-pressed="${on}" ${full ? 'disabled' : ''}>${esc((NAV_SECTIONS[k] || {}).label || k)}</button>`;
         }).join('');
-        return group('Menus', `
-            ${phone ? '' : row('Where the menu is', 'On the left, or a glass dock at the bottom like on the phone.', seg('nav', [{ value: 'side', label: 'Left' }, { value: 'dock', label: 'Dock' }], getPref('nav')))}
-            ${docked ? row('What the dock holds', auto
-                ? (phone ? 'The three sections you use most, next to Today. Tap to choose them yourself.' : 'Every section. Choose some and the others go under More.')
-                : `The sections you chose (up to ${most}), next to Today. The others are under More.`,
-                `<div class="cx-picks">${picks}</div>${auto ? '' : button('Follow what I use', 'data-act="dock-auto"', 'is-quiet')}`, { stack: true }) : ''}
-        `);
+        return group('Dock', row('What the dock holds', auto
+            ? (phone ? 'The three sections you use most, next to Today. Tap to choose them yourself.' : 'Every section you use. Choose some and the others go under More.')
+            : `The sections you chose (up to ${most}), next to Today. The others are under More.`,
+            `<div class="cx-picks">${picks}</div>${auto ? '' : button('Follow what I use', 'data-act="dock-auto"', 'is-quiet')}`, { stack: true }));
     }
 
     function sectionToday() {
         const cards = getPref('todayCards');
         const defs = (typeof TODAY_CARD_DEFS !== 'undefined' ? TODAY_CARD_DEFS : []);
-        const list = cards.map((c, i) => {
-            const d = defs.find(x => x.key === c.key) || { label: c.key, desc: '' };
+        const list = cards.filter(c => defs.some(d => d.key === c.key) || c.on).map(c => {
+            const d = defs.find(x => x.key === c.key) || { label: window.CortexArrange ? CortexArrange.nameOf(c.key) : c.key, desc: 'A view you added from another section' };
             return `
                 <div class="cx-order-row ${c.on ? '' : 'is-off'}" data-card="${esc(c.key)}">
                     ${toggle(`cx-card-${c.key}`, c.on, `data-card-on="${esc(c.key)}"`)}
                     <div class="cx-row-text">
                         <div class="cx-row-name">${esc(d.label)}</div>
                         <div class="cx-row-desc">${esc(d.desc)}</div>
-                    </div>
-                    ${isPhone() || d.col === 'top' ? '' : `<select class="cx-select" data-card-col="${esc(c.key)}" aria-label="Column of ${esc(d.label)}"><option value="main" ${c.col === 'main' ? 'selected' : ''}>Wide column</option><option value="side" ${c.col === 'side' ? 'selected' : ''}>Side column</option></select>`}
-                    <div class="cx-order-move">
-                        <button type="button" data-card-move="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move ${esc(d.label)} up">↑</button>
-                        <button type="button" data-card-move="1" ${i === cards.length - 1 ? 'disabled' : ''} aria-label="Move ${esc(d.label)} down">↓</button>
                     </div>
                 </div>`;
         }).join('');
@@ -223,8 +204,8 @@
                 ${row('Big clock', 'The time, large, above what to do now.', toggle('cx-today-clock', getPref('todayClock'), 'data-pref-toggle="todayClock"'))}
                 ${row('The day as a strip', 'One line from morning to evening: what is planned, what is free, where you are.', toggle('cx-today-strip', getPref('todayStrip'), 'data-pref-toggle="todayStrip"'))}
             `, 'On this device.')}
-            ${group('Cards on Today', `<div class="cx-order">${list}</div>`, 'Order and columns, the same on every device; the phone has one column. You can also move them on the page itself: Arrange this page, at the bottom of Today (or press E).')}
-            <div class="cx-actions">${button('Arrange on the page', 'data-act="arrange-today"', 'is-quiet')} ${button('Reset to default', 'data-act="reset-cards"', 'is-quiet')}</div>
+            ${group('Cards on Today', `<div class="cx-order">${list}</div>`, 'Which ones show, the same on every device. You move and resize them on the page itself, and there you can add any other view of Cortex as a card.')}
+            <div class="cx-actions">${button('Arrange on the page', 'data-act="arrange-today"', 'is-primary')} ${button('Reset to default', 'data-act="reset-cards"', 'is-quiet')}</div>
         `;
     }
 
@@ -236,14 +217,8 @@
         if (L && L.favourite) learned.push(`You pick ${esc(L.favourite.label)} most often (${L.favourite.count} of ${L.picks}).`);
         if (L && L.pace) learned.push(`You stay on a session about ${L.pace.len} min (last ${L.pace.n} sessions).`);
         const anything = L && (L.picks || L.splits);
-        const V = window.CortexFocusView;
         return `
-            ${V ? group('Focus mode', `
-                <div class="cx-fx-list" role="radiogroup" aria-label="What moves while you focus">${V.ANIMS.map(a => `<button type="button" role="radio" aria-checked="${a.id === V.anim()}" class="cx-fx-demo ${a.id === V.anim() ? 'active' : ''}" data-focus-anim="${a.id}">${V.animHtml(a.id)}<strong>${esc(a.label)}</strong><small>${esc(a.desc)}</small></button>`).join('')}</div>
-                ${row('Show the time in full screen', 'Off: only the animation. A tap (or Enter) shows the time left for 3 seconds.', toggle('cx-focus-time', getPref('focusShowTime'), 'data-focus-pref="focusShowTime"'))}
-                ${row('Show the time on Today', 'Off: the card has a small version of the animation, and neither the strip under the header nor the bars of your tasks move while you study. A tap on the animation shows the time for 3 seconds.', toggle('cx-focus-time-home', getPref('focusShowTimeHome'), 'data-focus-pref="focusShowTimeHome"'))}
-                ${row('Moving background in full screen', 'The vector field or the lattice (Settings → Background) behind the animation, also when it is off in the rest of the app.', toggle('cx-focus-bd', getPref('focusBackdrop') !== false, 'data-focus-pref="focusBackdrop"'))}
-            `, 'No sounds: when a session or a break ends, a ring of light crosses the screen.') : ''}
+            ${group('Focus mode', row('When the time is up', 'The minutes are counted at once and the timer goes on by itself: what you study past the end (overstudy) counts too, and the study window grows with you. It ends when you press Finish or take the break. If you forget it for three hours, only the planned time stays, and one tap counts it all.', ''))}
             ${group('Study windows', `
                 ${row('How sessions are planned', 'Press “Study window” and drag on the timeline: the window starts empty. Tick what to study there and give each task its time (15 minutes at a time); if your tasks need more than fits, you choose how much of each goes in. Breaks come on top: 30, 45 or 60-minute sessions with breaks of 5, 10 or 15 minutes, 20 about every two hours.', '')}
                 ${row('What Cortex has learned', learned.length ? learned.join(' ') : 'Nothing yet: it learns from the session lengths you pick and how long your focus sessions really last.', anything ? button('Forget', 'data-act="forget-study"', 'is-quiet') : '')}
@@ -328,7 +303,7 @@
             cur.rows.push(row(esc(it.l), desc, control(it), { stack: it.t === 'text' }));
         });
         return `
-            ${group('Background', row('Moving background', 'A vector field, or a function moving on a lattice, behind the whole app. Your cards turn into veils so it shows through. It stops when the window is hidden.', toggle('cx-bd-on', c.on, 'data-bd="on"')), c.on ? 'Set on this device only.' : 'Off: nothing runs. Set on this device only.')}
+            ${group('Background', row('Moving background', 'A vector field, or a function moving on a lattice, behind the whole app. Your cards turn into veils so it shows through. It stops when the window is hidden.', toggle('cx-bd-on', c.on, 'data-bd="on"')) + (c.on ? row('Also while you focus', 'Off: while a timer runs the background rests, in every page, and comes back when the session ends.', toggle('cx-bd-focus', getPref('fieldInFocus') === true, 'data-pref-toggle="fieldInFocus"')) : ''), c.on ? 'Set on this device only.' : 'Off: nothing runs. Set on this device only.')}
             ${c.on ? groups.filter(g => g.rows.length).map(g => group(esc(g.title), g.rows.join(''))).join('') : ''}
             ${c.on ? `<div class="cx-actions">${button('Reset the background', 'data-act="reset-backdrop"', 'is-quiet')}</div>` : ''}
         `;
@@ -350,7 +325,7 @@
                 <span class="cx-usage-n">${m.opens ? `${m.opens}× · ${time(m.minutes)}` : 'not opened'}</span>
             </div>`).join('')}</div>` : '<div class="cx-empty">Nothing counted yet. It starts now, as you use Cortex.</div>';
         return group('What you use', `
-            ${row('Adapt to what I use', 'The menu shows what you usually open at this time of day, sections you have not opened for three weeks fold under Less used, and the dock on the phone keeps the ones you use most. The order of the sections never changes.', toggle('cx-adapt', getPref('adapt')))}
+            ${row('Adapt to what I use', 'More shows what you usually open at this time of day, sections you have not opened for three weeks leave the dock and wait under More, and the dock on the phone keeps the ones you use most. The order of the sections never changes.', toggle('cx-adapt', getPref('adapt')))}
             ${bars}
             ${row('Start counting again', 'Forgets these numbers and puts everything back.', button('Forget', 'data-act="forget-usage"', 'is-quiet'))}
         `, 'The last four weeks on this device. The numbers never leave it.');
@@ -537,8 +512,8 @@
         const f = document.activeElement;
         if (!f || f === page || !page.contains(f)) return '';
         if (f.id) return '#' + CSS.escape(f.id);
-        const attrs = ['data-sec', 'data-value', 'data-focus-anim', 'data-pref-select', 'data-bd', 'data-theme-pick', 'data-accent', 'data-hud-on', 'data-card-on',
-            'data-mod', 'data-act', 'data-glass-level', 'data-surface-pick', 'data-dock-pick', 'data-card-col', 'data-card-move', 'data-hud-move', 'data-dev-rename'];
+        const attrs = ['data-sec', 'data-value', 'data-pref-select', 'data-bd', 'data-theme-pick', 'data-hud-on', 'data-card-on',
+            'data-mod', 'data-act', 'data-glass-level', 'data-surface-pick', 'data-dock-pick', 'data-hud-move', 'data-dev-rename'];
         const own = attrs.filter(a => f.hasAttribute(a)).map(a => `[${a}="${CSS.escape(f.getAttribute(a))}"]`).join('');
         if (!own) return '';
         const seg = f.closest('[data-seg]');
@@ -549,7 +524,6 @@
 
     // Fill in the controls owned by other files
     function afterRender(page) {
-        if (window.CortexFocusView) CortexFocusView.mount(page);
         try {
             if (current === 'commands') {
                 if (typeof renderCustomAliasesSettingsUI === 'function') renderCustomAliasesSettingsUI();
@@ -579,8 +553,6 @@
             const navBtn = t.closest('.cx-nav-item[data-sec]');
             if (navBtn) { current = navBtn.dataset.sec; phoneDetail = true; render(); page.querySelector('.cx-main').scrollTop = 0; return; }
 
-            const fx = t.closest('[data-focus-anim]');
-            if (fx) { setPref('focusAnim', fx.dataset.focusAnim); if (window.CortexFocusView) CortexFocusView.sync(); render(); return; }
             const segBtn = t.closest('[data-seg] [data-value]');
             if (segBtn) {
                 const name = segBtn.closest('[data-seg]').dataset.seg;
@@ -605,17 +577,6 @@
                 render();
                 return;
             }
-            const sw = t.closest('[data-accent]');
-            if (sw) { setPref('accent', sw.dataset.accent); render(); return; }
-
-            const mv = t.closest('[data-card-move]');
-            if (mv) {
-                const key = mv.closest('[data-card]').dataset.card;
-                const cards = getPref('todayCards').map(c => Object.assign({}, c));
-                const i = cards.findIndex(c => c.key === key), j = i + parseInt(mv.dataset.cardMove, 10);
-                if (j >= 0 && j < cards.length) { [cards[i], cards[j]] = [cards[j], cards[i]]; setPref('todayCards', cards); render(); }
-                return;
-            }
             const hm = t.closest('[data-hud-move]');
             if (hm) {
                 const key = hm.closest('[data-hud-card]').dataset.hudCard;
@@ -632,16 +593,16 @@
             const act = t.closest('[data-act]');
             if (!act) return;
             const a = act.dataset.act;
-            if (a === 'edit-layout') { close(); if (typeof toggleLayoutEditMode === 'function') toggleLayoutEditMode(true); }
+            if (a === 'edit-layout') { close(); if (window.CortexArrange) CortexArrange.start(); }
             else if (a === 'save-view') {
                 const inp = page.querySelector('#cx-view-name');
                 if (inp && inp.value.trim() && typeof saveCurrentWorkspacePreset === 'function') { saveCurrentWorkspacePreset('cx-view-name'); render(); }
                 else inp?.focus();
             }
             else if (a === 'shortcuts' || a === 'help-commands') { close(); if (typeof openShortcutsHelp === 'function') openShortcutsHelp(a === 'help-commands' ? 'commands' : null); }
-            else if (a === 'arrange-today') { close(); navigateToSection('today', 'today'); if (window.CortexToday) CortexToday.arrange(true); }
+            else if (a === 'arrange-today') { close(); navigateToSection('today', 'today'); if (window.CortexArrange) CortexArrange.start(); }
             else if (a === 'dock-auto') { setPref('dock', [], { rerender: false }); if (typeof renderNavChrome === 'function') renderNavChrome(); render(); }
-            else if (a === 'reset-cards') { setPref('todayCards', TODAY_CARD_DEFS.map(c => ({ key: c.key, on: true }))); render(); }
+            else if (a === 'reset-cards') { setPref('todayCards', []); render(); }
             else if (a === 'reset-backdrop') { setPref('backdrop', Object.assign({}, CortexBackdrop.DEFAULTS, { on: true }), { rerender: false }); CortexBackdrop.apply(); render(); }
             else if (a === 'reset-hud') { setPref('hudCards', HUD_CARD_DEFS.map(c => ({ key: c.key, on: c.def }))); setPref('hudCompact', false); render(); }
             else if (a === 'update-check') CortexUpdates.check();
@@ -664,14 +625,7 @@
             const t = e.target;
             if (t.matches('[data-pref-select]')) { setPref(t.dataset.prefSelect, t.value); render(); return; }
             if (t.matches('[data-pref-num]')) { setPref(t.dataset.prefNum, Math.max(0, parseInt(t.value, 10) || 0)); return; }
-            if (t.matches('[data-accent-custom]')) { setPref('accent', t.value); render(); return; }
-            if (t.id === 'cx-red') { if (typeof toggleRedMode === 'function') toggleRedMode(t.checked); return; }
-            if (t.matches('[data-focus-pref]')) { setPref(t.dataset.focusPref, t.checked); if (window.CortexFocusView) CortexFocusView.sync(); return; }
-            if (t.matches('[data-pref-toggle]')) { setPref(t.dataset.prefToggle, t.checked); return; }
-            if (t.matches('[data-card-col]')) {
-                setPref('todayCards', getPref('todayCards').map(c => c.key === t.dataset.cardCol ? Object.assign({}, c, { col: t.value }) : c));
-                render(); return;
-            }
+            if (t.matches('[data-pref-toggle]')) { setPref(t.dataset.prefToggle, t.checked); if (window.CortexFocusView) CortexFocusView.sync(); return; }
             if (t.matches('[data-clear]')) { setPref('glassClear', parseInt(t.value, 10) / 100, { rerender: false }); return; }
             if (t.id === 'cx-adapt') { setPref('adapt', t.checked, { rerender: false }); if (typeof renderNavChrome === 'function') renderNavChrome(); return; }
             if (t.id === 'cx-notify') { setPref('notify', t.checked, { rerender: false }); return; }
