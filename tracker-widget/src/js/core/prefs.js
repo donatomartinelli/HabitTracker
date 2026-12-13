@@ -5,6 +5,10 @@
 //   dayStart / dayEnd   → where every timeline starts and ends (was fixed at 06:30–24:00)
 //   accent              → colour of primary buttons, active tabs, the "now" line
 //   width / density     → content centred or full width; compact or comfortable rows
+//   surface / glassClear → what the cards are made of: liquid glass, frosted glass or solid; how clear the glass is
+//   corners / colours   → square, soft or round; course colours as small marks, as full blocks, or none
+//   nav / dock          → on a computer: menu on the side or a dock at the bottom; what the dock holds
+//   todayClock / todayStrip → the big clock and the strip of the day at the top of Today
 //   todayCards          → which cards Today shows, in which order
 //   studyLenPicks / studySplitMemo → what study windows learn from your choices (session length, split)
 //   backdrop            → the moving background, on/off and its settings (js/modules/backdrop.js)
@@ -20,20 +24,21 @@
 
 const PREFS_KEY = 'cortex_prefs';
 const DEVICE_PREFS_KEY = 'cortex_prefs_device';
-const DEVICE_PREF_KEYS = ['theme', 'accent', 'width', 'density', 'transparent', 'glassLevel', 'glassBlur', 'backdrop', 'hudCards', 'hudCompact', 'notify', 'planMeals', 'planGhosts'];
+const DEVICE_PREF_KEYS = ['theme', 'accent', 'width', 'density', 'transparent', 'glassLevel', 'glassBlur', 'backdrop', 'hudCards', 'hudCompact', 'notify', 'planMeals', 'planGhosts', 'adapt', 'surface', 'glassClear', 'corners', 'colours', 'nav', 'dock', 'todayClock', 'todayStrip'];
 const pickPrefs = (obj, keys) => { const o = {}; keys.forEach(k => { if (obj && obj[k] !== undefined) o[k] = obj[k]; }); return o; };
 const omitPrefs = (obj, keys) => { const o = Object.assign({}, obj || {}); keys.forEach(k => delete o[k]); return o; };
 
+// col = the column it sits in on a wide screen (on the phone there is one, in this order)
 const TODAY_CARD_DEFS = [
-    { key: 'week',     label: 'Week priorities', desc: 'The three things you picked for this week' },
-    { key: 'now',      label: 'Now / up next',   desc: 'Running timer, or what comes next' },
-    { key: 'study',    label: 'Study windows',   desc: 'Where and when you study today, with the session plan' },
-    { key: 'coming',   label: 'Coming up',       desc: 'Gym, exams and bills that are close' },
-    { key: 'tasks',    label: 'Tasks',           desc: 'Everything active today' },
-    { key: 'meals',    label: 'Meals',           desc: 'What to eat and when, with calories eaten' },
-    { key: 'routines', label: 'Routines',        desc: 'Collapsible routine checklists' },
-    { key: 'stats',    label: 'Numbers',         desc: 'Streak, focus hours and free money' },
-    { key: 'timeline', label: 'Timeline',        desc: 'The day hour by hour (right column on a computer)' }
+    { key: 'now',      label: 'What to do now',  desc: 'The time you have, what fits in it, and the running timer. Always at the top', col: 'top' },
+    { key: 'tasks',    label: 'Tasks',           desc: 'Everything active today', col: 'main' },
+    { key: 'timeline', label: 'The day',         desc: 'The day hour by hour, with what fits in the gaps', col: 'side' },
+    { key: 'study',    label: 'Study windows',   desc: 'Where and when you study today, with the session plan', col: 'main' },
+    { key: 'coming',   label: 'Coming up',       desc: 'Gym, exams and bills that are close', col: 'side' },
+    { key: 'week',     label: 'Week priorities', desc: 'The three things you picked for this week', col: 'main' },
+    { key: 'meals',    label: 'Meals',           desc: 'What to eat and when, with calories eaten', col: 'side' },
+    { key: 'routines', label: 'Routines',        desc: 'Collapsible routine checklists', col: 'main' },
+    { key: 'stats',    label: 'Numbers',         desc: 'Streak, focus hours and free money', col: 'side' }
 ];
 
 // What the HUD (the small always-on-top window, H) can show: the same cards as Today
@@ -66,6 +71,13 @@ const ACCENT_PRESETS = [
     { id: 'red',    label: 'Coral',  color: '#e07a6a' }
 ];
 
+// What the cards are made of (css/skin.css)
+const SURFACES = [
+    { id: 'liquid',  label: 'Liquid glass', desc: 'Clear, with a bright rim that bends what is behind it' },
+    { id: 'frosted', label: 'Frosted',      desc: 'Softer: blurs what is behind it' },
+    { id: 'solid',   label: 'Solid',        desc: 'Nothing shows through' }
+];
+
 const PREFS_DEFAULTS = {
     startScreen: 'last',        // 'last' | a section key (today, plan, notes, ...)
     dayStart: '06:30',
@@ -73,7 +85,15 @@ const PREFS_DEFAULTS = {
     accent: '#ffffff',
     width: 'centered',          // 'centered' | 'full'
     density: 'comfortable',     // 'comfortable' | 'compact'
-    todayCards: TODAY_CARD_DEFS.map(c => ({ key: c.key, on: true })),
+    surface: 'liquid',          // 'liquid' | 'frosted' | 'solid' — per device, like the six below
+    glassClear: 0.5,            // how clear the glass is (0 – 1)
+    corners: 'soft',            // 'square' | 'soft' | 'round'
+    colours: 'quiet',           // course and task colours: 'quiet' (small marks) | 'full' (blocks) | 'mono'
+    nav: 'side',                // on a computer: 'side' (menu on the left) | 'dock' (floating, at the bottom)
+    dock: [],                   // the sections in the dock, in order; empty = the ones you use most
+    todayClock: true,
+    todayStrip: true,
+    todayCards: TODAY_CARD_DEFS.map(c => ({ key: c.key, on: true, col: c.col })),
     studyLenPicks: {},          // session length (30/45/60) → how many times you picked it (js/modules/study.js)
     studySplitMemo: {},         // set of tasks → how you split the time last time
     focusAnim: 'breath',        // focus mode: what moves instead of the countdown: breath | field | waves | orbit (js/modules/focus-view.js)
@@ -90,6 +110,7 @@ const PREFS_DEFAULTS = {
     transparent: false,         // desktop app: glass window
     glassLevel: 0.35,           // how much of the theme's tint stays when transparent (0.1 – 0.9)
     glassBlur: true,            // true = Windows acrylic blurs what is behind; false = it shows sharp through the tint
+    adapt: true,                // the rail and the phone's bar follow what you use (js/core/usage.js) — per device
     backdrop: { on: false }     // the moving background (js/modules/backdrop.js fills in the rest)
 };
 
@@ -123,7 +144,10 @@ function normalizePrefs(p) {
             list.splice(Math.max(0, at), 0, { key: def.key, on: true });
         }
     });
-    out.todayCards = list.map(c => ({ key: c.key, on: c.on !== false }));
+    out.todayCards = list.map(c => {
+        const own = TODAY_CARD_DEFS.find(d => d.key === c.key).col;
+        return { key: c.key, on: c.on !== false, col: own === 'top' ? 'top' : ['main', 'side'].includes(c.col) ? c.col : own };
+    });
     // HUD cards: same idea (new cards come in switched off unless they are on by default)
     const hudKnown = new Set(HUD_CARD_DEFS.map(c => c.key));
     const hud = Array.isArray(out.hudCards) ? out.hudCards.filter(c => c && hudKnown.has(c.key)) : [];
@@ -140,12 +164,23 @@ function normalizePrefs(p) {
     if (!/^#[0-9a-f]{6}$/i.test(String(out.accent || ''))) out.accent = PREFS_DEFAULTS.accent;
     if (!['centered', 'full'].includes(out.width)) out.width = PREFS_DEFAULTS.width;
     if (!['comfortable', 'compact'].includes(out.density)) out.density = PREFS_DEFAULTS.density;
+    const oneOf = (key, list) => { if (!list.includes(out[key])) out[key] = PREFS_DEFAULTS[key]; };
+    oneOf('surface', SURFACES.map(s => s.id));
+    oneOf('corners', ['square', 'soft', 'round']);
+    oneOf('colours', ['quiet', 'full', 'mono']);
+    oneOf('nav', ['side', 'dock']);
+    const gc = Number(out.glassClear);
+    out.glassClear = Number.isFinite(gc) ? Math.max(0, Math.min(1, Math.round(gc * 100) / 100)) : PREFS_DEFAULTS.glassClear;
+    out.dock = Array.isArray(out.dock) ? out.dock.filter((k, i, a) => typeof k === 'string' && k !== 'today' && a.indexOf(k) === i).slice(0, 4) : [];
+    out.todayClock = out.todayClock !== false;
+    out.todayStrip = out.todayStrip !== false;
     const plain = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.assign({}, v) : {});
     if (!['breath', 'field', 'waves', 'orbit'].includes(out.focusAnim)) out.focusAnim = PREFS_DEFAULTS.focusAnim;
     out.focusShowTime = out.focusShowTime === true;
     out.focusShowTimeHome = out.focusShowTimeHome === true;
     out.focusBackdrop = out.focusBackdrop !== false;
     out.planMeals = out.planMeals !== false;
+    out.adapt = out.adapt !== false;
     out.planGhosts = typeof out.planGhosts === 'boolean' ? out.planGhosts : null;
     const kinds = ['study', 'transport', 'other'];
     const picked = Array.isArray(out.ghostKinds) ? out.ghostKinds.filter((k, i, a) => kinds.includes(k) && a.indexOf(k) === i) : [];
@@ -254,7 +289,7 @@ async function applyWindowEffect(on, blur) {
     } catch (e) { console.warn('[prefs] glass effect', e); }
 }
 
-// T (or the ◐ button): normal ↔ transparent, at the level fixed in Settings
+// T (or the Glass button): normal ↔ transparent, at the level fixed in Settings
 function toggleTransparent(force = null) {
     if (!isDesktopApp()) { if (typeof showToast === 'function') showToast('Transparency is for the desktop app'); return; }
     const next = force === null ? !getPref('transparent') : Boolean(force);
@@ -293,9 +328,16 @@ function applyPrefs(opts = {}) {
     root.style.setProperty('--accent-ink', inkFor(accent));
     root.dataset.width = getPref('width');
     root.dataset.density = getPref('density');
+    root.dataset.surface = getPref('surface');
+    root.toggleAttribute('data-frost', getPref('surface') === 'frosted');
+    root.dataset.corners = getPref('corners');
+    root.dataset.colours = getPref('colours');
+    root.dataset.nav = getPref('nav');
+    root.style.setProperty('--clear', String(getPref('glassClear')));
+    if (window.CortexGlass) CortexGlass.refresh();
     applyDayHours();
     if (opts.rerender) {
-        ['renderWeeklyPlanner', 'renderDayPlannerModule', 'renderTodayModule', 'renderHudPod'].forEach(fn => {
+        ['renderNavChrome', 'renderWeeklyPlanner', 'renderDayPlannerModule', 'renderTodayModule', 'renderHudPod'].forEach(fn => {
             try { if (typeof window[fn] === 'function') window[fn](); } catch (e) { console.error('[prefs]', fn, e); }
         });
     }

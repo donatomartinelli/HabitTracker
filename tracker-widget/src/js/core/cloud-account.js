@@ -147,7 +147,7 @@
     }
 
     function afterSignIn() {
-        if (typeof showToast === 'function') showToast(`[☁ ACCOUNT] Signed in as ${userEmail()}`);
+        if (typeof showToast === 'function') showToast(`[ACCOUNT] Signed in as ${userEmail()}`);
         if (typeof refreshSyncIndicatorFromState === 'function') refreshSyncIndicatorFromState();
         if (typeof syncNow === 'function') setTimeout(() => syncNow(true), 200);
         if (window.CortexRealtime) setTimeout(() => CortexRealtime.start(), 1500);
@@ -159,7 +159,7 @@
         try { if (session) await call('/auth/v1/logout', { method: 'POST', token: session.access_token }); } catch (e) { /* already gone */ }
         saveSession(null);
         if (typeof refreshSyncIndicatorFromState === 'function') refreshSyncIndicatorFromState();
-        if (typeof showToast === 'function') showToast('[☁ ACCOUNT] Signed out. Your data stays on this device.');
+        if (typeof showToast === 'function') showToast('[ACCOUNT] Signed out. Your data stays on this device.');
         renderAccountPanel();
     }
 
@@ -171,7 +171,7 @@
         ['cortex_sync_base', 'cortex_sync_base_owner', 'cortex_sync_dirty_since', 'cortex_last_cloud_ts']
             .forEach(k => cortexStore.removeItem(k));
         if (typeof refreshSyncIndicatorFromState === 'function') refreshSyncIndicatorFromState();
-        if (typeof showToast === 'function') showToast('[☁ ACCOUNT] Account deleted. Your data is still on this device.');
+        if (typeof showToast === 'function') showToast('[ACCOUNT] Account deleted. Your data is still on this device.');
     }
 
     // The email link redirects back here with the tokens in the URL hash
@@ -273,8 +273,8 @@
                 <p class="modules-intro"><strong>Delete your account?</strong> This permanently removes your account and the copy of your data in the cloud. Other devices stop syncing. The data on this device stays here, and you can export it first.</p>
                 <div class="account-error" aria-live="polite">${esc(panelError)}</div>
                 <div class="account-actions">
-                    <button type="button" class="btn btn-danger btn-sm" data-act="delete-confirm">[DELETE MY ACCOUNT]</button>
-                    <button type="button" class="btn btn-sm" data-act="export">[EXPORT MY DATA]</button>
+                    <button type="button" class="btn btn-danger btn-sm" data-act="delete-confirm">Delete my account</button>
+                    <button type="button" class="btn btn-sm" data-act="export">Export my data</button>
                     <button type="button" class="ghost-btn" data-act="delete-cancel">Cancel</button>
                 </div>`;
         } else if (isSignedIn()) {
@@ -282,10 +282,10 @@
             const last = typeof lastSyncOkMs !== 'undefined' && lastSyncOkMs && typeof formatAgo === 'function' ? formatAgo(lastSyncOkMs) : 'not yet';
             body = `
                 <p class="modules-intro">Signed in as <strong>${esc(userEmail())}</strong>. Your data syncs across every device where you sign in with this email. Only you can read it.</p>
-                <div class="account-status"><span class="dim">STATUS</span><span>${esc(status)}</span><span class="dim">LAST SYNC</span><span>${esc(last)}</span></div>
+                <div class="account-status"><span class="dim">Status</span><span>${esc(status)}</span><span class="dim">Last sync</span><span>${esc(last)}</span></div>
                 <div class="account-actions">
-                    <button type="button" class="btn btn-primary btn-sm" data-act="sync">[⇅ SYNC NOW]</button>
-                    <button type="button" class="btn btn-sm" data-act="conflicts">[SAVED CONFLICTS]</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-act="sync">Sync now</button>
+                    <button type="button" class="btn btn-sm" data-act="conflicts">Saved conflicts</button>
                     <button type="button" class="ghost-btn danger" data-act="signout">Sign out</button>
                 </div>
                 <div class="account-actions account-secondary">
@@ -302,7 +302,7 @@
                 </label>
                 <div class="account-error" aria-live="polite">${esc(panelError)}</div>
                 <div class="account-actions">
-                    <button type="button" class="btn btn-primary btn-sm" data-act="verify">[SIGN IN]</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-act="verify">Sign in</button>
                     <button type="button" class="ghost-btn" data-act="restart">Use a different email</button>
                     <button type="button" class="ghost-btn" data-act="resend">Send again</button>
                 </div>`;
@@ -314,7 +314,7 @@
                 </label>
                 <div class="account-error" aria-live="polite">${esc(panelError)}</div>
                 <div class="account-actions">
-                    <button type="button" class="btn btn-primary btn-sm" data-act="send">[SEND SIGN-IN EMAIL]</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-act="send">Send sign-in email</button>
                 </div>
                 <p class="account-note">Data on this device stays here and is merged with your account the first time you sign in. Nothing is deleted.</p>
                 <div class="account-actions account-secondary">

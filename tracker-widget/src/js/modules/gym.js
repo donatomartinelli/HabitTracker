@@ -110,7 +110,7 @@ function getSplitDayMusclesInfo(dayNum) {
 
     if (groups.length === 0) {
         const name = custom || `Split ${letter}`;
-        return { acronym: custom ? custom.slice(0, 4).toUpperCase() : `S${dayNum}`, fullLabel: name.toUpperCase(), groups: [], name, letter, short: name };
+        return { acronym: custom ? custom.slice(0, 4).toUpperCase() : `S${dayNum}`, fullLabel: name, groups: [], name, letter, short: name };
     }
 
     const mainGroups = groups.filter(g => !g.toLowerCase().startsWith('addom'));
@@ -118,7 +118,7 @@ function getSplitDayMusclesInfo(dayNum) {
     const acronym = src.map(g => g.charAt(0).toUpperCase()).join('');
     const derived = src.join(' · ');
     const name = custom || derived;
-    return { acronym, fullLabel: name.toUpperCase(), groups, name, letter, short: custom || src.join('/') };
+    return { acronym, fullLabel: name, groups, name, letter, short: custom || src.join('/') };
 }
 
 // ============================================================================
@@ -580,7 +580,7 @@ function renderGymDashboard() {
 function gymSplitChipsHtml(activeId, attr) {
     return gymSplitIds().map(id => {
         const info = getSplitDayMusclesInfo(id);
-        return `<button type="button" class="btn btn-sm ${Number(activeId) === id ? 'btn-primary' : ''}" ${attr}="${id}" title="${escapeHtml(info.name)}">[${escapeHtml(info.letter)} · ${escapeHtml(info.acronym)}]</button>`;
+        return `<button type="button" class="btn btn-sm ${Number(activeId) === id ? 'btn-primary' : ''}" ${attr}="${id}" title="${escapeHtml(info.name)}">${escapeHtml(info.letter)} · ${escapeHtml(info.name)}</button>`;
     }).join('');
 }
 
@@ -622,7 +622,7 @@ function buildGymSplitCardDom(dayNum, dateStrForCompletion = todayStr, isSingleT
     groupedMap.forEach((items, groupName) => {
         const macroCell = document.createElement('div');
         macroCell.className = 'gym-group-cell';
-        macroCell.innerHTML = `<div class="gym-group-head">// ${escapeHtml(groupName)}</div>`;
+        macroCell.innerHTML = `<div class="gym-group-head">${escapeHtml(groupName)}</div>`;
 
         items.forEach(({ ex, exIdx }) => {
             const meta = resolveGymSchemeMeta(ex.repStr);
@@ -637,7 +637,7 @@ function buildGymSplitCardDom(dayNum, dateStrForCompletion = todayStr, isSingleT
             let progBadgeHtml = '';
             if (meta.isProg) {
                 const curR = ex.currentReps || meta.minR || 5;
-                progBadgeHtml = `<span class="gym-prog-badge">[${ex.sets}x${curR}]</span>`;
+                progBadgeHtml = `<span class="gym-prog-badge">${ex.sets}x${curR}</span>`;
             }
             const last = gymLastSetsFor(ex.id, dateStrForCompletion);
             const lastTxt = last && last.kg && last.kg.some(Boolean)
@@ -713,7 +713,7 @@ function renderGymAtomToday() {
             <div class="section-header-row u-mb-0 u-noshrink">
                 <div>
                     <span class="section-label">Gym</span>
-                    <span class="u-fs-xs u-dim u-ml-2">// ${escapeHtml(gymDayLabel(d))}</span>
+                    <span class="u-fs-xs u-dim u-ml-2">${escapeHtml(gymDayLabel(d))}</span>
                 </div>
                 <div class="u-flex u-gap-2 u-ai-center">
                     <button type="button" class="btn btn-sm" data-gym-settings title="Splits, exercises and weekly schedule">⚙</button>
@@ -734,7 +734,7 @@ function renderGymAtomToday() {
             const t = gymTimeOn(u.date);
             return `<button type="button" class="gym-up-chip ${u.date === d ? 'is-on' : ''} ${u.status === 'done' ? 'is-done' : ''}" data-gym-day="${u.date}" title="${escapeHtml(si.name)}">
                 <span class="gym-up-day">${escapeHtml(gymDayLabel(u.date))}${t ? ' ' + escapeHtml(t.start) : ''}</span>
-                <span class="gym-up-split"><b>${escapeHtml(si.letter)}</b> ${escapeHtml(si.acronym)}${u.status === 'done' ? ' ✓' : ''}</span>
+                <span class="gym-up-split"><b>${escapeHtml(si.letter)}</b> ${escapeHtml(si.name)}${u.status === 'done' ? ' ✓' : ''}</span>
             </button>`;
         }).join('');
         up.querySelectorAll('[data-gym-day]').forEach(b => b.onclick = () => {
@@ -761,8 +761,8 @@ function renderGymAtomToday() {
                 <div class="gym-rest-sub">${skipped ? 'You took this workout out: the rotation moved on to the next training day.' : 'No training on this day.'}</div>
                 ${nextTxt ? `<div class="gym-rest-sub">${nextTxt}</div>` : ''}
                 <div class="u-flex u-gap-2 u-wrap u-jc-center">
-                    ${skipped && !isPast ? '<button type="button" class="btn btn-sm" data-gym-unskip>[PUT IT BACK]</button>' : ''}
-                    ${!isPast ? '<button type="button" class="btn btn-sm" data-gym-extra>[TRAIN THIS DAY]</button>' : '<button type="button" class="btn btn-sm" data-gym-log-past>[I TRAINED THIS DAY]</button>'}
+                    ${skipped && !isPast ? '<button type="button" class="btn btn-sm" data-gym-unskip>Put it back</button>' : ''}
+                    ${!isPast ? '<button type="button" class="btn btn-sm" data-gym-extra>Train this day</button>' : '<button type="button" class="btn btn-sm" data-gym-log-past>I trained this day</button>'}
                 </div>
             </div>
         `;
@@ -775,10 +775,10 @@ function renderGymAtomToday() {
     const si = getSplitDayMusclesInfo(info.split);
     const sess = gymSessions[d] || {};
     const statusTxt = {
-        done: 'DONE ✓',
-        today: time ? `TODAY · ${time.start}–${time.end}` : 'TODAY',
-        planned: `${gymDayLabel(d).toUpperCase()}${time ? ` · ${time.start}–${time.end}` : ''}`,
-        missed: 'MISSED'
+        done: 'Done ✓',
+        today: time ? `Today · ${time.start}–${time.end}` : 'Today',
+        planned: `${gymDayLabel(d)}${time ? ` · ${time.start}–${time.end}` : ''}`,
+        missed: 'Missed'
     }[info.status];
     const vol = info.status === 'done' ? gymSessionVolume(sess) : null;
     const sub = info.status === 'done'
@@ -795,10 +795,10 @@ function renderGymAtomToday() {
         <div class="gym-today-sub">${escapeHtml(sub)}</div>
         <div class="gym-today-actions">
             ${info.status === 'done'
-                ? '<button type="button" class="btn btn-sm" data-gym-log>[EDIT LOG]</button><button type="button" class="btn btn-sm" data-gym-undone>[NOT DONE]</button>'
-                : `<button type="button" class="btn btn-primary btn-sm" data-gym-log>[${info.status === 'missed' ? 'I DID IT' : 'DONE'} · LOG]</button>
+                ? '<button type="button" class="btn btn-sm" data-gym-log>Edit log</button><button type="button" class="btn btn-sm" data-gym-undone>Not done</button>'
+                : `<button type="button" class="btn btn-primary btn-sm" data-gym-log>${info.status === 'missed' ? 'I did it' : 'Done'} · log</button>
                    ${info.status === 'missed' ? '' : `<span class="gym-switch" title="Train another split on this day">${gymSplitChipsHtml(info.split, 'data-gym-pick')}</span>`}
-                   ${info.status !== 'missed' ? `<button type="button" class="btn btn-sm" data-gym-skip>${info.extra ? '[REMOVE]' : '[SKIP]'}</button>` : '<button type="button" class="btn btn-sm" data-gym-skip>[WAS A DAY OFF]</button>'}`}
+                   ${info.status !== 'missed' ? `<button type="button" class="btn btn-sm" data-gym-skip>${info.extra ? 'Remove' : 'Skip'}</button>` : '<button type="button" class="btn btn-sm" data-gym-skip>Was a day off</button>'}`}
         </div>`;
     body.appendChild(head);
     head.querySelector('[data-gym-log]')?.addEventListener('click', () => openGymWorkoutReviewModal(d, info.split));
@@ -831,7 +831,7 @@ function renderGymAtomSplit(customContainer = null) {
         <div class="section-header-row u-mb-0 u-noshrink">
             <div>
                 <span class="section-label">Gym Split</span>
-                <span class="u-fs-xs u-dim u-ml-2">// ${escapeHtml(rot.map(id => getSplitDayMusclesInfo(id).letter).join(' → '))}${next ? ` · next ${escapeHtml(gymDayLabel(next.date))}: ${escapeHtml(getSplitDayMusclesInfo(next.split).letter)}` : ''}</span>
+                <span class="u-fs-xs u-dim u-ml-2">${escapeHtml(rot.map(id => getSplitDayMusclesInfo(id).letter).join(' → '))}${next ? ` · next ${escapeHtml(gymDayLabel(next.date))}: ${escapeHtml(getSplitDayMusclesInfo(next.split).letter)}` : ''}</span>
             </div>
             <div class="u-flex u-gap-2 u-ai-center">
                 <button type="button" class="btn btn-sm" data-gym-settings>⚙</button>
@@ -846,7 +846,7 @@ function renderGymAtomSplit(customContainer = null) {
         const isNext = next && next.split === id;
         row.appendChild(buildGymSplitCardDom(id, todayStr, false, {
             highlight: true,
-            badge: isNext ? `NEXT · ${gymDayLabel(next.date).toUpperCase()}` : ''
+            badge: isNext ? `Next · ${gymDayLabel(next.date)}` : ''
         }));
     });
 
@@ -871,7 +871,7 @@ function ensureGymModalsExist() {
             <div class="modal-content settings-modal-box">
                 <div class="settings-top-bar">
                     <h2 class="u-m-0 u-border-0 u-p-0">Gym Settings</h2>
-                    <button type="button" class="btn btn-sm" onclick="closeModals(); renderGymDashboard();">[ESC]</button>
+                    <button type="button" class="btn btn-sm" onclick="closeModals(); renderGymDashboard();">Cancel</button>
                 </div>
                 <div class="settings-body-split">
                     <div class="settings-sidebar">
@@ -911,7 +911,7 @@ function ensureGymModalsExist() {
             <div class="modal-content u-flex u-col" style="width:700px; max-width:96%; max-height:88vh;">
                 <div class="u-flex u-jc-between u-ai-center u-mb-3" style="border-bottom:1px solid var(--border-color); padding-bottom:var(--space-3);">
                     <h2 class="u-m-0 u-border-0 u-p-0" id="gym-rev-title">Log workout</h2>
-                    <button type="button" class="btn btn-sm" onclick="closeModals()">[ESC]</button>
+                    <button type="button" class="btn btn-sm" onclick="closeModals()">Cancel</button>
                 </div>
                 <div class="u-grow u-scroll-y u-col u-gap-3" id="gym-rev-body" style="display:flex; padding-right:var(--space-1);"></div>
             </div>
@@ -963,19 +963,19 @@ function renderGymSettingsSplitTab() {
     container.innerHTML = `
         <div class="u-flex u-jc-between u-ai-center u-wrap u-gap-2" style="border-bottom:1px solid var(--border-color); padding-bottom:var(--space-3);">
             <div class="u-flex u-gap-2 u-wrap">
-                ${ids.map(id => `<button type="button" class="btn btn-sm ${dayNum === id ? 'btn-primary' : ''}" data-pick-split="${id}">[${escapeHtml(getSplitDayMusclesInfo(id).letter)} // ${escapeHtml(getSplitDayMusclesInfo(id).acronym)}]</button>`).join('')}
-                <button type="button" class="btn btn-sm" data-add-split title="A new split joins the rotation at the end">[+ SPLIT]</button>
+                ${ids.map(id => `<button type="button" class="btn btn-sm ${dayNum === id ? 'btn-primary' : ''}" data-pick-split="${id}">${escapeHtml(getSplitDayMusclesInfo(id).letter)} · ${escapeHtml(getSplitDayMusclesInfo(id).name)}</button>`).join('')}
+                <button type="button" class="btn btn-sm" data-add-split title="A new split joins the rotation at the end">+ Split</button>
             </div>
             <div class="u-flex u-gap-2">
                 <input type="text" id="gcfg-new-group-inp" class="form-control form-control-sm" style="width:165px;" placeholder="+ New muscle group…">
-                <button type="button" class="btn btn-sm" id="gcfg-add-group-btn">[+ GROUP]</button>
+                <button type="button" class="btn btn-sm" id="gcfg-add-group-btn">+ Group</button>
             </div>
         </div>
         <div class="u-flex u-gap-2 u-ai-center u-wrap">
             <label class="u-fs-xs u-dim" for="gcfg-split-name">Name of split ${escapeHtml(curInfo.letter)}</label>
             <input type="text" id="gcfg-split-name" class="form-control form-control-sm" style="width:220px;" maxlength="40" placeholder="${escapeHtml(getSplitDayMusclesInfo(dayNum).groups.filter(g => !/^addom/i.test(g)).join(' · ') || 'e.g. Push, Upper')}" value="${escapeHtml(((gymRoutine.splitNames || {})[dayNum]) || '')}">
             <span class="u-fs-2xs u-dim">Empty = the muscle groups</span>
-            ${ids.length > 1 ? `<button type="button" class="btn btn-sm u-ml-auto" data-move-split="-1" title="Earlier in the rotation">←</button><button type="button" class="btn btn-sm" data-move-split="1" title="Later in the rotation">→</button><button type="button" class="btn btn-sm" data-del-split style="color:var(--accent-red, #b84b4b);">[DELETE SPLIT]</button>` : ''}
+            ${ids.length > 1 ? `<button type="button" class="btn btn-sm u-ml-auto" data-move-split="-1" title="Earlier in the rotation">←</button><button type="button" class="btn btn-sm" data-move-split="1" title="Later in the rotation">→</button><button type="button" class="btn btn-sm" data-del-split style="color:var(--accent-red, #b84b4b);">Delete split</button>` : ''}
         </div>
         <div class="u-col u-gap-4" id="gcfg-groups-list" style="display:flex;"></div>
     `;
@@ -1059,7 +1059,7 @@ function renderGymSettingsSplitTab() {
         hdr.style.cssText = 'display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color); padding-bottom:var(--space-2); margin-bottom:var(--space-2); gap:var(--space-2);';
         hdr.innerHTML = `
             <input type="text" class="form-control form-control-sm grp-rename-inp u-bold u-upper" style="width:180px;" value="${escapeHtml(groupName)}">
-            <button type="button" class="btn btn-sm btn-add-ex-in-grp">[+ EXERCISE IN ${escapeHtml(groupName.toUpperCase())}]</button>
+            <button type="button" class="btn btn-sm btn-add-ex-in-grp">+ Exercise in ${escapeHtml(groupName)}</button>
         `;
 
         const renInp = hdr.querySelector('.grp-rename-inp');
@@ -1172,7 +1172,7 @@ function renderGymSettingsRoutineTab() {
         <div class="cfg-box u-mb-0" style="border-color:var(--border-bright);">
             <div class="sub-column-header u-flex u-jc-between u-ai-center">
                 <span>1. What comes next</span>
-                <span class="u-fs-2xs u-green">${next ? `NEXT: ${escapeHtml(gymDayLabel(next.date).toUpperCase())} · ${escapeHtml(getSplitDayMusclesInfo(next.split).letter)}` : 'NOTHING PLANNED'}</span>
+                <span class="u-fs-2xs u-green">${next ? `Next: ${escapeHtml(gymDayLabel(next.date))} · ${escapeHtml(getSplitDayMusclesInfo(next.split).letter)}` : 'Nothing planned'}</span>
             </div>
             <div class="u-fs-xs u-dim u-mb-2">Each training day gets the split after the last one you did. Wrong? Say which split comes next from a given day: the rest follows.</div>
             <div class="u-flex u-gap-2 u-wrap u-ai-center">
@@ -1196,7 +1196,7 @@ function renderGymSettingsRoutineTab() {
             <div class="u-col u-gap-3 u-mb-3" id="gym-tw-list" style="display:flex;"></div>
 
             <button type="button" id="btn-add-gym-tw" class="btn btn-sm u-w-full u-mb-4" style="border-style:dashed;">
-                [+ ADD TIME WINDOW]
+                + Add time window
             </button>
 
             <div class="u-flex u-gap-4 u-wrap" style="align-items:flex-end; border-top:1px solid var(--border-color); padding-top:var(--space-3);">
@@ -1209,7 +1209,7 @@ function renderGymSettingsRoutineTab() {
                     <input type="date" id="gym-end-date" class="form-control form-control-sm" value="${gymEndDate}">
                 </div>
                 <button type="button" id="btn-save-gym-routine" class="btn btn-primary btn-sm" style="height:31px;">
-                    [SAVE SCHEDULE]
+                    Save schedule
                 </button>
             </div>
         </div>
@@ -1367,7 +1367,7 @@ function openExerciseConfigModal(dayNum, exIdx) {
 
             <div class="modal-actions u-mt-2">
                 <button type="button" class="btn" onclick="closeModals()">Cancel</button>
-                <button type="button" class="btn btn-primary" id="btn-save-ex-cfg">[SAVE]</button>
+                <button type="button" class="btn btn-primary" id="btn-save-ex-cfg">Save</button>
             </div>
         `;
 
@@ -1460,7 +1460,7 @@ function openGymWorkoutReviewModal(targetDateStr = selectedDateStr, dayNum) {
     const switchSplitBar = document.createElement('div');
     switchSplitBar.className = 'gym-rev-bar';
     switchSplitBar.innerHTML = `
-        <span class="u-fs-xs u-muted u-bold">SPLIT DONE:</span>
+        <span class="u-fs-xs u-muted u-bold">Split done:</span>
         <div class="u-flex u-gap-2 u-wrap">${gymSplitChipsHtml(split, 'data-rev-split')}</div>
     `;
     switchSplitBar.querySelectorAll('[data-rev-split]').forEach(b => b.onclick = () => {
@@ -1487,7 +1487,7 @@ function openGymWorkoutReviewModal(targetDateStr = selectedDateStr, dayNum) {
     unchangedBox.className = 'gym-rev-quick';
     unchangedBox.innerHTML = `
         <strong class="u-fs-sm u-main">${editing ? 'Keep it as it is?' : 'Same weights as shown?'}</strong>
-        <button type="button" class="btn btn-primary" id="btn-gym-rev-unchanged">[${editing ? 'SAVE' : 'DONE'} ${escapeHtml(curInfo.letter)}]</button>
+        <button type="button" class="btn btn-primary" id="btn-gym-rev-unchanged">${editing ? 'Save' : 'Done'} ${escapeHtml(curInfo.letter)}</button>
     `;
     unchangedBox.querySelector('#btn-gym-rev-unchanged').onclick = () => finalizeGymWorkoutCompletion(split, dateStr, collect());
     body.appendChild(unchangedBox);
@@ -1505,7 +1505,7 @@ function openGymWorkoutReviewModal(targetDateStr = selectedDateStr, dayNum) {
     groupedMap.forEach((groupExercises, groupName) => {
         const groupBox = document.createElement('div');
         groupBox.className = 'gym-rev-group';
-        groupBox.innerHTML = `<div class="gym-group-head">// ${escapeHtml(groupName)}</div>`;
+        groupBox.innerHTML = `<div class="gym-group-head">${escapeHtml(groupName)}</div>`;
 
         groupExercises.forEach(ex => {
             const meta = resolveGymSchemeMeta(ex.repStr);
@@ -1534,9 +1534,9 @@ function openGymWorkoutReviewModal(targetDateStr = selectedDateStr, dayNum) {
                     progCtrl.innerHTML = `
                         <button type="button" class="icon-btn btn-rep-minus" aria-label="One rep less">–</button>
                         <span class="${bumped ? 'u-green' : 'u-main'}" style="font-size:var(--font-xs); font-weight:bold; min-width:64px; text-align:center;">
-                            ${ex.sets}x${cur} ${bumped ? '[+KG]' : ''}
+                            ${ex.sets}x${cur} ${bumped ? '+ kg' : ''}
                         </span>
-                        <button type="button" class="btn btn-sm btn-rep-plus" style="padding:2px var(--space-2);">[+1 REP]</button>
+                        <button type="button" class="btn btn-sm btn-rep-plus" style="padding:2px var(--space-2);">+1 rep</button>
                     `;
                     progCtrl.querySelector('.btn-rep-minus').onclick = () => {
                         repsNow[ex.id] = Math.max(minR, repsNow[ex.id] - 1);
@@ -1601,7 +1601,7 @@ function openGymWorkoutReviewModal(targetDateStr = selectedDateStr, dayNum) {
     footer.style.marginTop = '10px';
     footer.innerHTML = `
         <button type="button" class="btn" onclick="closeModals()">Cancel</button>
-        <button type="button" class="btn btn-primary" id="btn-gym-rev-save">[SAVE &amp; ${editing ? 'UPDATE' : 'COMPLETE'} ${escapeHtml(curInfo.letter)}]</button>
+        <button type="button" class="btn btn-primary" id="btn-gym-rev-save">Save and ${editing ? 'update' : 'complete'} ${escapeHtml(curInfo.letter)}</button>
     `;
     footer.querySelector('#btn-gym-rev-save').onclick = () => finalizeGymWorkoutCompletion(split, dateStr, collect());
     body.appendChild(footer);

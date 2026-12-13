@@ -95,16 +95,16 @@
                         ${button('Delete', `data-view-del="${esc(p.id)}"`, 'is-quiet is-danger')}
                     </span>
                 </div>`).join('')
-            : '<div class="cx-empty">No saved views. Arrange tiles, then save the layout here.</div>';
+            : '<div class="cx-empty">No saved views. Arrange the panels of a page, then save them here.</div>';
         return `
             ${group('Start', row('Start screen', 'What Cortex opens when you launch it.', startSel))}
             ${group('Day hours', `
                 ${row('Day starts at', 'Top of the day and week timelines.', `<select class="cx-select" data-pref-select="dayStart">${timeOptions(240, 600, 30, getPref('dayStart'))}</select>`)}
                 ${row('Day ends at', 'Bottom of the timelines.', `<select class="cx-select" data-pref-select="dayEnd">${timeOptions(1200, 1440, 30, getPref('dayEnd'))}</select>`)}
             `, 'The day phases (early morning, late morning, afternoon, evening) keep their times and stretch to these limits. The same on all your devices.')}
-            ${isPhone() ? '' : group('Tile layouts', `
-                ${row('Edit the layout', 'Drag panels side by side in Tiles mode. Shortcut: E.', button('Edit layout', 'data-act="edit-layout"'))}
-                ${row('Save current layout', 'Keep the tiles you have now as a named view.', `<span class="cx-inline"><input type="text" class="cx-input" id="cx-view-name" placeholder="View name" maxlength="40">${button('Save', 'data-act="save-view"')}</span>`)}
+            ${isPhone() ? '' : group('Your own pages', `
+                ${row('Put panels side by side', 'Any module next to any other: drag them where you want. Press E on any page except Today, which has its own Arrange.', button('Arrange panels', 'data-act="edit-layout"'))}
+                ${row('Save this arrangement', 'Keep the panels you have now as a named view.', `<span class="cx-inline"><input type="text" class="cx-input" id="cx-view-name" placeholder="View name" maxlength="40">${button('Save', 'data-act="save-view"')}</span>`)}
                 <div class="cx-list">${viewsHtml}</div>`)}
             ${group('Help', row('Everything Cortex does', 'Sections and modules, what you can type, the keys and every setting. Shortcut: ?', button('Open Help', 'data-act="shortcuts"')))}
         `;
@@ -136,18 +136,36 @@
                         <span class="cx-theme-name">${esc(t.label)}</span>
                     </button>`).join('')}
             </div>`;
+        const surface = getPref('surface');
+        const clear = Math.round(getPref('glassClear') * 100);
+        const surfaces = `
+            <div class="cx-themes cx-surfaces" role="radiogroup" aria-label="What the cards are made of">
+                ${(typeof SURFACES !== 'undefined' ? SURFACES : []).map(s => `
+                    <button type="button" class="cx-theme ${s.id === surface ? 'active' : ''}" data-surface-pick="${esc(s.id)}" role="radio" aria-checked="${s.id === surface}">
+                        <span class="cx-surface-prev is-${esc(s.id)}" aria-hidden="true"><i></i></span>
+                        <span class="cx-theme-name">${esc(s.label)}</span>
+                        <small>${esc(s.desc)}</small>
+                    </button>`).join('')}
+            </div>`;
         const glassOn = getPref('transparent') === true;
         const level = Math.round(getPref('glassLevel') * 100);
         return `
             ${group('Your devices', '<div class="cx-devices" data-devices></div>', 'Your data (tasks, notes, study, timer…) reaches every device in a second or two. How it looks — everything on this page, the background and the HUD — is set on each device on its own.')}
             ${group('Theme', row('Theme', 'All dark, all terminal. Glass is made for the transparent window.', themes, { stack: true }))}
+            ${group('Cards and menus', `
+                ${row('Made of', 'What cards, menus and the dock are made of, over the moving background.', surfaces, { stack: true })}
+                ${surface === 'solid' ? '' : row('How clear', 'Clearer shows more of the background; towards 0% the text is easier to read.', `<span class="cx-inline"><input type="range" min="0" max="100" step="5" value="${clear}" data-clear class="cx-range" aria-label="How clear the glass is"><span class="cx-range-val" data-clear-val>${clear}%</span></span>`)}
+                ${row('Corners', 'Of cards, buttons and menus.', seg('corners', [{ value: 'square', label: 'Square' }, { value: 'soft', label: 'Soft' }, { value: 'round', label: 'Round' }], getPref('corners')))}
+            `)}
+            ${menusGroup()}
             ${isTauri() ? group('Transparency', `
-                ${row('Transparent window', 'Glass: the desktop shows through, blurred. Switch it any time with T or the ◐ button.', toggle('cx-glass', glassOn))}
+                ${row('Transparent window', 'Glass: the desktop shows through, blurred. Switch it any time with T or the Glass button.', toggle('cx-glass', glassOn))}
                 ${row('Blur what is behind', 'On: Windows blurs the desktop under the glass (easier to read). Off: it shows sharp through the tint.', toggle('cx-glass-blur', getPref('glassBlur') !== false))}
                 ${row('How much tint stays', 'Low = more glass, high = easier to read on a busy desktop.', `<span class="cx-inline"><input type="range" min="10" max="90" step="5" value="${level}" data-glass-level class="cx-range"><span class="cx-range-val" data-glass-val>${level}%</span></span>`)}
             `, 'Off, the window is fully opaque.') : ''}
             ${group('Colours', `
                 ${row('Accent colour', 'Primary buttons, active tabs, the line that marks now, live study windows.', swatches)}
+                ${row('Course and task colours', 'Quiet: a small mark next to the name. Full: coloured blocks on the timelines. None: black and white.', seg('colours', [{ value: 'quiet', label: 'Quiet' }, { value: 'full', label: 'Full' }, { value: 'mono', label: 'None' }], getPref('colours')))}
                 ${row('Night red filter', 'Turns everything red to protect your eyes in the dark. Shortcut: R.', toggle('cx-red', red))}
             `)}
             ${group('Text and layout', `
@@ -156,6 +174,29 @@
                 ${row('Density', 'Compact fits more rows on screen.', seg('density', [{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }], getPref('density')))}
             `)}
         `;
+    }
+
+    // Where the menu is and what the dock holds
+    function menusGroup() {
+        const phone = isPhone();
+        const docked = phone || getPref('nav') === 'dock';
+        const others = (typeof visibleSections === 'function' ? visibleSections() : []).filter(k => k !== 'today');
+        const own = getPref('dock').filter(k => others.includes(k));
+        const auto = !own.length;
+        const now = typeof dockSections === 'function' ? dockSections().slots : [];
+        const most = phone ? 3 : 4;
+        const picks = others.map(k => {
+            const on = (auto ? now : own).includes(k);
+            const full = !auto && !on && own.length >= most;
+            return `<button type="button" class="cx-pick ${on ? 'active' : ''}" data-dock-pick="${esc(k)}" aria-pressed="${on}" ${full ? 'disabled' : ''}>${esc((NAV_SECTIONS[k] || {}).label || k)}</button>`;
+        }).join('');
+        return group('Menus', `
+            ${phone ? '' : row('Where the menu is', 'On the left, or a glass dock at the bottom like on the phone.', seg('nav', [{ value: 'side', label: 'Left' }, { value: 'dock', label: 'Dock' }], getPref('nav')))}
+            ${docked ? row('What the dock holds', auto
+                ? (phone ? 'The three sections you use most, next to Today. Tap to choose them yourself.' : 'Every section. Choose some and the others go under More.')
+                : `The sections you chose (up to ${most}), next to Today. The others are under More.`,
+                `<div class="cx-picks">${picks}</div>${auto ? '' : button('Follow what I use', 'data-act="dock-auto"', 'is-quiet')}`, { stack: true }) : ''}
+        `);
     }
 
     function sectionToday() {
@@ -170,6 +211,7 @@
                         <div class="cx-row-name">${esc(d.label)}</div>
                         <div class="cx-row-desc">${esc(d.desc)}</div>
                     </div>
+                    ${isPhone() || d.col === 'top' ? '' : `<select class="cx-select" data-card-col="${esc(c.key)}" aria-label="Column of ${esc(d.label)}"><option value="main" ${c.col === 'main' ? 'selected' : ''}>Wide column</option><option value="side" ${c.col === 'side' ? 'selected' : ''}>Side column</option></select>`}
                     <div class="cx-order-move">
                         <button type="button" data-card-move="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move ${esc(d.label)} up">↑</button>
                         <button type="button" data-card-move="1" ${i === cards.length - 1 ? 'disabled' : ''} aria-label="Move ${esc(d.label)} down">↓</button>
@@ -177,8 +219,12 @@
                 </div>`;
         }).join('');
         return `
-            ${group('Cards on Today', `<div class="cx-order">${list}</div>`, 'On a computer the timeline sits in its own column on the right; on the phone it follows this order.')}
-            <div class="cx-actions">${button('Reset to default', 'data-act="reset-cards"', 'is-quiet')}</div>
+            ${group('Top of Today', `
+                ${row('Big clock', 'The time, large, above what to do now.', toggle('cx-today-clock', getPref('todayClock'), 'data-pref-toggle="todayClock"'))}
+                ${row('The day as a strip', 'One line from morning to evening: what is planned, what is free, where you are.', toggle('cx-today-strip', getPref('todayStrip'), 'data-pref-toggle="todayStrip"'))}
+            `, 'On this device.')}
+            ${group('Cards on Today', `<div class="cx-order">${list}</div>`, 'Order and columns, the same on every device; the phone has one column. You can also move them on the page itself: Arrange this page, at the bottom of Today (or press E).')}
+            <div class="cx-actions">${button('Arrange on the page', 'data-act="arrange-today"', 'is-quiet')} ${button('Reset to default', 'data-act="reset-cards"', 'is-quiet')}</div>
         `;
     }
 
@@ -288,11 +334,33 @@
         `;
     }
 
+    // What you use: counted on this device only (js/core/usage.js)
+    function usageGroup() {
+        if (!window.CortexUsage) return '';
+        const sum = CortexUsage.summary();
+        const mods = [{ key: 'today', label: 'Today' }, { key: 'tasks', label: 'Tasks' }, { key: 'review', label: 'Weekly review' }].concat(OPTIONAL_MODULES)
+            .filter(m => isModuleEnabled(m.key)).map(m => ({ label: m.label, opens: (sum[m.key] || {}).opens || 0, minutes: (sum[m.key] || {}).minutes || 0 }))
+            .sort((a, b) => b.opens - a.opens || b.minutes - a.minutes);
+        const top = Math.max(1, ...mods.map(m => m.opens));
+        const time = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? `${m % 60}m` : ''}`.trim() : `${m}m`);
+        const bars = mods.some(m => m.opens) ? `<div class="cx-usage" role="list">${mods.map(m => `
+            <div class="cx-usage-row ${m.opens ? '' : 'is-zero'}" role="listitem">
+                <span class="cx-usage-name">${esc(m.label)}</span>
+                <span class="cx-usage-bar" aria-hidden="true"><i style="width:${m.opens / top * 100}%"></i></span>
+                <span class="cx-usage-n">${m.opens ? `${m.opens}× · ${time(m.minutes)}` : 'not opened'}</span>
+            </div>`).join('')}</div>` : '<div class="cx-empty">Nothing counted yet. It starts now, as you use Cortex.</div>';
+        return group('What you use', `
+            ${row('Adapt to what I use', 'The menu shows what you usually open at this time of day, sections you have not opened for three weeks fold under Less used, and the dock on the phone keeps the ones you use most. The order of the sections never changes.', toggle('cx-adapt', getPref('adapt')))}
+            ${bars}
+            ${row('Start counting again', 'Forgets these numbers and puts everything back.', button('Forget', 'data-act="forget-usage"', 'is-quiet'))}
+        `, 'The last four weeks on this device. The numbers never leave it.');
+    }
+
     function sectionModules() {
         if (typeof OPTIONAL_MODULES === 'undefined') return '';
         const bySection = {};
         OPTIONAL_MODULES.forEach(m => { (bySection[m.section] = bySection[m.section] || []).push(m); });
-        return Object.entries(bySection).map(([sec, mods]) => group(esc((NAV_SECTIONS[sec] || {}).label || sec),
+        return usageGroup() + Object.entries(bySection).map(([sec, mods]) => group(esc((NAV_SECTIONS[sec] || {}).label || sec),
             mods.map(m => row(esc(m.label), esc(m.desc), toggle(`cx-mod-${m.key}`, isModuleEnabled(m.key), `data-mod="${m.key}"`))).join('')
         )).join('') + `<p class="cx-group-note">Today is always on. Switching a module off hides it everywhere; your data stays and comes back when you switch it on.</p>`;
     }
@@ -364,9 +432,23 @@
         `;
     }
 
+    // The Windows app keeps up with the site by itself (js/core/updates.js)
+    function updateRow() {
+        const u = isTauri() && window.CortexUpdates ? CortexUpdates.state() : null;
+        if (!u || !u.info) return '';
+        const when = new Date(u.info.builtAt * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const say = u.ready ? 'A newer one is ready.' : u.checking ? 'Looking for a newer one…' : u.error === 'offline' ? 'Offline: it looks again later.'
+            : u.error ? 'The site did not answer: it looks again later.' : u.last ? 'Up to date.' : '';
+        return row('Version', `${when} · program ${esc(u.info.program)}. ${say}`,
+            u.ready ? button('Reload', 'data-act="update-reload"') : button('Check now', `data-act="update-check" ${u.checking ? 'disabled' : ''}`, 'is-quiet'))
+            + (u.program ? row('New program', `Version ${esc(u.program.version)}: an installer, your data stays.`, `<a class="cx-btn" href="${esc(u.program.url)}" target="_blank" rel="noopener">Download</a>`) : '');
+    }
+    document.addEventListener('cortex:update', () => { if (current === 'about' && document.getElementById('cx-settings')) render(); });
+
     function sectionAbout() {
         return `
             ${group('Cortex', `
+                ${updateRow()}
                 ${row('Feedback', 'Something broken or missing? Tell me.', button('Send feedback', 'data-act="feedback"'))}
                 ${row('Privacy', 'What is stored and where.', '<a class="cx-btn is-quiet" href="https://donatomartinelli.github.io/cortex/privacy/" target="_blank" rel="noopener">Read</a>')}
             `)}
@@ -456,7 +538,7 @@
         if (!f || f === page || !page.contains(f)) return '';
         if (f.id) return '#' + CSS.escape(f.id);
         const attrs = ['data-sec', 'data-value', 'data-focus-anim', 'data-pref-select', 'data-bd', 'data-theme-pick', 'data-accent', 'data-hud-on', 'data-card-on',
-            'data-mod', 'data-act', 'data-glass-level', 'data-card-move', 'data-hud-move', 'data-dev-rename'];
+            'data-mod', 'data-act', 'data-glass-level', 'data-surface-pick', 'data-dock-pick', 'data-card-col', 'data-card-move', 'data-hud-move', 'data-dev-rename'];
         const own = attrs.filter(a => f.hasAttribute(a)).map(a => `[${a}="${CSS.escape(f.getAttribute(a))}"]`).join('');
         if (!own) return '';
         const seg = f.closest('[data-seg]');
@@ -510,6 +592,19 @@
             }
             const th = t.closest('[data-theme-pick]');
             if (th) { if (typeof setTheme === 'function') setTheme(th.dataset.themePick); render(); return; }
+            const sf = t.closest('[data-surface-pick]');
+            if (sf) { setPref('surface', sf.dataset.surfacePick, { rerender: false }); render(); return; }
+            const dk = t.closest('[data-dock-pick]');
+            if (dk) {
+                const k = dk.dataset.dockPick;
+                const had = getPref('dock').length ? getPref('dock') : (isPhone() && typeof dockSections === 'function' ? dockSections().slots : []);
+                // kept in the order of the sections, whatever the order you tap them in
+                const next = had.includes(k) ? had.filter(x => x !== k) : had.concat(k).slice(-(isPhone() ? 3 : 4));
+                setPref('dock', visibleSections().filter(x => next.includes(x)), { rerender: false });
+                if (typeof renderNavChrome === 'function') renderNavChrome();
+                render();
+                return;
+            }
             const sw = t.closest('[data-accent]');
             if (sw) { setPref('accent', sw.dataset.accent); render(); return; }
 
@@ -544,9 +639,14 @@
                 else inp?.focus();
             }
             else if (a === 'shortcuts' || a === 'help-commands') { close(); if (typeof openShortcutsHelp === 'function') openShortcutsHelp(a === 'help-commands' ? 'commands' : null); }
+            else if (a === 'arrange-today') { close(); navigateToSection('today', 'today'); if (window.CortexToday) CortexToday.arrange(true); }
+            else if (a === 'dock-auto') { setPref('dock', [], { rerender: false }); if (typeof renderNavChrome === 'function') renderNavChrome(); render(); }
             else if (a === 'reset-cards') { setPref('todayCards', TODAY_CARD_DEFS.map(c => ({ key: c.key, on: true }))); render(); }
             else if (a === 'reset-backdrop') { setPref('backdrop', Object.assign({}, CortexBackdrop.DEFAULTS, { on: true }), { rerender: false }); CortexBackdrop.apply(); render(); }
             else if (a === 'reset-hud') { setPref('hudCards', HUD_CARD_DEFS.map(c => ({ key: c.key, on: c.def }))); setPref('hudCompact', false); render(); }
+            else if (a === 'update-check') CortexUpdates.check();
+            else if (a === 'update-reload') CortexUpdates.reload();
+            else if (a === 'forget-usage') { if (window.CortexUsage) CortexUsage.reset(); render(); }
             else if (a === 'forget-study') { if (window.CortexStudy) CortexStudy.forgetLearned(); render(); }
             else if (a === 'places') { close(); if (typeof openTasksSettingsModal === 'function') openTasksSettingsModal('tcfg-ghosts'); }
             else if (a === 'tasks') { close(); if (typeof openTasksSettingsModal === 'function') openTasksSettingsModal(); }
@@ -567,6 +667,13 @@
             if (t.matches('[data-accent-custom]')) { setPref('accent', t.value); render(); return; }
             if (t.id === 'cx-red') { if (typeof toggleRedMode === 'function') toggleRedMode(t.checked); return; }
             if (t.matches('[data-focus-pref]')) { setPref(t.dataset.focusPref, t.checked); if (window.CortexFocusView) CortexFocusView.sync(); return; }
+            if (t.matches('[data-pref-toggle]')) { setPref(t.dataset.prefToggle, t.checked); return; }
+            if (t.matches('[data-card-col]')) {
+                setPref('todayCards', getPref('todayCards').map(c => c.key === t.dataset.cardCol ? Object.assign({}, c, { col: t.value }) : c));
+                render(); return;
+            }
+            if (t.matches('[data-clear]')) { setPref('glassClear', parseInt(t.value, 10) / 100, { rerender: false }); return; }
+            if (t.id === 'cx-adapt') { setPref('adapt', t.checked, { rerender: false }); if (typeof renderNavChrome === 'function') renderNavChrome(); return; }
             if (t.id === 'cx-notify') { setPref('notify', t.checked, { rerender: false }); return; }
             if (t.id === 'cx-glass') { if (typeof toggleTransparent === 'function') toggleTransparent(t.checked); return; }
             if (t.id === 'cx-glass-blur') { setPref('glassBlur', t.checked, { rerender: false }); return; }
@@ -609,6 +716,12 @@
                 const it = CortexBackdrop.SCHEMA.find(x => x.k === t.dataset.bd);
                 const out = page.querySelector(`[data-bd-val="${t.dataset.bd}"]`);
                 if (out && it) out.textContent = it.pct ? `${Math.round(t.value * 100)}%` : (it.step < 1 ? (+t.value).toFixed(it.step < 0.01 ? 3 : 2) : t.value) + (it.unit || '');
+                return;
+            }
+            if (t.matches('[data-clear]')) {
+                const v = page.querySelector('[data-clear-val]');
+                if (v) v.textContent = `${t.value}%`;
+                document.documentElement.style.setProperty('--clear', String(parseInt(t.value, 10) / 100));
                 return;
             }
             if (t.matches('[data-glass-level]')) {

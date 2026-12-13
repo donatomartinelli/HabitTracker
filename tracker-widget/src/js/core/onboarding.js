@@ -78,16 +78,16 @@
 
         if (step === 0) {
             body = `
-                <div class="ob-kicker">WELCOME</div>
+                <div class="ob-kicker">Welcome</div>
                 <h2 class="ob-title">From idea to done. Type what you mean.</h2>
                 <p class="ob-text">Cortex keeps your day in one place: what to do, when, a focus timer, and a weekly review. Everything is stored on this device first and works offline.</p>
                 <div class="ob-actions">
-                    <button type="button" class="btn btn-primary" data-next>[GET STARTED]</button>
+                    <button type="button" class="btn btn-primary" data-next>Get started</button>
                     <button type="button" class="ghost-btn" data-signin>I already use Cortex: sign in</button>
                 </div>`;
         } else if (step === 1) {
             body = `
-                <div class="ob-kicker">STEP 1 OF 4</div>
+                <div class="ob-kicker">Step 1 of 4</div>
                 <h2 class="ob-title">How do you spend most of your days?</h2>
                 <p class="ob-text">Cortex sets itself up around it. Nothing is locked: you can change everything later.</p>
                 <div class="ob-areas ob-profiles">
@@ -98,12 +98,12 @@
                         </label>`).join('')}
                 </div>
                 <div class="ob-actions">
-                    <button type="button" class="btn btn-primary" data-next>[CONTINUE]</button>
+                    <button type="button" class="btn btn-primary" data-next>Continue</button>
                     <button type="button" class="ghost-btn" data-back>Back</button>
                 </div>`;
         } else if (step === 2) {
             body = `
-                <div class="ob-kicker">STEP 2 OF 4</div>
+                <div class="ob-kicker">Step 2 of 4</div>
                 <h2 class="ob-title">What do you want Cortex to help with?</h2>
                 <p class="ob-text">Pick what you'll use now. You can change this any time in Modules.</p>
                 <div class="ob-areas">
@@ -114,37 +114,37 @@
                         </label>`).join('')}
                 </div>
                 <div class="ob-actions">
-                    <button type="button" class="btn btn-primary" data-next>[CONTINUE]</button>
+                    <button type="button" class="btn btn-primary" data-next>Continue</button>
                     <button type="button" class="ghost-btn" data-back>Back</button>
                 </div>`;
         } else if (step === 3) {
             body = `
-                <div class="ob-kicker">STEP 3 OF 4</div>
+                <div class="ob-kicker">Step 3 of 4</div>
                 <h2 class="ob-title">Three things you want to get done today</h2>
                 <p class="ob-text">Small or big. They'll be waiting on your Today screen.</p>
                 <div class="ob-todos">
                     ${[0, 1, 2].map(i => `<input type="text" class="form-control" id="ob-todo-${i}" placeholder="${esc(profile.todos[i])}" autocomplete="off">`).join('')}
                 </div>
                 <div class="ob-actions">
-                    <button type="button" class="btn btn-primary" data-next>[CONTINUE]</button>
+                    <button type="button" class="btn btn-primary" data-next>Continue</button>
                     <button type="button" class="ghost-btn" data-back>Back</button>
                 </div>`;
         } else {
             const isPhone = typeof isMobileViewMode !== 'undefined' && isMobileViewMode;
             body = `
-                <div class="ob-kicker">STEP 4 OF 4</div>
+                <div class="ob-kicker">Step 4 of 4</div>
                 <h2 class="ob-title">One bar for everything</h2>
                 <p class="ob-text">${isPhone ? 'Tap ⌘ at the bottom' : 'Press <kbd>Ctrl K</kbd>'} and write what you mean, in English or Italian. Cortex shows what it will do before doing it, finds free time for you, and learns your habits. Type <kbd>?</kbd> to see everything it understands.</p>
                 <div class="ob-examples">${profile.examples.map(e => `<button type="button" class="chip-btn" data-try="${esc(e)}">${esc(e)}</button>`).join('')}</div>
                 <div class="ob-actions">
-                    <button type="button" class="btn btn-primary" data-finish>[OPEN MY DAY]</button>
+                    <button type="button" class="btn btn-primary" data-finish>Open my day</button>
                     <button type="button" class="ghost-btn" data-back>Back</button>
                 </div>`;
         }
 
         wrap.innerHTML = `
             <div class="ob-panel" role="dialog" aria-modal="true" aria-label="Welcome to Cortex">
-                <div class="ob-top"><span class="ob-brand">CORTEX</span><span class="ob-dots">${dots}</span><button type="button" class="ghost-btn" data-skip>Skip</button></div>
+                <div class="ob-top"><span class="ob-brand">Cortex</span><span class="ob-dots">${dots}</span><button type="button" class="ghost-btn" data-skip>Skip</button></div>
                 ${body}
             </div>`;
 

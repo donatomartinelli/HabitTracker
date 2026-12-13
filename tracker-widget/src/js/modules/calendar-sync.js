@@ -389,12 +389,12 @@ function renderCalendarConnect() {
     if (!signedIn) {
         outHtml = `<p class="account-note">This needs the Cortex account, because your calendar link lives in the cloud. <button type="button" class="ghost-btn" data-act="signin">Sign in</button></p>`;
     } else if (!calConnectState.feedUrl) {
-        outHtml = `<div class="account-actions"><button type="button" class="btn btn-sm" data-act="make-link" ${calConnectState.busy ? 'disabled' : ''}>${calConnectState.busy ? '[CREATING…]' : '[CREATE MY CALENDAR LINK]'}</button></div>`;
+        outHtml = `<div class="account-actions"><button type="button" class="btn btn-sm" data-act="make-link" ${calConnectState.busy ? 'disabled' : ''}>${calConnectState.busy ? '[CREATING…]' : 'Create my calendar link'}</button></div>`;
     } else {
         outHtml = `
             <div class="cal-link-row">
                 <input type="text" class="form-control form-control-sm" readonly value="${esc(calConnectState.feedUrl)}" aria-label="Your Cortex calendar address">
-                <button type="button" class="btn btn-sm" data-act="copy">[COPY]</button>
+                <button type="button" class="btn btn-sm" data-act="copy">Copy</button>
             </div>
             <ul class="cal-steps">
                 <li><strong>Google:</strong> calendar.google.com → Other calendars <b>+</b> → From URL → paste.</li>
@@ -432,8 +432,8 @@ function renderCalendarConnect() {
                 </label>
                 <div class="account-error" aria-live="polite">${esc(calConnectState.error)}</div>
                 <div class="account-actions">
-                    <button type="button" class="btn btn-primary btn-sm" data-act="add">[CONNECT]</button>
-                    ${calendarFeeds.length ? '<button type="button" class="btn btn-sm" data-act="refresh">[REFRESH NOW]</button>' : ''}
+                    <button type="button" class="btn btn-primary btn-sm" data-act="add">Connect</button>
+                    ${calendarFeeds.length ? '<button type="button" class="btn btn-sm" data-act="refresh">Refresh now</button>' : ''}
                 </div>
                 <p class="account-note">Read-only: to change those events, use Google or Outlook. Cortex re-reads them every 30 minutes. For iCloud calendars use Apple Calendar above (private, no public link).</p>
             </div>
@@ -455,7 +455,7 @@ function renderCalendarConnect() {
         if (confirm('Make a new address? Calendars subscribed to the old one stop updating, and you will need to add the new one.')) loadCortexFeedUrl(true);
     });
     act('copy')?.addEventListener('click', async (e) => {
-        try { await navigator.clipboard.writeText(calConnectState.feedUrl); e.currentTarget.textContent = '[COPIED]'; }
+        try { await navigator.clipboard.writeText(calConnectState.feedUrl); e.currentTarget.textContent = 'Copied'; }
         catch (err) { wrap.querySelector('.cal-link-row input')?.select(); }
     });
     wrap.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => {
@@ -485,7 +485,7 @@ async function addCalendarFeedFromPanel() {
         color: CAL_FEED_COLORS[calendarFeeds.length % CAL_FEED_COLORS.length]
     };
     const btn = wrap.querySelector('[data-act="add"]');
-    if (btn) { btn.disabled = true; btn.textContent = '[READING…]'; }
+    if (btn) { btn.disabled = true; btn.textContent = 'Reading…'; }
     try {
         const text = await fetchFeedText(raw);
         const events = icsToCortexEvents(text, feed);

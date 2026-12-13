@@ -294,7 +294,7 @@
         }).join('');
         const nowLine = D.date === todayStr ? `<div class="sd-now" style="top:${y(nowMinutes())}px"></div>` : '';
         return `
-            <div class="today-section-head"><span>TIMELINE</span><span class="dim">${D.start ? 'stretch or move the window' : 'drag from start to end'}</span></div>
+            <div class="today-section-head"><span>Timeline</span><span class="dim">${D.start ? 'stretch or move the window' : 'drag from start to end'}</span></div>
             <div class="sd-day-scroll">
                 <div class="sd-day-labels" style="height:${h}px">${labels.join('')}</div>
                 <div class="sd-day-canvas" style="height:${h}px">${lines.join('')}${busy}${nowLine}</div>

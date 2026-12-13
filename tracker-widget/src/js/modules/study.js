@@ -1030,7 +1030,7 @@
         if (!wins.length && !orphans && (!subjects.length || leftToStudy <= 0)) return '';
 
         const nowMin = nowMinutes();
-        let html = `<div class="today-section-head"><span>STUDY</span><span class="dim">${leftToStudy > 0 ? `${fmtDur(leftToStudy)} left` : 'done ✓'}</span></div>` + orphans;
+        let html = `<div class="today-section-head"><span>Study</span><span class="dim">${leftToStudy > 0 ? `${fmtDur(leftToStudy)} left` : 'done ✓'}</span></div>` + orphans;
 
         if (!wins.length) {
             // Today: only places still open for at least half an hour

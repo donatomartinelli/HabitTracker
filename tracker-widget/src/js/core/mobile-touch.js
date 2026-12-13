@@ -126,7 +126,7 @@ function syncMobileModeUI() {
 
     const switchBtn = document.getElementById('btn-toggle-mobile-mode');
     if (switchBtn) {
-        switchBtn.textContent = isMobileViewMode ? '[MOB]' : '[DESK]';
+        switchBtn.textContent = isMobileViewMode ? 'Mob' : 'Desk';
         switchBtn.style.color = isMobileViewMode ? 'var(--accent-green)' : 'var(--text-dim)';
     }
 
@@ -136,11 +136,14 @@ function syncMobileModeUI() {
 
     if (!isMobileViewMode) {
         topStrip.style.display = 'none';
-        bottomBar.style.display = 'none';
+        if (typeof getPref !== 'function' || getPref('nav') !== 'dock') bottomBar.style.display = 'none';
         return;
     }
 
-    topStrip.style.display = 'flex';
+    // The row with the date: only where what you see is of one day (or one month)
+    const tab = typeof navState !== 'undefined' && navState.mode === 'section' && navState.lastTab ? navState.lastTab[navState.section] : null;
+    const dated = !tab || (['tasks', 'plan', 'planner', 'calendar'].includes(tab)) || ['gym', 'gym-today', 'diet', 'diet-today'].includes(activeMobileModKey);
+    topStrip.style.display = dated ? 'flex' : 'none';
     bottomBar.style.display = 'flex';
 
     updateMobileUndoRedoButtonsUI();
@@ -149,14 +152,13 @@ function syncMobileModeUI() {
     if (dateBtn && typeof selectedDateStr !== 'undefined') {
         const isOnToday = (selectedDateStr === todayStr);
         const dObj = parseLocalDate(selectedDateStr);
-        const dayNames = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+        const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
         const dayLbl = dayNames[dObj.getDay()];
-        dateBtn.textContent = isOnToday ? `TODAY · ${dayLbl} ${selectedDateStr.slice(8)}` : `${dayLbl} ${selectedDateStr.slice(5)}`;
+        dateBtn.textContent = isOnToday ? `Today, ${dayLbl} ${Number(selectedDateStr.slice(8))}` : `${dayLbl} ${dObj.getDate()} ${dObj.toLocaleDateString('en-GB', { month: 'short' })}`;
         dateBtn.classList.toggle('btn-primary', isOnToday);
     }
 
     const subStrip = document.getElementById('mobile-submod-pills');
-    const parentMacro = findParentMacroForSubmodule(activeMobileModKey);
 
     if (subStrip) {
         if (Array.isArray(activeMobilePresetMods) && activeMobilePresetMods.length > 1) {
@@ -168,40 +170,16 @@ function syncMobileModeUI() {
                 b.type = 'button';
                 b.className = `note-subcat-pill ${mk === activeMobileModKey ? 'active' : ''}`;
                 b.style.cssText = 'padding:var(--space-1) var(--space-3); font-size:var(--font-2xs); flex-shrink:0;';
-                b.textContent = dashboardModules[mk].name.toUpperCase();
+                b.textContent = dashboardModules[mk].name;
                 b.onclick = () => mountMobileSingleModule(mk, true);
                 subStrip.appendChild(b);
             });
         } else {
-            const subList = (typeof MACRO_SUBMODULES_MAP !== 'undefined' && MACRO_SUBMODULES_MAP[parentMacro])
-                ? MACRO_SUBMODULES_MAP[parentMacro]
-                : [];
-            if (subList.length > 1) {
-                subStrip.style.display = 'flex';
-                subStrip.innerHTML = '';
-                subList.forEach(sk => {
-                    if (!dashboardModules[sk]) return;
-                    const shortName = dashboardModules[sk].name.replace(/^.*?:\s*/, '');
-                    const b = document.createElement('button');
-                    b.type = 'button';
-                    b.className = `note-subcat-pill ${sk === activeMobileModKey ? 'active' : ''}`;
-                    b.style.cssText = 'padding:var(--space-1) var(--space-3); font-size:var(--font-2xs); flex-shrink:0;';
-                    b.textContent = shortName.toUpperCase();
-                    b.onclick = () => mountMobileSingleModule(sk, false);
-                    subStrip.appendChild(b);
-                });
-            } else {
-                subStrip.style.display = 'none';
-                subStrip.innerHTML = '';
-            }
+            // the views of a section are in its tabs (js/core/navigator.js): one row of menus, not two
+            subStrip.style.display = 'none';
+            subStrip.innerHTML = '';
         }
     }
-
-    // La barra in basso è gestita da navigator.js (sezioni); qui solo per eventuali tab legacy
-    bottomBar.querySelectorAll('.mob-nav-tab[data-macro]').forEach(btn => {
-        const tabMacro = btn.dataset.macro;
-        btn.classList.toggle('active', tabMacro === parentMacro);
-    });
 
     enhanceMobileInputsErgonomics();
 }
@@ -219,12 +197,12 @@ function ensureMobileGymStepperBar() {
     bar.className = 'mobile-gym-stepper-bar';
     bar.style.display = 'none';
     bar.innerHTML = `
-        <button type="button" class="btn btn-sm" data-step="prev">[= PREV]</button>
-        <button type="button" class="btn btn-sm" data-step="-2.5">[-2.5]</button>
-        <button type="button" class="btn btn-sm" data-step="-1">[-1]</button>
-        <button type="button" class="btn btn-sm" data-step="+1">[+1]</button>
-        <button type="button" class="btn btn-sm" data-step="+2.5">[+2.5]</button>
-        <button type="button" class="btn btn-primary btn-sm" data-step="done">[DONE ✓]</button>
+        <button type="button" class="btn btn-sm" data-step="prev">Same as last time</button>
+        <button type="button" class="btn btn-sm" data-step="-2.5">-2.5</button>
+        <button type="button" class="btn btn-sm" data-step="-1">-1</button>
+        <button type="button" class="btn btn-sm" data-step="+1">+1</button>
+        <button type="button" class="btn btn-sm" data-step="+2.5">+2.5</button>
+        <button type="button" class="btn btn-primary btn-sm" data-step="done">Done ✓</button>
     `;
 
     bar.addEventListener('pointerdown', (e) => {

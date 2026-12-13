@@ -11,7 +11,7 @@ const dashboardModules = {
         render: () => { if (typeof renderCalendar === 'function') renderCalendar(); }
     },
     'cal_grid': {
-        name: 'Calendar: Month Grid',
+        name: 'Calendar: Month',
         id: 'module-cal-grid',
         minW: () => 220,
         minH: () => 170,
@@ -21,7 +21,7 @@ const dashboardModules = {
         }
     },
     'cal_agenda': {
-        name: 'Calendar: Day Events',
+        name: 'Calendar: Events of the day',
         id: 'module-cal-agenda',
         minW: () => 200,
         minH: () => 120,
@@ -72,7 +72,7 @@ const dashboardModules = {
 
     // 4. WEEKLY PLANNER
     'planner': {
-        name: 'Weekly Planner',
+        name: 'Week planner',
         id: 'module-planner',
         minW: () => Math.max(420, Math.floor(window.innerWidth * 0.35)),
         minH: () => 210,
@@ -81,7 +81,7 @@ const dashboardModules = {
 
     // 5. DAY PLANNER
     'plan': {
-        name: 'Day Planner',
+        name: 'Day plan',
         id: 'module-plan',
         minW: () => 360,
         minH: () => 210,
@@ -90,14 +90,14 @@ const dashboardModules = {
 
     // 6. DIET & SUB-MODULES
     'diet': {
-        name: 'Diet & Macros',
+        name: 'Diet',
         id: 'module-diet',
         minW: () => 240,
         minH: () => 170,
         render: () => { if (typeof renderDiet === 'function') renderDiet(); }
     },
     'diet_today': {
-        name: 'Diet: Today Meals',
+        name: 'Diet: Today',
         id: 'module-diet-today',
         minW: () => 230,
         minH: () => 160,
@@ -107,7 +107,7 @@ const dashboardModules = {
         }
     },
     'diet_week': {
-        name: 'Diet: Weekly Matrix',
+        name: 'Diet: Week',
         id: 'module-diet-week',
         minW: () => 320,
         minH: () => 180,
@@ -119,14 +119,14 @@ const dashboardModules = {
 
     // 7. GYM & SUB-MODULES
     'gym': {
-        name: 'Gym Split',
+        name: 'Gym',
         id: 'module-gym',
         minW: () => 235,
         minH: () => 170,
         render: () => { if (typeof renderGymDashboard === 'function') renderGymDashboard(); }
     },
     'gym_today': {
-        name: 'Gym: Today Workout',
+        name: 'Gym: Workout',
         id: 'module-gym-today',
         minW: () => 235,
         minH: () => 170,
@@ -136,7 +136,7 @@ const dashboardModules = {
         }
     },
     'gym_split': {
-        name: 'Gym: Full Split',
+        name: 'Gym: The split',
         id: 'module-gym-split',
         minW: () => 280,
         minH: () => 180,
@@ -206,7 +206,7 @@ const dashboardModules = {
 
     // 9. STREAK & SUB-MODULES
     'streak': {
-        name: 'Today & Streak',
+        name: 'Streak',
         id: 'module-streak',
         minW: () => 260,
         minH: () => 180,
@@ -216,7 +216,7 @@ const dashboardModules = {
         }
     },
     'streak_grid': {
-        name: 'Streak: Habit Grid',
+        name: 'Streak: Habits',
         id: 'module-streak-grid',
         minW: () => 250,
         minH: () => 150,
@@ -226,7 +226,7 @@ const dashboardModules = {
         }
     },
     'streak_ledger': {
-        name: 'Streak: Focus Ledger',
+        name: 'Streak: Focus',
         id: 'module-streak-ledger',
         minW: () => 250,
         minH: () => 160,
@@ -245,7 +245,7 @@ const dashboardModules = {
         render: () => { if (typeof renderUniDashboard === 'function') renderUniDashboard(); }
     },
     'uni_roadmap': {
-        name: 'Uni: Roadmap & Prep',
+        name: 'Uni: Roadmap',
         id: 'module-uni-roadmap',
         minW: () => 260,
         minH: () => 170,
@@ -265,7 +265,7 @@ const dashboardModules = {
         }
     },
     'uni_appeals': {
-        name: 'Uni: Appeals & Taxes',
+        name: 'Uni: Exam dates and fees',
         id: 'module-uni-appeals',
         minW: () => 250,
         minH: () => 160,
@@ -275,7 +275,7 @@ const dashboardModules = {
         }
     },
     'uni_libretto': {
-        name: 'Uni: Libretto (180 CFU)',
+        name: 'Uni: Transcript',
         id: 'module-uni-libretto',
         minW: () => 250,
         minH: () => 160,
@@ -294,7 +294,7 @@ const dashboardModules = {
     },
     // 11. MATH-HUB & SUB-MODULES
     'math': {
-        name: 'Math-Hub',
+        name: 'Math',
         id: 'module-math',
         minW: () => 280,
         minH: () => 220,
@@ -526,7 +526,7 @@ function openFloatingDockPopover(anchorBtn, modKey) {
     setDefBtn.type = 'button';
     setDefBtn.className = 'btn btn-primary btn-sm';
     setDefBtn.style.cssText = 'width:100%; margin-top:2px; font-size:var(--font-2xs);';
-    setDefBtn.textContent = '[★ SET AS DEFAULT]';
+    setDefBtn.textContent = 'Set as default';
     setDefBtn.onclick = (e) => {
         e.stopPropagation();
         saveCurrentAsMacroDefault(modKey);
@@ -892,7 +892,7 @@ function renderEditDockChips() {
 
         const chip = document.createElement('div');
         chip.className = `draggable-mod-chip ${isMounted ? 'in-use' : ''}`;
-        chip.textContent = `${isMounted ? '✓ ' : '+ '}${dashboardModules[modKey].name.toUpperCase()}`;
+        chip.textContent = `${isMounted ? '✓ ' : '+ '}${dashboardModules[modKey].name}`;
 
         bindCustomPointerDragSource(chip, modKey, null, () => {
             addModuleToTilingLayout(modKey);
@@ -1037,7 +1037,7 @@ function buildTilingDomNode(node, paneCounter, totalPanes) {
 
         const dragHint = document.createElement('span');
         dragHint.style.cssText = 'color:var(--text-dim); font-weight:bold;';
-        dragHint.textContent = '[::]';
+        dragHint.textContent = '::';
 
         const select = document.createElement('select');
         select.className = 'quadrant-select';
@@ -1046,7 +1046,7 @@ function buildTilingDomNode(node, paneCounter, totalPanes) {
             opt.value = k;
             opt.selected = (k === modKey);
             const inOther = activeSlots.includes(k) && k !== modKey;
-            opt.textContent = `${dashboardModules[k].name.toUpperCase()}${inOther ? ' (SWAP)' : ''}`;
+            opt.textContent = `${dashboardModules[k].name}${inOther ? ' (swap)' : ''}`;
             select.appendChild(opt);
         });
         select.onchange = () => changePaneModuleById(node.id, select.value);
@@ -1238,7 +1238,7 @@ function initCustomPointerDragEngine() {
             closeFloatingDockPopover();
             const ghost = ensureDragGhostElement();
             const modName = dashboardModules[pointerDragCandidate.module]?.name || pointerDragCandidate.module;
-            ghost.textContent = `[:: ${modName.toUpperCase()}]`;
+            ghost.textContent = modName;
             ghost.style.display = 'block';
             document.body.style.userSelect = 'none';
             document.body.style.cursor = 'grabbing';
@@ -1568,11 +1568,11 @@ function updateWorkspaceDropdownUI() {
         </div>
         <div class="startup-option-row ${isLastStartup ? 'active' : ''}" onclick="setStartupViewPreference('last')">
             <span>Restore Last Active Layout</span>
-            <span>${isLastStartup ? '★' : '[SET]'}</span>
+            <span>${isLastStartup ? '★' : 'Set'}</span>
         </div>
         <div class="startup-option-row ${isZeroStartup ? 'active' : ''}" onclick="setStartupViewPreference('zero')">
             <span>0 // Zero-UI</span>
-            <span>${isZeroStartup ? '★' : '[SET]'}</span>
+            <span>${isZeroStartup ? '★' : 'Set'}</span>
         </div>
         <div class="u-flex u-ai-center u-jc-between u-gap-2" style="padding:var(--space-2) var(--space-3); border-bottom:1px solid var(--border-color);">
             <span class="u-fs-xs u-muted">Single Module:</span>
@@ -1587,7 +1587,7 @@ function updateWorkspaceDropdownUI() {
         <div id="settings-saved-views-list"></div>
         <div class="u-flex u-gap-2" style="padding:var(--space-3); background:var(--bg-sec); border-top:1px solid var(--border-color);">
             <input type="text" id="new-preset-name-input" class="form-control form-control-sm" placeholder="View name..." onkeydown="if(event.key==='Enter'){event.preventDefault(); saveCurrentWorkspacePreset('new-preset-name-input');}">
-            <button class="btn btn-primary btn-sm" onclick="saveCurrentWorkspacePreset('new-preset-name-input')">[SAVE VIEW]</button>
+            <button class="btn btn-primary btn-sm" onclick="saveCurrentWorkspacePreset('new-preset-name-input')">Save view</button>
         </div>
     `;
 
@@ -1595,11 +1595,11 @@ function updateWorkspaceDropdownUI() {
 
     const listContainer = dropEl.querySelector('#settings-saved-views-list');
     if (workspacePresets.length === 0) {
-        listContainer.innerHTML = `<div class="u-fs-xs u-dim" style="padding:var(--space-3);">[ NONE ]</div>`;
+        listContainer.innerHTML = `<div class="u-fs-xs u-dim" style="padding:var(--space-3);">None</div>`;
     } else {
         workspacePresets.forEach(p => {
             const pLeaves = p.tree ? collectLeafPanes(p.tree).map(l => dashboardModules[l.module]?.name || l.module.toUpperCase()) : [];
-            const desc = pLeaves.length === 0 ? 'ZERO-UI' : pLeaves.join(' + ');
+            const desc = pLeaves.length === 0 ? 'Empty' : pLeaves.join(' + ');
             const isPresetStartup = (startupView === `preset:${p.id}`);
 
             const row = document.createElement('div');
@@ -1651,7 +1651,7 @@ function applyWorkspacePreset(presetId) {
 
 function saveCurrentWorkspacePreset(inputId = 'new-preset-name-input') {
     const inp = document.getElementById(inputId);
-    const name = (inp ? inp.value : '').trim().toUpperCase();
+    const name = (inp ? inp.value : '').trim();
     if (!name) return;
 
     const clonedTree = layoutTree ? JSON.parse(JSON.stringify(layoutTree)) : null;
@@ -1699,7 +1699,7 @@ document.addEventListener('keydown', (e) => {
 
     if (e.key === 'e' || e.key === 'E') {
         e.preventDefault();
-        toggleLayoutEditMode();
+        if (typeof arrangeHere === 'function') arrangeHere(); else toggleLayoutEditMode();
     }
 });
 
@@ -2071,7 +2071,7 @@ function hudBuildGroups(q) {
             .map(r => ({ label: r.title, hint: r.sub, run: r.run }));
         if (notes.length) {
             const at = groups.findIndex(g => g.title === 'GO TO');
-            groups.splice(at < 0 ? groups.length : at, 0, { title: 'IN YOUR NOTES', items: notes });
+            groups.splice(at < 0 ? groups.length : at, 0, { title: 'In your notes', items: notes });
         }
     }
     // the "nothing matched" hint only when nothing else is there
@@ -2252,10 +2252,10 @@ function renderHudPodStaging() {
     box.style.display = 'flex';
     box.innerHTML = `
         <div class="u-flex u-jc-between u-ai-center u-fs-2xs u-gold u-bold">
-            <span>STAGED (${hudPodStagedCommands.length})</span>
+            <span>Staged (${hudPodStagedCommands.length})</span>
             <div class="u-flex u-gap-1">
-                <button type="button" class="btn btn-sm u-fs-2xs" style="padding:1px var(--space-1);" id="hud-stg-cancel">[ESC]</button>
-                <button type="button" class="btn btn-primary btn-sm u-fs-2xs" style="padding:1px var(--space-2);" id="hud-stg-run">[RUN]</button>
+                <button type="button" class="btn btn-sm u-fs-2xs" style="padding:1px var(--space-1);" id="hud-stg-cancel">Cancel</button>
+                <button type="button" class="btn btn-primary btn-sm u-fs-2xs" style="padding:1px var(--space-2);" id="hud-stg-run">Run</button>
             </div>
         </div>
         <div class="u-col u-gap-1" id="hud-stg-list" style="display:flex;"></div>
@@ -2311,10 +2311,10 @@ function updateGlobalClock() {
     }
 
     const timeStr = now.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' });
-    const days = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+    const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     const dayName = days[now.getDay()];
     const dayNum = now.getDate().toString().padStart(2, '0');
-    const fullClockText = `${timeStr} // ${dayName} ${dayNum}`;
+    const fullClockText = `${timeStr} · ${dayName} ${Number(dayNum)}`;
 
     const clockEl = document.getElementById('global-clock');
     if (clockEl) clockEl.innerText = fullClockText;

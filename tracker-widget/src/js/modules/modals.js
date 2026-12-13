@@ -10,7 +10,7 @@ function initModalsHtml() {
     <!-- 2. Pomodoro Timer Overlay -->
     <!-- what moves and when it hides: js/modules/focus-view.js, css/focus.css -->
     <div id="pomodoroOverlay" class="focus-view">
-        <button id="btn-widget-mode" class="btn btn-sm fv-min" onclick="toggleWidgetMode()">[_ MINIMIZE]</button>
+        <button id="btn-widget-mode" class="btn btn-sm fv-min" onclick="toggleWidgetMode()">Minimise</button>
         <div class="fv-stage">
             <div class="fv-head">
                 <h2 id="pomodoro-task-title">Task Name</h2>
@@ -85,7 +85,7 @@ function initModalsHtml() {
                     <label>Priority Level</label>
                     <div class="task-type-toggle">
                         <label class="type-radio">
-                            <input type="radio" name="h-priority" value="high" checked> HIGH (Mandatory)
+                            <input type="radio" name="h-priority" value="high" checked> High (mandatory)
                         </label>
                         <label class="type-radio">
                             <input type="radio" name="h-priority" value="optional"> OPTIONAL (Locked until High are done)
@@ -267,7 +267,7 @@ function initModalsHtml() {
                 <div class="form-group" style="border-top:1px solid var(--border-color); padding-top:var(--space-4);">
                     <div class="u-flex u-jc-between u-ai-center u-mb-2">
                         <label class="u-mb-0">Sub-Sections &amp; Checklist Steps</label>
-                        <button type="button" class="btn btn-sm" onclick="addRoutineFormSubsection()">[+ ADD SUB-SECTION]</button>
+                        <button type="button" class="btn btn-sm" onclick="addRoutineFormSubsection()">+ Add sub-section</button>
                     </div>
                     <div class="u-col u-gap-3 u-scroll-y" id="rtn-subsections-builder" style="display:flex; max-height:260px; padding-right:var(--space-1);"></div>
                 </div>
@@ -404,8 +404,8 @@ function initModalsHtml() {
                     <span class="u-fs-xs u-dim">MANAGE CATEGORIES, ASSIGN DAY PHASES, EDIT ROUTINES &amp; MEDICINE STOCK</span>
                 </div>
                 <div class="u-flex u-gap-2 u-ai-center">
-                    <button type="button" class="btn btn-primary btn-sm" onclick="openCreationModal()">[+ NEW TASK / ROUTINE / EVENT / MED]</button>
-                    <button type="button" class="btn btn-sm" onclick="closeModals(); renderTasks();">[ESC // CLOSE]</button>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="openCreationModal()">+ New task / routine / event / med</button>
+                    <button type="button" class="btn btn-sm" onclick="closeModals(); renderTasks();">Close</button>
                 </div>
             </div>
 
@@ -424,10 +424,10 @@ function initModalsHtml() {
                     <div class="u-flex u-jc-between u-ai-center u-wrap u-gap-2" style="padding-bottom:var(--space-3); border-bottom:1px solid var(--border-color);">
                         <span class="section-label">Categories &amp; Tasks</span>
                         <div class="u-flex u-gap-2 u-ai-center u-wrap">
-                            <button type="button" id="btn-tcfg-toggle-edit" class="btn btn-sm" onclick="toggleTasksManagerEditMode()">[EDIT]</button>
-                            <button type="button" id="btn-tcfg-edit-one" class="btn btn-sm" style="display:none;" onclick="editSelectedManagerItem()" disabled>[EDIT SELECTED]</button>
-                            <button type="button" id="btn-tcfg-delete-many" class="btn btn-danger btn-sm" style="display:none;" onclick="deleteSelectedManagerItems()" disabled>[X DELETE (0)]</button>
-                            <button type="button" class="btn btn-primary btn-sm" onclick="openCreationModal('habit')">[+ NEW TASK]</button>
+                            <button type="button" id="btn-tcfg-toggle-edit" class="btn btn-sm" onclick="toggleTasksManagerEditMode()">Edit</button>
+                            <button type="button" id="btn-tcfg-edit-one" class="btn btn-sm" style="display:none;" onclick="editSelectedManagerItem()" disabled>Edit selected</button>
+                            <button type="button" id="btn-tcfg-delete-many" class="btn btn-danger btn-sm" style="display:none;" onclick="deleteSelectedManagerItems()" disabled>Delete (0)</button>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="openCreationModal('habit')">+ New task</button>
                         </div>
                     </div>
                     <div id="manager-list" class="manager-list u-mb-2"></div>
@@ -441,7 +441,7 @@ function initModalsHtml() {
                 <div id="tcfg-routines" class="settings-tab-panel tasks-cfg-panel">
                     <div class="u-flex u-jc-between u-ai-center">
                         <span class="section-label">Configured Routines &amp; Sub-Sections</span>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="openCreationModal('routine')">[+ NEW ROUTINE]</button>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="openCreationModal('routine')">+ New routine</button>
                     </div>
                     <div id="routines-manager-list" class="manager-list"></div>
                 </div>
@@ -450,7 +450,7 @@ function initModalsHtml() {
                 <div id="tcfg-meds" class="settings-tab-panel tasks-cfg-panel">
                     <div class="u-flex u-jc-between u-ai-center">
                         <span class="section-label">Medicines (Injected into Routines + Calendar Alerts)</span>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="openCreationModal('medicine')">[+ NEW MEDICINE]</button>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="openCreationModal('medicine')">+ New medicine</button>
                     </div>
                     <div id="meds-manager-list" class="manager-list"></div>
                 </div>
@@ -459,7 +459,7 @@ function initModalsHtml() {
                 <div id="tcfg-ghosts" class="settings-tab-panel tasks-cfg-panel">
                     <div class="u-flex u-jc-between u-ai-center">
                         <span class="section-label">Ghost Layers (Trains, Transports &amp; Reference Schedules)</span>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="openReferenceModal()">[+ NEW GHOST LAYER]</button>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="openReferenceModal()">+ New ghost layer</button>
                     </div>
                     <div id="ghosts-manager-list" class="manager-list"></div>
                 </div>
@@ -482,8 +482,8 @@ function initModalsHtml() {
                 <div class="sub-column-header">Markdown · Notion · Obsidian</div>
                 <p class="notes-md-hint">Export every folder as Markdown files, or bring notes in from Notion (Export → Markdown &amp; CSV), Obsidian or any .md / .txt file.</p>
                 <div class="notes-md-actions">
-                    <button type="button" class="btn btn-sm" onclick="exportNotesMarkdown()">[EXPORT .ZIP]</button>
-                    <button type="button" class="btn btn-sm" onclick="pickNotesToImport()">[IMPORT FILES]</button>
+                    <button type="button" class="btn btn-sm" onclick="exportNotesMarkdown()">Export .zip</button>
+                    <button type="button" class="btn btn-sm" onclick="pickNotesToImport()">Import files</button>
                 </div>
             </div>
             <div class="modal-actions">
@@ -757,30 +757,30 @@ function initModalsHtml() {
             <p class="modal-subtitle">Used to automatically estimate daily Kcal, Proteins (P), Carbs (C) and Fats (F) from your Diet table.</p>
             <div class="u-grid u-gap-2 u-mb-4" style="grid-template-columns:2fr 1fr 1fr 1fr 1fr 1fr auto; align-items:end; padding-bottom:var(--space-3); border-bottom:1px solid var(--border-color);">
                 <div>
-                    <label class="u-fs-2xs u-dim u-block u-mb-1">FOOD NAME</label>
+                    <label class="u-fs-2xs u-dim u-block u-mb-1">Food name</label>
                     <input type="text" id="fdb-name" class="form-control form-control-sm" placeholder="e.g. Avena">
                 </div>
                 <div>
-                    <label class="u-fs-2xs u-dim u-block u-mb-1">KCAL/100G</label>
+                    <label class="u-fs-2xs u-dim u-block u-mb-1">kcal/100g</label>
                     <input type="number" id="fdb-kcal" class="form-control form-control-sm no-spinners" placeholder="389">
                 </div>
                 <div>
-                    <label class="u-fs-2xs u-dim u-block u-mb-1">PROT (G)</label>
+                    <label class="u-fs-2xs u-dim u-block u-mb-1">Prot (g)</label>
                     <input type="number" id="fdb-p" class="form-control form-control-sm no-spinners" step="0.1" placeholder="16.9">
                 </div>
                 <div>
-                    <label class="u-fs-2xs u-dim u-block u-mb-1">CARB (G)</label>
+                    <label class="u-fs-2xs u-dim u-block u-mb-1">Carb (g)</label>
                     <input type="number" id="fdb-c" class="form-control form-control-sm no-spinners" step="0.1" placeholder="66.3">
                 </div>
                 <div>
-                    <label class="u-fs-2xs u-dim u-block u-mb-1">FAT (G)</label>
+                    <label class="u-fs-2xs u-dim u-block u-mb-1">Fat (g)</label>
                     <input type="number" id="fdb-f" class="form-control form-control-sm no-spinners" step="0.1" placeholder="6.9">
                 </div>
                 <div>
-                    <label class="u-fs-2xs u-dim u-block u-mb-1">STD GRAMS</label>
+                    <label class="u-fs-2xs u-dim u-block u-mb-1">Std grams</label>
                     <input type="number" id="fdb-defg" class="form-control form-control-sm no-spinners" placeholder="100" value="100">
                 </div>
-                <button type="button" class="btn btn-primary btn-sm" style="height:29px;" onclick="addFoodDbItem()">[+ ADD]</button>
+                <button type="button" class="btn btn-primary btn-sm" style="height:29px;" onclick="addFoodDbItem()">+ Add</button>
             </div>
             <div class="u-grow u-scroll-y u-col u-gap-2" id="food-db-list" style="display:flex; padding-right:var(--space-2);"></div>
             <div class="modal-actions">
@@ -794,7 +794,7 @@ function initModalsHtml() {
         <div class="modal-content" style="width:620px; max-width:95%; padding:var(--space-5);">
             <div class="u-flex u-jc-between u-ai-center u-mb-3" style="border-bottom:1px solid var(--border-color); padding-bottom:var(--space-3);">
                 <h2 class="u-m-0 u-border-0 u-p-0">Views &amp; Modules</h2>
-                <button class="btn btn-sm" onclick="closeModals()">[ESC]</button>
+                <button class="btn btn-sm" onclick="closeModals()">Cancel</button>
             </div>
 
             <input type="text" id="qs-filter-input" class="form-control form-control-sm u-mb-3" placeholder="Filter..." autocomplete="off">
@@ -804,8 +804,8 @@ function initModalsHtml() {
                     <strong class="u-main u-upper" id="qs-staged-list"></strong>
                 </div>
                 <div class="u-flex u-gap-2">
-                    <button type="button" class="btn btn-sm" onclick="clearQuickSwitcherStaged()">[CLEAR]</button>
-                    <button type="button" class="btn btn-primary btn-sm" onclick="commitQuickSwitcherStaged()">[OPEN]</button>
+                    <button type="button" class="btn btn-sm" onclick="clearQuickSwitcherStaged()">Clear</button>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="commitQuickSwitcherStaged()">Open</button>
                 </div>
             </div>
 
@@ -821,7 +821,7 @@ function initModalsHtml() {
                     <h2 class="u-m-0 u-border-0 u-p-0">Routines &amp; Sub-Sections Manager</h2>
                     <span class="u-fs-xs u-dim">CONFIGURE MORNING, EVENING, WEEKLY ROUTINES, MEDICINE STOCK &amp; ACTION TRIGGERS</span>
                 </div>
-                <button type="button" class="btn btn-sm" onclick="closeModals()">[ESC]</button>
+                <button type="button" class="btn btn-sm" onclick="closeModals()">Cancel</button>
             </div>
 
             <div class="u-flex u-gap-2 u-mb-4 u-ai-center" style="padding-bottom:var(--space-3); border-bottom:1px solid var(--border-color);">
@@ -832,7 +832,7 @@ function initModalsHtml() {
                     <option value="sunday">Sunday Only</option>
                     <option value="weekdays">Weekdays (Mon–Fri)</option>
                 </select>
-                <button type="button" class="btn btn-primary btn-sm" onclick="addNewRoutineFromModal()">[+ CREATE ROUTINE]</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="addNewRoutineFromModal()">+ Create routine</button>
             </div>
 
             <div class="u-grow u-scroll-y u-col u-gap-4" id="routines-manager-body" style="display:flex; padding-right:var(--space-2);"></div>
@@ -892,7 +892,7 @@ function renderCustomAliasesSettingsUI() {
             <input type="text" id="new-alias-name" class="form-control form-control-sm u-bold" style="width:130px;" placeholder="Parola (es. sera)">
             <span class="u-dim u-bold">=</span>
             <input type="text" id="new-alias-cmds" class="form-control form-control-sm u-grow" style="min-width:220px;" placeholder="Comandi separati da ; (es. red on; tasks; plan)" onkeydown="if(event.key==='Enter'){event.preventDefault(); saveCustomAliasFromUI();}">
-            <button type="button" class="btn btn-primary btn-sm" onclick="saveCustomAliasFromUI()">[+ SAVE ALIAS]</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="saveCustomAliasFromUI()">+ Save alias</button>
         </div>
 
         <div class="u-col u-gap-2" id="custom-aliases-list" style="display:flex;"></div>
@@ -922,7 +922,7 @@ function renderCustomAliasesSettingsUI() {
 
     const listEl = cont.querySelector('#custom-aliases-list');
     if (entries.length === 0) {
-        listEl.innerHTML = `<div class="empty-state u-py-2">[ NESSUN ALIAS CREATO ]</div>`;
+        listEl.innerHTML = `<div class="empty-state u-py-2">No alias yet</div>`;
     } else {
         entries.forEach(([aliasKey, macroCmds]) => {
             const row = document.createElement('div');
@@ -934,7 +934,7 @@ function renderCustomAliasesSettingsUI() {
                     <code class="u-muted u-ml-2">${escapeHtml(macroCmds)}</code>
                 </div>
                 <div class="u-flex u-gap-2 u-noshrink">
-                    <button type="button" class="btn btn-sm btn-run-alias" title="Esegui ora questo alias">[▶ RUN]</button>
+                    <button type="button" class="btn btn-sm btn-run-alias" title="Esegui ora questo alias">Run</button>
                     <button type="button" class="icon-btn btn-edit-alias" title="Modifica">✎</button>
                     <button type="button" class="icon-btn delete btn-del-alias" title="Delete">×</button>
                 </div>
@@ -1071,7 +1071,7 @@ function renderQuickSwitcherContent(filterStr = '') {
     presetsSection.innerHTML = `<div class="sub-column-header">Saved Views</div>`;
 
     if (matchingPresets.length === 0) {
-        presetsSection.innerHTML += `<div class="empty-state u-py-1">[ NONE ]</div>`;
+        presetsSection.innerHTML += `<div class="empty-state u-py-1">None</div>`;
     } else {
         const grid = document.createElement('div');
         grid.style.cssText = 'display:grid; grid-template-columns:repeat(3, 1fr); gap:var(--space-2);';

@@ -9,12 +9,14 @@
 // IMPORTANTE: quando aggiungi un nuovo file JS/CSS all'app, aggiungilo anche qui
 // e aumenta il numero di CACHE_NAME.
 
-const CACHE_NAME = 'cortex-os-cache-v43';
+const CACHE_NAME = 'cortex-os-cache-v44';
 
 const CORE_ASSETS = [
     './',
     './index.html',
     './manifest.json',
+    './assets/icon-180.png',
+    './assets/icon-512.png',
     './problems.json',
     './css/fonts.css',
     './fonts/jetbrains-mono-latin-480c06.woff2',
@@ -33,10 +35,13 @@ const CORE_ASSETS = [
     './css/planning.css',
     './css/settings.css',
     './css/focus.css',
+    './css/skin.css',
+    './css/today.css',
     './js/core/boot.js',
     './js/core/keyguard.js',
     './js/core/state.js',
     './js/core/prefs.js',
+    './js/core/glass.js',
     './js/core/motion.js',
     './js/core/sync-merge.js',
     './js/core/cloud-sync.js',
@@ -77,13 +82,16 @@ const CORE_ASSETS = [
     './js/modules/math.js',
     './js/modules/links.js',
     './js/modules/reading.js',
+    './js/modules/next.js',
     './js/modules/today.js',
     './js/modules/review.js',
     './js/core/iphone-bridge.js',
+    './js/core/usage.js',
     './js/core/navigator.js',
     './js/core/settings-page.js',
     './js/core/help.js',
     './js/core/onboarding.js',
+    './js/core/updates.js',
     './js/core/feedback.js',
     './css/shell.css',
     './css/ui.css',

@@ -16,7 +16,6 @@
     background: rgba(255, 255, 255, 0.02);
     color: var(--text-dim);
     font-size: var(--font-xs);
-    text-transform: uppercase;
     font-weight: bold;
     padding: 8px 4px;
     text-align: center;
@@ -49,7 +48,6 @@
     text-align: right;
     padding-right: 10px;
     cursor: default;
-    text-transform: uppercase;
 }
 
 .diet-row-label:hover { background: transparent; }
@@ -191,7 +189,7 @@
 }
 
 .gym-input {
-    width: 28px;
+    width: 40px;      /* 152.5 */
     background: transparent;
     border: none;
     border-bottom: 1px dashed var(--text-dim);
@@ -236,7 +234,7 @@
     padding: var(--space-2) var(--space-3); display: flex; flex-direction: column; gap: var(--space-1);
 }
 .gym-group-head {
-    font-size: var(--font-xs); font-weight: bold; color: var(--text-main); text-transform: uppercase; letter-spacing: 1px;
+    font-size: var(--font-xs); font-weight: bold; color: var(--text-main); letter-spacing: 0;
     border-bottom: 1px solid var(--border-color); padding-bottom: var(--space-1); margin-bottom: 2px;
 }
 .gym-prog-badge {
@@ -257,7 +255,7 @@
 .gym-up-chip.is-on { border-color: var(--text-main); color: var(--text-main); background: rgba(255, 255, 255, 0.05); }
 .gym-up-chip.is-done { opacity: 0.6; }
 .gym-up-chip.is-static { cursor: default; }
-.gym-up-day { text-transform: uppercase; letter-spacing: 0.5px; }
+.gym-up-day { letter-spacing: 0; }
 .gym-up-split { color: var(--text-muted); }
 .gym-up-split b { color: var(--text-main); }
 
@@ -267,7 +265,7 @@
 }
 .gym-today-head.is-done { border-color: var(--accent-green, #5f7a61); }
 .gym-today-head.is-missed { border-style: dashed; opacity: 0.85; }
-.gym-today-status { font-size: var(--font-2xs); letter-spacing: 1px; color: var(--text-dim); text-transform: uppercase; }
+.gym-today-status { font-size: var(--font-2xs); letter-spacing: 0; color: var(--text-dim); }
 .gym-today-head.is-done .gym-today-status { color: var(--accent-green, #5f7a61); }
 .gym-today-title { font-size: var(--font-md); font-weight: bold; color: var(--text-main); display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .gym-today-sub { font-size: var(--font-xs); color: var(--text-dim); }

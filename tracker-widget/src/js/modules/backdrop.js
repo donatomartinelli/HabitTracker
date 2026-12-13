@@ -28,7 +28,8 @@
         ripple: 'Ripple', wave: 'Plane wave', product: 'Egg box', interference: 'Two sources', gaussian: 'Moving hills', drum: 'Drum',
         chirp: 'Quadratic phase', gcd: 'Greatest common divisor', saddle: 'Saddle', custom: 'Your own',
         both: 'Net and points', mesh: 'Net', points: 'Points', stems: 'Points on stems',
-        up: 'Lifts it', down: 'Presses it', none: 'Nothing'
+        up: 'Lifts it', down: 'Presses it', none: 'Nothing',
+        around: 'Around the cards', through: 'Through the cards'
     };
     const CYCLES = { field: FIELD_NAMES.filter(n => n !== 'personalizzato'), lattice: LATTICE_NAMES.filter(n => n !== 'custom') };
 
@@ -40,7 +41,7 @@
         particles: 1200, speed: 1, life: 200, fade: 0.06, width: 1, alpha: 0.75, zoom: 0.16,
         themeColor: true, colorMode: 'mono', color: '#ffffff', color2: '#4da3ff', arrows: false,
         mouse: 'vortice', strength: 1.6, radius: 0.25, click: 'nessuno',
-        label: false, cycle: 0, morph: 12, fps: 45, show: 0.55, frost: false
+        label: false, cycle: 0, morph: 12, fps: 45, show: 0.55, where: 'around'
     };
     const F = (c) => c.scene === 'field', L = (c) => c.scene === 'lattice';
     // What Settings → Background shows, in order (sec = a group title)
@@ -70,7 +71,8 @@
         { k: 'zoom', t: 'range', l: 'Scale', min: 0.04, max: 0.5, step: 0.01, show: F },
         { k: 'arrows', t: 'check', l: 'Arrow grid', show: F },
         { sec: 'Lines and colours' },
-        { k: 'show', t: 'range', l: 'How much it shows', d: 'Behind your cards: low keeps the text easy to read.', min: 0.15, max: 1, step: 0.05, pct: true },
+        { k: 'where', t: 'select', l: 'Where', d: 'Around your cards: no lines behind what you read. Through them: the glass lets it all pass.', o: ['around', 'through'] },
+        { k: 'show', t: 'range', l: 'How much it shows', min: 0.15, max: 1, step: 0.05, pct: true },
         { k: 'width', t: 'range', l: 'Line width', min: 0.5, max: 4, step: 0.1 },
         { k: 'alpha', t: 'range', l: 'Line opacity', min: 0.1, max: 1, step: 0.05 },
         { k: 'themeColor', t: 'check', l: 'Theme colour', d: 'Lines in the colour of your theme.' },
@@ -84,8 +86,7 @@
         { k: 'radius', t: 'range', l: 'Radius', min: 0.05, max: 1.5, step: 0.05, show: (c) => (F(c) ? c.mouse !== 'nessuno' : c.latMouse !== 'none') },
         { k: 'click', t: 'select', l: 'On click', o: ['esplosione', 'inverti verso', 'nessuno'], show: F },
         { sec: 'Performance' },
-        { k: 'fps', t: 'range', l: 'Max frames per second', d: 'At most 20 while Cortex is not the window you are using, or on battery.', min: 15, max: 144, step: 1 },
-        { k: 'frost', t: 'check', l: 'Frosted cards', d: 'Blurs what is behind your cards. Nicer, but it makes the whole app heavier.' }
+        { k: 'fps', t: 'range', l: 'Max frames per second', d: 'At most 20 while Cortex is not the window you are using, or on battery.', min: 15, max: 144, step: 1 }
     ];
 
     function normalize(raw) {
@@ -249,7 +250,7 @@
         const want = (cfg.on || Boolean(held)) && !reduced();
         const root = document.documentElement;
         root.toggleAttribute('data-backdrop', cfg.on && !reduced());
-        root.toggleAttribute('data-frost', cfg.on && cfg.frost && !reduced());
+        root.toggleAttribute('data-through', cfg.on && cfg.where === 'through' && !reduced());
         if (!cfg.on) { root.style.removeProperty('--field-load'); shownLoad = -1; }
         if (!want) {
             if (running) { running = false; clearInterval(cycleId); tell('run', false); tell('clear'); }
@@ -280,7 +281,7 @@
         const next = normalize(Object.assign({}, cfg, { [k]: v }));
         if (opts.save !== false && typeof setPref === 'function') setPref('backdrop', next, { rerender: false });
         cfg = next;
-        if (k === 'on' || k === 'frost') { sync(); return; }
+        if (k === 'on' || k === 'where') { sync(); return; }
         if (!running) return;
         const changes = ['field', 'latFn', 'fx', 'fy', 'latF'].includes(k);
         const secs = !changes ? 0 : opts.secs !== undefined ? opts.secs : min(4, cfg.morph);

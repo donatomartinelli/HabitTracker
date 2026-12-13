@@ -656,7 +656,7 @@
                         <div class="dim study-hint">Tap a food when you have eaten it (tap again: not eaten). Tap the meal name to change grams, add food or move its time.</div>
                     </div>
                     <div class="diet2-col diet2-side">
-                        <div class="today-section-head"><span>WEIGHT</span><button type="button" class="ghost-btn" data-nav-weight>History</button></div>
+                        <div class="today-section-head"><span>Weight</span><button type="button" class="ghost-btn" data-nav-weight>History</button></div>
                         ${weightCardHtml(true)}
                     </div>
                 </div>
@@ -788,7 +788,7 @@
                 <div class="diet2-head"><div><span class="section-label">Weight</span><span class="u-fs-xs u-dim u-ml-2">one weigh-in per day</span></div></div>
                 ${weightCardHtml(false)}
                 <div class="weight-chart-wrap">${ws ? weightChartSvg(ws.series) : ''}<div class="weight-legend dim"><span class="lg-raw"></span> weigh-ins <span class="lg-trend"></span> 7-day trend</div></div>
-                <div class="today-section-head"><span>HISTORY</span><span class="dim">${ws ? ws.series.length : 0}</span></div>
+                <div class="today-section-head"><span>History</span><span class="dim">${ws ? ws.series.length : 0}</span></div>
                 <div class="weight-hist">
                     ${hist.map((p, i) => {
                         const prev = hist[i + 1];
@@ -834,7 +834,7 @@
                 </div>`;
         }).join('');
         return `
-            <div class="today-section-head"><span>MEALS</span><span class="dim"><span data-count="meals-kcal" data-count-to="${r0(tot.eaten.kcal)}" data-count-fmt="num">${num(tot.eaten.kcal)}</span> / ${num(tot.planned.kcal)} kcal</span></div>
+            <div class="today-section-head"><span>Meals</span><span class="dim"><span data-count="meals-kcal" data-count-to="${r0(tot.eaten.kcal)}" data-count-fmt="num">${num(tot.eaten.kcal)}</span> / ${num(tot.planned.kcal)} kcal</span></div>
             <div class="today-meals">${rows}</div>`;
     }
     function bindTodayCard(root, date) {

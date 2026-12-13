@@ -57,15 +57,15 @@
         wrap.className = 'ob-overlay';
         wrap.innerHTML = `
             <div class="ob-panel" role="dialog" aria-modal="true" aria-label="Send feedback">
-                <div class="ob-top"><span class="ob-brand">FEEDBACK</span><button type="button" class="ghost-btn" data-close>Close</button></div>
+                <div class="ob-top"><span class="ob-brand">Feedback</span><button type="button" class="ghost-btn" data-close>Close</button></div>
                 <h2 class="ob-title">What happened, or what would you change?</h2>
                 <p class="ob-text">Anything helps: something that broke, something confusing, something you wish it did.${canEmail ? ' Your email app opens with the message ready, so you can read it before it goes.' : ''}</p>
                 <textarea class="form-control fb-text" id="fb-text" rows="5" placeholder="e.g. I typed “dentist friday 3pm” and it put it on Thursday">${esc(prefill)}</textarea>
                 <label class="fb-check"><input type="checkbox" id="fb-tech" checked> Include technical details</label>
                 <pre class="fb-details" id="fb-details">${esc(details)}</pre>
                 <div class="ob-actions">
-                    ${canEmail ? '<button type="button" class="btn btn-primary" data-send>[OPEN EMAIL]</button>' : ''}
-                    <button type="button" class="${canEmail ? 'ghost-btn' : 'btn btn-primary'}" data-copy>${canEmail ? 'Copy instead' : '[COPY MESSAGE]'}</button>
+                    ${canEmail ? '<button type="button" class="btn btn-primary" data-send>Open email</button>' : ''}
+                    <button type="button" class="${canEmail ? 'ghost-btn' : 'btn btn-primary'}" data-copy>${canEmail ? 'Copy instead' : 'Copy message'}</button>
                 </div>
             </div>`;
         root.appendChild(wrap);

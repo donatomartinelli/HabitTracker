@@ -31,7 +31,7 @@
     --font-xl: 2.2rem;     /* numeri grandi (timer, saldo) */
     --line-tight: 1.25;
     --line-normal: 1.5;
-    --tracking-label: 0.06em;
+    --tracking-label: 0;
 
     /* Spaziatura: scala a passi di 4px */
     --space-1: 4px;
@@ -41,8 +41,6 @@
     --space-5: 24px;
     --space-6: 32px;
 
-    /* Forme: brutalista = angoli vivi */
-    --radius: 0;
     --border-w: 1px;
 
     /* Movimento: una curva per ogni direzione, una durata per ogni tipo di cambiamento.
@@ -72,7 +70,7 @@
 
 /* ==========================================================================
    THEMES (Settings → Appearance). All dark, all terminal: the colours change,
-   the layout and the sharp corners stay. js/core/prefs.js sets data-theme.
+   the layout stays. js/core/prefs.js sets data-theme.
    ========================================================================== */
 :root[data-theme="amber"] {
     --t-bg1: #0b0700; --t-bg2: #110b02; --t-bg3: #171004; --track: #2a1d07;
@@ -117,7 +115,7 @@
    blurred by Windows (js/core/prefs.js), or the field — shows through a tint;
    cards are panes of glass on top: a faint light fill, a brighter top edge,
    a soft shadow. Floating panels (modals, settings, menus) get a denser
-   frosted layer so text always reads well. Sharp corners stay.
+   frosted layer so text always reads well. What the panes are made of: css/skin.css.
    -------------------------------------------------------------------------- */
 :root:is([data-transparent="1"], [data-backdrop]) {
     --bg-main: transparent;
@@ -147,7 +145,6 @@
     --chrome-bg: color-mix(in srgb, var(--t-bg1) min(92%, calc(30% + var(--field-load, 0.05) * 130%)), transparent);
     --rail-bg: color-mix(in srgb, var(--t-bg1) min(90%, calc(18% + var(--field-load, 0.05) * 140%)), transparent);
 }
-:root[data-backdrop] :is(.app-header, .app-rail, .section-tabs, .mobile-bottom-nav) { transition: background-color 1.5s ease; }
 /* text keeps a faint shadow so it reads on a bright desktop */
 :root:is([data-transparent="1"], [data-backdrop]) body { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
 /* the window itself: a light sheen across the glass and a thin bright edge */
@@ -179,7 +176,8 @@
 /* the HUD has no panels under its cards: there each card brings the tint */
 :root[data-backdrop] .hud-pod-body .hud-card { --glass-under: color-mix(in srgb, var(--t-bg1) min(94%, calc(50% + var(--field-load, 0.05) * 110%)), transparent); }
 :root:is([data-transparent="1"], [data-backdrop]) :is(.modal-content, .cx-settings, .study-sheet, .sd-dock, .hud-pod-results, #terminal-suggestions, .ask-bar-container.expanded, .action-toast, #terminal-toast, .more-sheet, .ev-pop, .meal-sheet) {
-    background: var(--glass-fill), color-mix(in srgb, var(--t-bg1) 95%, transparent) !important;
+    background: var(--glass-fill), color-mix(in srgb, var(--t-bg1) 88%, transparent) !important;
+    backdrop-filter: blur(24px) saturate(1.3);
     border-color: var(--glass-edge);
     box-shadow: var(--glass-shadow), 0 24px 60px rgba(0, 0, 0, 0.35);
 }
@@ -300,14 +298,14 @@ body.red-mode .m-item-row {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
-    border-radius: 0 !important;
+    border-radius: 0;              /* corners come from css/skin.css (Settings → Appearance) */
     font-family: var(--font-body) !important;
 }
 
 /* ------------------------------------------------------------------
    FONTS — chosen in Settings → Appearance (stored per device).
-   --font-body: lists, notes, inputs. --font-display: titles, clock,
-   big numbers, buttons and navigation.
+   --font-body: everything you read. --font-display (VT323 by default): only the
+   big figures — the clock, the timer, the totals. Drawn small it is hard to read.
    ------------------------------------------------------------------ */
 :root {
     --font-system: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
@@ -318,16 +316,11 @@ body.red-mode .m-item-row {
 :root[data-font="jetbrains"] { --font-body: "JetBrains Mono", var(--font-system); --font-display: var(--font-body); }
 :root[data-font="space"] { --font-body: "Space Mono", var(--font-system); --font-display: var(--font-body); }
 
-h1, h2, h3, #global-clock, .hud-pod-clock, .fv-time, .today-now-time, .today-stat strong,
-.ledger-stat-val, .review-title, .rail-item, .mob-nav-tab, .btn, .sub-column-header, .ob-title {
+.td-clock, .fv-time, .today-now-time, .today-stat strong, .ledger-stat-val, .hud-exam-days {
     font-family: var(--font-display) !important;
 }
 /* VT323 draws small letters: scale it so it matches the body text */
-:root:not([data-font]) h1, :root:not([data-font]) h2, :root:not([data-font]) h3,
-:root:not([data-font]) #global-clock, :root:not([data-font]) .hud-pod-clock, :root:not([data-font]) .fv-time,
-:root:not([data-font]) .today-now-time, :root:not([data-font]) .today-stat strong, :root:not([data-font]) .ledger-stat-val,
-:root:not([data-font]) .review-title, :root:not([data-font]) .rail-item, :root:not([data-font]) .mob-nav-tab,
-:root:not([data-font]) .btn, :root:not([data-font]) .sub-column-header, :root:not([data-font]) .ob-title {
+:root:not([data-font]) :is(.td-clock, .fv-time, .today-now-time, .today-stat strong, .ledger-stat-val, .hud-exam-days) {
     font-size-adjust: 0.56;
     font-weight: 400 !important;
     letter-spacing: 0.02em;
@@ -340,7 +333,7 @@ body {
     height: 100vh;
     overflow: hidden;
     font-size: 13px;
-    letter-spacing: -0.2px;
+    letter-spacing: 0;
     -webkit-font-smoothing: antialiased;
 }
 
@@ -370,16 +363,12 @@ body {
 h1 {
     font-size: var(--font-lg);
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
 }
 
 h2 {
     font-size: var(--font-md);
-    font-weight: bold;
+    font-weight: 600;
     color: var(--text-main);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
     margin-bottom: 15px;
 }
 
@@ -390,7 +379,6 @@ h2 {
     color: var(--text-main);
     cursor: pointer;
     font-size: var(--font-sm);
-    text-transform: uppercase;
     transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), scale var(--dur-press) var(--ease-out);
 }
 
@@ -474,8 +462,7 @@ body.mobile-view-mode .btn-sm::after { inset: -6px -3px; }
     margin-bottom: 6px;
     font-size: var(--font-xs);
     color: var(--text-dim);
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
+    letter-spacing: 0;
 }
 
 .form-control {
@@ -542,8 +529,7 @@ option {
     color: var(--text-dim);
     opacity: 0.6;
     font-size: var(--font-xs);
-    text-transform: uppercase;
-    letter-spacing: 1px;
+    letter-spacing: 0;
     padding: 12px 0;
 }
 /* Font picker: the active choice is highlighted from the root attribute */

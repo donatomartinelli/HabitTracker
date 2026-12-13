@@ -1,11 +1,13 @@
 {
   "name": "tracker-widget",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "tauri": "tauri",
-    "test": "node --test tests/sync-merge.test.js tests/nl-parser.test.js tests/nl-actions.test.js tests/nl-learning.test.js tests/money-engine.test.js tests/bank-jwt.test.js tests/gym-rotation.test.js tests/reading.test.js tests/apple-caldav.test.js tests/iphone-bridge.test.js tests/help.test.js tests/study-window.test.js tests/backdrop.test.js"
+    "stage": "node scripts/stage.mjs",
+    "installer": "tauri build",
+    "test": "node --test tests/sync-merge.test.js tests/nl-parser.test.js tests/nl-actions.test.js tests/nl-learning.test.js tests/money-engine.test.js tests/bank-jwt.test.js tests/gym-rotation.test.js tests/reading.test.js tests/apple-caldav.test.js tests/iphone-bridge.test.js tests/help.test.js tests/study-window.test.js tests/backdrop.test.js tests/usage.test.js tests/version.test.js tests/next.test.js tests/study-hours.test.js"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"

@@ -1,6 +1,6 @@
 /* --- css/shell.css ---
    App shell: left rail, section tabs, Today screen, phone bottom bar, More sheet.
-   Brutalist: black, square corners, 1px lines. Brackets only on primary actions. */
+   Where things go and how they work; what they are made of is in css/skin.css. */
 
 :root {
     --rail-w: 104px;
@@ -36,7 +36,6 @@ body:not(.is-tauri) .hdr-win-controls { display: none; }
     font: inherit;
     font-size: var(--font-xs);
     letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
     padding: var(--space-1) var(--space-2);
     cursor: pointer;
 }
@@ -77,7 +76,6 @@ kbd {
     font-size: var(--font-xs);
     font-weight: bold;
     letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
     text-align: left;
     padding: var(--space-2) var(--space-3);
     cursor: pointer;
@@ -118,7 +116,6 @@ body:not(.mobile-view-mode):has(.section-tabs:not([hidden])) #app-content-wrappe
     font-size: var(--font-2xs);
     color: var(--text-dim);
     letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
     flex-shrink: 0;
 }
 .section-tabs-list { display: flex; gap: var(--space-1); overflow-x: auto; flex: 1; min-width: 0; height: 100%; }
@@ -152,7 +149,6 @@ body:not(.mobile-view-mode):has(.section-tabs:not([hidden])) #app-content-wrappe
     font-size: var(--font-xs);
     color: var(--text-dim);
     letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
     margin-bottom: var(--space-3);
 }
 
@@ -275,7 +271,6 @@ body.mobile-view-mode:has(#app-content-wrapper #module-today) .mobile-top-nav-st
 .mobile-bottom-nav .mob-nav-tab {
     font-size: var(--font-xs);
     letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
     border-right: none;
     border-top: 2px solid transparent;
 }
@@ -357,7 +352,7 @@ body.mobile-view-mode .mobile-bottom-nav { order: 4; }
 .today-routine summary:hover { background: var(--bg-elevated); }
 .today-routine ul { list-style: none; margin: 0; padding: 0 var(--space-2) var(--space-2) var(--space-5); display: flex; flex-direction: column; gap: var(--space-1); }
 .today-routine li { font-size: var(--font-xs); }
-.today-routine li .dim { font-size: var(--font-2xs); margin-right: var(--space-1); text-transform: uppercase; }
+.today-routine li .dim { font-size: var(--font-2xs); margin-right: var(--space-1); }
 
 /* Phone: the command bar opens from the ⌘ key in the bottom bar (no duplicate in the header) */
 body.mobile-view-mode .mobile-cmd-trigger-btn { display: none !important; }
@@ -480,7 +475,7 @@ body.hud-mode:not(.hud-temp-expanded) .mobile-top-nav-strip { display: none !imp
 .modules-head { display: flex; justify-content: space-between; align-items: center; }
 .modules-intro { margin: 0; font-size: var(--font-xs); color: var(--text-muted); line-height: var(--line-normal); }
 .modules-group { display: flex; flex-direction: column; }
-.modules-group-title { font-size: var(--font-2xs); letter-spacing: var(--tracking-label); color: var(--text-dim); text-transform: uppercase; padding: var(--space-2) 0 var(--space-1); border-bottom: 1px solid var(--border-color); }
+.modules-group-title { font-size: var(--font-2xs); letter-spacing: var(--tracking-label); color: var(--text-dim); padding: var(--space-2) 0 var(--space-1); border-bottom: 1px solid var(--border-color); }
 .modules-row {
     display: grid; grid-template-columns: 18px minmax(0, 140px) minmax(0, 1fr); gap: var(--space-3); align-items: center;
     padding: var(--space-2) 0; border-bottom: 1px solid var(--border-faint); cursor: pointer; font-size: var(--font-sm);
@@ -678,7 +673,9 @@ html body.mobile-view-mode {
     padding-top: var(--safe-top) !important;
     padding-left: var(--safe-left) !important;
     padding-right: var(--safe-right) !important;
-    background-color: var(--bg-main);
+    /* the theme's colour, not --bg-main: that one is see-through when the moving background is on,
+       and the phone has nothing but white behind the page */
+    background-color: var(--t-bg1);
 }
 html body.mobile-view-mode .ask-bar-container.expanded { top: calc(8px + var(--safe-top)) !important; }
 html body.mobile-view-mode .focus-view { padding-top: var(--safe-top); padding-bottom: env(safe-area-inset-bottom, 0px); }

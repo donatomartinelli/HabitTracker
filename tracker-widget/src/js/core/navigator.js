@@ -163,7 +163,7 @@ function openModulesPanel() {
             <p class="modules-intro">Turn on only what you use. Today is always on. Switching a module off hides it everywhere; your data stays and comes back when you switch it on again.</p>
             ${groups}
             ${labs}
-            <div class="modules-foot"><button type="button" class="btn btn-primary btn-sm" data-close>[DONE]</button></div>
+            <div class="modules-foot"><button type="button" class="btn btn-primary btn-sm" data-close>Done</button></div>
         </div>`;
     wrap.addEventListener('click', (e) => {
         if (e.target === wrap || e.target.closest('[data-close]')) wrap.remove();
@@ -255,6 +255,7 @@ function navigateToSection(secKey, tabKey = null) {
     navState.section = secKey;
     navState.lastTab[secKey] = tab;
     saveNavState();
+    if (window.CortexUsage) CortexUsage.enter(tab);
     document.body.classList.remove('tiles-mode');
     mountModuleForNav(tab);
     renderNavChrome();
@@ -412,13 +413,29 @@ function onPress(el, fn) {
     });
 }
 
+let railLessOpen = false;
 function renderRail() {
     const rail = document.getElementById('app-rail');
     if (!rail) return;
-    const items = visibleSections().map(k => {
-        const active = navState.mode === 'section' && navState.section === k;
-        return `<button type="button" class="rail-item ${active ? 'active' : ''}" data-sec="${k}" ${active ? 'aria-current="page"' : ''}>${NAV_SECTIONS[k].label}</button>`;
-    }).join('');
+    const isHere = (k) => navState.mode === 'section' && navState.section === k;
+    const order = visibleSections();
+    const item = (k) => {
+        const active = isHere(k), n = order.indexOf(k) + 1;
+        return `<button type="button" class="rail-item ${active ? 'active' : ''}" data-sec="${k}" ${active ? 'aria-current="page"' : ''}><span>${NAV_SECTIONS[k].label}</span><kbd class="rail-key" aria-hidden="true" title="Alt + ${n}">${n}</kbd></button>`;
+    };
+    // What you use (js/core/usage.js): the sections keep their order, only what is around them changes
+    const quiet = window.CortexUsage ? CortexUsage.quietSections() : [];
+    const items = visibleSections().filter(k => !quiet.includes(k)).map(item).join('');
+    const folded = visibleSections().filter(k => quiet.includes(k));
+    const lessHtml = folded.length ? `
+            <button type="button" class="rail-item rail-quiet" data-less aria-expanded="${railLessOpen}" title="Not opened for three weeks. Open one and it goes back to its place"><span>Less used, ${folded.length}</span><span class="rail-key">${railLessOpen ? '−' : '+'}</span></button>
+            ${railLessOpen ? `<div class="rail-less">${folded.map(item).join('')}</div>` : ''}` : '';
+    const usual = window.CortexUsage ? CortexUsage.usualNow() : [];
+    const usualHtml = usual.length ? `
+        <div class="rail-group rail-usual" aria-label="What you usually open now">
+            <div class="rail-label">Usually now</div>
+            ${usual.map(k => `<button type="button" class="rail-item" data-usual="${k}">${escapeHtml(CortexUsage.label(k))}</button>`).join('')}
+        </div>` : '';
     const presets = (typeof workspacePresets !== 'undefined' ? workspacePresets : []);
     const viewsHtml = presets.length ? `
         <div class="rail-group rail-views" aria-label="Saved views">
@@ -427,7 +444,8 @@ function renderRail() {
         </div>` : '';
     rail.innerHTML = `
         <div class="rail-top">
-            <div class="rail-group">${items}</div>
+            <div class="rail-group">${items}${lessHtml}</div>
+            ${usualHtml}
             ${viewsHtml}
         </div>
         <div class="rail-group rail-bottom">
@@ -436,6 +454,8 @@ function renderRail() {
             <button type="button" class="rail-item rail-quiet" data-help title="Everything Cortex does (?)">Help</button>
         </div>`;
     rail.querySelectorAll('[data-sec]').forEach(b => onPress(b, () => navigateToSection(b.dataset.sec)));
+    rail.querySelectorAll('[data-usual]').forEach(b => onPress(b, () => navigateToSection(CortexUsage.sectionOf(b.dataset.usual), b.dataset.usual)));
+    rail.querySelector('[data-less]')?.addEventListener('click', () => { railLessOpen = !railLessOpen; renderRail(); rail.querySelector('[data-less]')?.focus(); });
     rail.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => openSavedView(b.dataset.preset)));
     rail.querySelector('[data-modules]')?.addEventListener('click', openModulesPanel);
     rail.querySelector('[data-account]')?.addEventListener('click', () => { if (typeof openAccountPanel === 'function') openAccountPanel(); });
@@ -454,7 +474,7 @@ function renderSectionTabs() {
             <div class="section-tabs-list">
                 ${presets.map(p => `<button type="button" class="section-tab" data-preset="${esc(p.id)}">${esc(p.name)}</button>`).join('')}
             </div>
-            <button type="button" class="btn btn-sm" data-edit-layout>[EDIT LAYOUT]</button>`;
+            <button type="button" class="btn btn-sm" data-edit-layout>Edit layout</button>`;
         bar.hidden = false;
         bar.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
             if (typeof applyWorkspacePreset === 'function') applyWorkspacePreset(b.dataset.preset);
@@ -468,61 +488,127 @@ function renderSectionTabs() {
     const sec = NAV_SECTIONS[navState.section];
     const secTabs = visibleTabs(navState.section);
     const activeTab = sec && secTabs.length ? (navState.lastTab[navState.section] || secTabs[0].key) : null;
-    // On a phone the module's own sub-tab strip already lists sub-modules
-    const subs = (activeTab && !(typeof isMobileViewMode !== 'undefined' && isMobileViewMode)) ? getSubmodulesOf(activeTab) : [];
+    const subs = activeTab ? getSubmodulesOf(activeTab) : [];
     const composable = activeTab && !(typeof isMobileViewMode !== 'undefined' && isMobileViewMode);
     if (!sec || (secTabs.length < 2 && subs.length < 2 && !composable)) {
         bar.hidden = true;
         bar.innerHTML = '';
         return;
     }
-    const activeSub = navState.lastSub[activeTab] || 'all';
-    let multiPaneDefault = false;
+    // One row, whatever the section: its tabs, or (when it has only one) the views of that tab.
+    // With both, the views fold into one button that says which one you are looking at.
+    const phone = typeof isMobileViewMode !== 'undefined' && isMobileViewMode;
+    let overview = false;
     try {
-        multiPaneDefault = typeof getMacroDefaultSubtree === 'function' && typeof collectLeafPanes === 'function'
+        overview = !phone && typeof getMacroDefaultSubtree === 'function' && typeof collectLeafPanes === 'function'
             && collectLeafPanes(getMacroDefaultSubtree(activeTab)).length > 1;
-    } catch (e) { multiPaneDefault = false; }
-    const subChips = subs.length >= 2 ? `
-        <div class="section-subtabs" role="tablist" aria-label="${sec.label} views">
-            ${multiPaneDefault ? `<button type="button" class="section-subtab ${activeSub === 'all' ? 'active' : ''}" data-sub="all">Overview</button>` : ''}
-            ${subs.map((k, i) => {
-                const isActive = activeSub === k || (!multiPaneDefault && activeSub === 'all' && i === 0);
-                return `<button type="button" class="section-subtab ${isActive ? 'active' : ''}" data-sub="${k}">${shortModuleName(k)}</button>`;
-            }).join('')}
-        </div>` : '';
-    const canCompose = !(typeof isMobileViewMode !== 'undefined' && isMobileViewMode);
+    } catch (e) { overview = false; }
+    const views = subs.length >= 2 ? [...(overview ? [{ key: 'all', label: 'Overview' }] : []), ...subs.map(k => ({ key: k, label: shortModuleName(k) }))] : [];
+    const saved = phone && typeof activeMobileModKey !== 'undefined' ? activeMobileModKey : (navState.lastSub[activeTab] || 'all');
+    const view = views.find(v => v.key === saved) || views[0] || null;
+    const tabsAreViews = secTabs.length < 2 && views.length > 0;
+    // more views than fit in a row: the first four stay, the others are one click away
+    const shown = tabsAreViews ? (views.length > 6 ? views.slice(0, 4) : views) : [];
+    const folded = tabsAreViews ? views.slice(shown.length) : views;
+    const inFold = view && folded.includes(view);
+    const chev = '<svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m2 3.5 3 3 3-3"/></svg>';
+    const tabBtn = (on, attr, label) => `<button type="button" role="tab" class="section-tab ${on ? 'active' : ''}" aria-selected="${on}" ${attr}>${label}</button>`;
     const editing = typeof isLayoutEditMode !== 'undefined' && isLayoutEditMode;
+    const onToday = activeTab === 'today' && window.CortexToday;
+    const arranging = onToday ? CortexToday.isArranging() : editing;
     bar.hidden = false;
     bar.innerHTML = `
-        <span class="section-tabs-title">${sec.label}</span>
-        <div class="section-tabs-list" role="tablist">
-            ${secTabs.length > 1 ? secTabs.map(t => `<button type="button" role="tab" class="section-tab ${t.key === activeTab ? 'active' : ''}" aria-selected="${t.key === activeTab}" data-tab="${t.key}">${t.label}</button>`).join('') : ''}
+        <div class="section-tabs-list" role="tablist" aria-label="${sec.label}">
+            ${tabsAreViews ? shown.map(v => tabBtn(v === view, `data-sub="${v.key}"`, v.label)).join('') : secTabs.length > 1 ? secTabs.map(t => tabBtn(t.key === activeTab, `data-tab="${t.key}"`, t.label)).join('') : ''}
+            ${tabsAreViews && folded.length ? `<button type="button" class="section-tab ${inFold ? 'active' : ''}" data-views aria-haspopup="menu" aria-expanded="false">${inFold ? view.label : 'More'} ${chev}</button>` : ''}
         </div>
-        ${subChips}
-        ${canCompose ? `<button type="button" class="section-compose ${editing ? 'active' : ''}" data-edit-layout title="Arrange this tab: add, move and resize its panes (E)">${editing ? 'Done' : 'Edit'}</button>` : ''}`;
-    bar.querySelector('[data-edit-layout]')?.addEventListener('click', () => { if (typeof toggleLayoutEditMode === 'function') toggleLayoutEditMode(); renderSectionTabs(); });
+        ${!tabsAreViews && folded.length ? `<button type="button" class="section-view" data-views aria-haspopup="menu" aria-expanded="false" title="The views of ${escapeHtml((secTabs.find(t => t.key === activeTab) || sec).label)}">${view ? view.label : 'Views'} ${chev}</button>` : ''}
+        ${phone ? '' : `<button type="button" class="section-compose ${arranging ? 'active' : ''}" data-edit-layout title="Arrange this page your way (E)">${arranging ? 'Done' : 'Arrange'}</button>`}`;
+    bar.querySelector('[data-edit-layout]')?.addEventListener('click', () => { arrangeHere(); renderSectionTabs(); });
     bar.querySelectorAll('[data-tab]').forEach(b => onPress(b, () => navigateToSection(navState.section, b.dataset.tab)));
-    bar.querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click', () => navigateToSub(b.dataset.sub)));
+    const openView = (k) => { if (phone && typeof mountMobileSingleModule === 'function') { mountMobileSingleModule(k, false); renderSectionTabs(); } else navigateToSub(k); };
+    bar.querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click', () => openView(b.dataset.sub)));
+    const more = bar.querySelector('[data-views]');
+    more?.addEventListener('click', () => openViewMenu(more, folded, view, openView));
+    // the tab you are on is always in sight (the row scrolls on the phone)
+    const act = bar.querySelector('.section-tab.active'), list = bar.querySelector('.section-tabs-list');
+    if (act && list && list.scrollWidth > list.clientWidth) list.scrollLeft = Math.max(0, act.offsetLeft - list.offsetLeft - 24);
 }
+
+// The views that do not have a tab of their own
+function openViewMenu(btn, views, current, pick) {
+    const old = document.getElementById('view-menu');
+    if (old) { old.remove(); if (old.dataset.of === btn.textContent) return; }
+    const menu = document.createElement('div');
+    menu.id = 'view-menu';
+    menu.className = 'view-menu';
+    menu.dataset.of = btn.textContent;
+    menu.setAttribute('role', 'menu');
+    menu.innerHTML = views.map(v => `<button type="button" role="menuitemradio" aria-checked="${v === current}" class="${v === current ? 'active' : ''}" data-view="${v.key}">${v.label}</button>`).join('');
+    document.body.appendChild(menu);
+    const r = btn.getBoundingClientRect();
+    menu.style.top = `${r.bottom + 6}px`;
+    menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8))}px`;
+    btn.setAttribute('aria-expanded', 'true');
+    const close = () => { menu.remove(); btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', keys, true); };
+    const away = (e) => { if (!menu.contains(e.target) && !btn.contains(e.target)) close(); };
+    const items = [...menu.querySelectorAll('button')];
+    const keys = (e) => {
+        if (e.key === 'Escape') { e.stopPropagation(); close(); btn.focus(); }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(items.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
+    };
+    menu.addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) { close(); pick(b.dataset.view); } });
+    document.addEventListener('pointerdown', away, true);
+    document.addEventListener('keydown', keys, true);
+    (menu.querySelector('.active') || items[0])?.focus({ preventScroll: true });
+}
+
+// E, or "Arrange": on Today you move its cards, anywhere else the panes of the tab
+function arrangeHere() {
+    const onToday = navState.mode === 'section' && navState.section === 'today' && (navState.lastTab.today || 'today') === 'today';
+    const editing = typeof isLayoutEditMode !== 'undefined' && isLayoutEditMode;
+    if (onToday && !editing && window.CortexToday) { CortexToday.arrange(); return; }
+    if (typeof toggleLayoutEditMode === 'function') toggleLayoutEditMode();
+}
+
+// ------------------------------------------------------------------
+// The dock: floating glass at the bottom. On the phone always, on a computer if you choose it
+// (Settings → Appearance). It holds Today, the sections you chose or use most, the command bar and More.
+// ------------------------------------------------------------------
+const isPhoneNow = () => typeof isMobileViewMode !== 'undefined' && isMobileViewMode;
+const dockOn = () => isPhoneNow() || (typeof getPref === 'function' && getPref('nav') === 'dock');
+function dockSections() {
+    const others = visibleSections().filter(k => k !== 'today');
+    const own = (typeof getPref === 'function' ? getPref('dock') : []).filter(k => others.includes(k));
+    if (own.length) return { slots: own, inMore: others.filter(k => !own.includes(k)) };
+    if (!isPhoneNow()) return { slots: others, inMore: [] };
+    const picked = window.CortexUsage ? CortexUsage.slots().filter(k => others.includes(k)) : [];
+    const use = picked.concat(others.filter(k => !picked.includes(k))).slice(0, 3);
+    const slots = others.filter(k => use.includes(k));            // the sections keep their usual order
+    return { slots, inMore: others.filter(k => !slots.includes(k)) };
+}
+const phoneSections = dockSections;
+
+const ICON_CMD = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m4 6 4 4-4 4M10 14h6"/></svg>';
 
 function renderBottomBar() {
     const nav = document.getElementById('mobile-bottom-nav');
     if (!nav) return;
+    document.body.classList.toggle('has-dock', dockOn());
+    if (!dockOn()) { nav.style.display = 'none'; nav.innerHTML = ''; return; }
+    nav.style.display = 'flex';
     const isActive = (k) => navState.mode === 'section' && navState.section === k;
-    const others = visibleSections().filter(k => k !== 'today');
-    const slots = others.slice(0, 2);
-    const inMore = others.slice(2);
+    const { slots, inMore } = dockSections();
     const moreActive = navState.mode === 'tiles' || inMore.includes(navState.section);
-    const tab = (k) => k ? `<button type="button" class="mob-nav-tab ${isActive(k) ? 'active' : ''}" data-sec="${k}">${NAV_SECTIONS[k].label}</button>` : '';
+    const tab = (k) => `<button type="button" class="dock-item ${isActive(k) ? 'active' : ''}" data-sec="${k}" ${isActive(k) ? 'aria-current="page"' : ''}>${NAV_SECTIONS[k].label}</button>`;
     nav.innerHTML = `
-        ${tab('today')}
-        ${tab(slots[0])}
-        <button type="button" class="mob-nav-tab mob-nav-cmd" data-cmd aria-label="Open command bar">⌘</button>
-        ${tab(slots[1])}
-        <button type="button" class="mob-nav-tab ${moreActive ? 'active' : ''}" data-more>More</button>`;
+        ${tab('today')}${slots.map(tab).join('')}
+        <button type="button" class="dock-item ${moreActive ? 'active' : ''}" data-more aria-haspopup="dialog">More</button>
+        <button type="button" class="dock-item dock-cmd" data-cmd aria-label="Type a command, a sentence or a search" title="Command bar (Ctrl K)">${ICON_CMD}</button>`;
     nav.querySelectorAll('[data-sec]').forEach(b => b.addEventListener('click', () => navigateToSection(b.dataset.sec)));
     nav.querySelector('[data-cmd]')?.addEventListener('click', () => { if (typeof openTerminal === 'function') openTerminal(); });
     nav.querySelector('[data-more]')?.addEventListener('click', toggleMoreSheet);
+    if (window.CortexGlass) CortexGlass.refresh();
 }
 
 // ------------------------------------------------------------------
@@ -546,14 +632,15 @@ function toggleMoreSheet() {
     const item = (attrs, label, hint = '') =>
         `<button type="button" class="more-item" ${attrs}><span>${label}</span>${hint ? `<span class="dim">${hint}</span>` : ''}</button>`;
     const hints = { plan: 'Day · week · calendar', notes: 'Folders · graph', study: 'University · math · reading', money: 'Balance · bills', health: 'Gym · diet · streak' };
-    const inMore = visibleSections().filter(k => k !== 'today').slice(2);
+    const { inMore } = phoneSections();
     sheet.innerHTML = `
         <div class="more-panel" role="dialog" aria-label="More">
             ${inMore.map(k => item(`data-sec="${k}"`, NAV_SECTIONS[k].label, hints[k] || '')).join('')}
             ${inMore.length ? '<div class="more-sep"></div>' : ''}
             ${item('data-act="account"', 'Account and sync', 'Sign in on your devices')}
             ${item('data-act="modules"', 'Modules', 'Choose what you use')}
-            ${item('data-act="views"', 'Saved views', 'Your tile layouts')}
+            ${isPhoneNow() ? item('data-act="undo"', 'Undo', 'The last change') : ''}
+            ${(typeof workspacePresets !== 'undefined' ? workspacePresets : []).length ? item('data-act="views"', 'Saved views', 'Your own arrangements') : ''}
             ${item('data-act="note"', 'Quick note')}
             ${item('data-act="settings"', 'Settings')}
             ${item('data-act="help"', 'Help', 'Everything Cortex does')}
@@ -562,6 +649,7 @@ function toggleMoreSheet() {
     sheet.querySelectorAll('[data-sec]').forEach(b => b.addEventListener('click', () => navigateToSection(b.dataset.sec)));
     const acts = {
         views: () => navigateToTiles(),
+        undo: () => { closeMoreSheet(); if (typeof performGlobalUndo === 'function') performGlobalUndo(); },
         note: () => { closeMoreSheet(); if (typeof openQuickNoteModal === 'function') openQuickNoteModal(); },
         settings: () => { closeMoreSheet(); if (typeof openSettingsModal === 'function') openSettingsModal(); },
         help: () => { closeMoreSheet(); if (typeof openShortcutsHelp === 'function') openShortcutsHelp(); },

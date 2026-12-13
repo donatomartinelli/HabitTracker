@@ -101,7 +101,6 @@ body.terminal-open .app-header,
 .header-focus-title {
     color: var(--text-muted);
     font-weight: bold;
-    text-transform: uppercase;
     max-width: 150px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -128,7 +127,6 @@ body.terminal-open .app-header,
     font-weight: bold;
     padding: 2px 5px;
     cursor: pointer;
-    text-transform: uppercase;
     transition: all var(--dur-fast) var(--ease-out);
 }
 
@@ -407,7 +405,6 @@ body.terminal-open .app-header,
     color: var(--text-dim);
     font-size: var(--font-xs);
     font-weight: bold;
-    text-transform: uppercase;
     cursor: pointer;
     transition: all var(--dur-fast) var(--ease-out);
 }
@@ -475,7 +472,6 @@ body.layout-edit-mode .layout {
     color: var(--text-main);
     font-size: var(--font-xs);
     font-weight: bold;
-    text-transform: uppercase;
     cursor: grab;
     user-select: none;
     white-space: nowrap;
@@ -506,7 +502,6 @@ body.layout-edit-mode .layout {
     padding: 5px 12px;
     font-size: var(--font-xs);
     font-weight: bold;
-    text-transform: uppercase;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.9);
 }
 
@@ -540,7 +535,6 @@ body.layout-edit-mode .layout {
     font-size: var(--font-2xs);
     padding: 2px 6px;
     cursor: pointer;
-    text-transform: uppercase;
     font-weight: bold;
 }
 
@@ -653,8 +647,7 @@ body.layout-edit-mode .quadrant-body {
 .quadrant-title-static {
     color: var(--text-main);
     font-weight: bold;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -667,7 +660,6 @@ body.layout-edit-mode .quadrant-body {
     color: var(--text-main);
     font-size: var(--font-xs);
     font-weight: bold;
-    text-transform: uppercase;
     cursor: pointer;
     padding: 1px 5px;
     outline: none;
@@ -717,8 +709,7 @@ body.layout-edit-mode .quadrant-title-static {
     padding: 6px 12px;
     font-size: var(--font-xs);
     font-weight: bold;
-    text-transform: uppercase;
-    letter-spacing: 1px;
+    letter-spacing: 0;
 }
 
 /* --- RESIZERS ORIZZONTALI E VERTICALI --- */
@@ -799,9 +790,8 @@ body.layout-edit-mode .quadrant-title-static {
 .section-label {
     font-size: var(--font-xs);
     color: var(--text-dim);
-    text-transform: uppercase;
     font-weight: bold;
-    letter-spacing: 1px;
+    letter-spacing: 0;
 }
 
 .section-sub-hint {
@@ -812,8 +802,7 @@ body.layout-edit-mode .quadrant-title-static {
 .sub-column-header {
     font-size: var(--font-xs);
     color: var(--text-dim);
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
+    letter-spacing: 0;
     margin-bottom: 10px;
     border-bottom: 1px solid var(--border-color);
     padding-bottom: 5px;
@@ -1395,7 +1384,7 @@ body.mobile-view-mode .module-body-padded {
     color: var(--text-dim);
     font-size: var(--font-2xs);
     font-weight: bold;
-    letter-spacing: 0.4px;
+    letter-spacing: 0;
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -1529,12 +1518,16 @@ body.mobile-view-mode .check-box {
 }
 
 body.mobile-view-mode .gym-ex-row {
+    flex-wrap: wrap;
     padding: 8px 0 !important;
     gap: 8px !important;
 }
 
+/* the name and last time's weights on their own line, the sets under them */
+body.mobile-view-mode .gym-ex-info { flex: 1 1 220px; }
+body.mobile-view-mode .gym-sets-container { margin-left: auto; }
 body.mobile-view-mode .gym-input {
-    width: 34px !important;
+    width: 48px !important;
     height: 30px !important;
     font-size: 15px !important;
     font-weight: bold !important;

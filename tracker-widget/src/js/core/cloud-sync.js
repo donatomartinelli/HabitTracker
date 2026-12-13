@@ -109,7 +109,7 @@ function checkUrlHashForMagicSyncSetup() {
         cortexStore.setItem('cortex_gist_token', cloudGithubToken);
         cortexStore.setItem('cortex_gist_id', cloudGistId);
         history.replaceState(null, document.title, window.location.pathname + window.location.search);
-        if (typeof showToast === 'function') showToast('[☁ SYNC] Device linked. Syncing…');
+        if (typeof showToast === 'function') showToast('[SYNC] Device linked. Syncing…');
         return true;
     }
     return false;
@@ -174,7 +174,7 @@ function setCloudSyncHeaderIndicator(state, tooltipMsg = '') {
     if (!btn) return;
 
     if (!isCloudSyncConfigured()) {
-        btn.textContent = '☁';
+        btn.textContent = 'Sign in';
         btn.style.color = 'var(--text-dim)';
         btn.title = 'Sign in to sync your devices';
         btn.dataset.syncState = 'off';
@@ -182,12 +182,12 @@ function setCloudSyncHeaderIndicator(state, tooltipMsg = '') {
     }
 
     const map = {
-        'idle':    { text: '☁',     color: 'var(--text-dim)',     tip: 'Sync ready' },
-        'syncing': { text: '☁ ⇅',   color: 'var(--accent-gold)',  tip: 'Syncing…' },
-        'queued':  { text: '☁ •',   color: 'var(--accent-gold)',  tip: 'Changes waiting to be sent' },
-        'offline': { text: '☁ OFF', color: 'var(--text-muted)',   tip: "Offline — changes are saved here and will be sent when you're back online" },
-        'ok':      { text: '☁ ✓',   color: 'var(--accent-green)', tip: 'Synced' },
-        'error':   { text: '☁ !',   color: 'var(--accent-red)',   tip: 'Sync error' }
+        'idle':    { text: 'Sync',       color: 'var(--text-dim)',     tip: 'Sync ready' },
+        'syncing': { text: 'Syncing',    color: 'var(--text-muted)',  tip: 'Syncing…' },
+        'queued':  { text: 'To sync',    color: 'var(--accent-gold)',  tip: 'Changes waiting to be sent' },
+        'offline': { text: 'Offline',    color: 'var(--text-muted)',   tip: "Offline — changes are saved here and will be sent when you're back online" },
+        'ok':      { text: 'Synced',     color: 'var(--text-dim)', tip: 'Synced' },
+        'error':   { text: 'Sync error', color: 'var(--accent-red)',   tip: 'Sync error' }
     };
     const cfg = map[state] || map['idle'];
     btn.textContent = cfg.text;
@@ -459,7 +459,7 @@ function recordSyncConflicts(conflicts, keptSide) {
     cortexStore.setItem(SYNC_CONFLICTS_KEY, JSON.stringify(list.slice(0, SYNC_MAX_CONFLICTS)));
     if (typeof showToast === 'function') {
         const n = conflicts.length;
-        showToast(`[☁ SYNC] ${n} ${n === 1 ? 'conflicting change' : 'conflicting changes'}: kept the newest, the other is saved in Settings → System.`);
+        showToast(`[SYNC] ${n} ${n === 1 ? 'conflicting change' : 'conflicting changes'}: kept the newest, the other is saved in Settings → System.`);
     }
     updateCloudSyncSettingsUI();
 }
@@ -500,10 +500,10 @@ function showSyncConflictsModal() {
                 <div class="u-flex u-jc-between u-fs-2xs u-dim">
                     <span>${esc(humanSyncPath(c.path))}</span><span>${esc(new Date(c.at).toLocaleString('en-GB'))}</span>
                 </div>
-                <div class="u-fs-2xs u-dim">DISCARDED VERSION</div>
+                <div class="u-fs-2xs u-dim">Discarded version</div>
                 <pre class="u-m-0 u-fs-xs" style="white-space:pre-wrap; max-height:160px; overflow:auto;">${fmt(c.discarded)}</pre>
             </div>`).join('')
-        : '<div class="empty-state">[ NO CONFLICTS ]</div>';
+        : '<div class="empty-state">No conflicts</div>';
 
     const root = document.getElementById('modals-root');
     if (!root) return;
@@ -521,7 +521,7 @@ function showSyncConflictsModal() {
                 The discarded one is here in case you need it back.
             </div>
             <div class="u-flex u-col u-gap-2" style="overflow:auto;">${rows}</div>
-            ${list.length ? '<button type="button" class="btn btn-sm" data-clear>[CLEAR LIST]</button>' : ''}
+            ${list.length ? '<button type="button" class="btn btn-sm" data-clear>Clear list</button>' : ''}
         </div>`;
     const shut = () => (window.CortexMotion ? CortexMotion.leave(wrap, () => wrap.remove()) : wrap.remove());
     wrap.addEventListener('click', (e) => {
@@ -658,7 +658,7 @@ async function createNewSecretGistForCortex() {
 
         setCloudSyncHeaderIndicator('ok');
         updateCloudSyncSettingsUI();
-        if (typeof showToast === 'function') showToast(`[☁ GIST CREATED] ID: ${cloudGistId}`);
+        if (typeof showToast === 'function') showToast(`[GIST CREATED] ID: ${cloudGistId}`);
         return true;
     } catch (err) {
         setCloudSyncHeaderIndicator('error', err.message);
@@ -679,7 +679,7 @@ async function syncNow(isManual = false) {
     if (!navigator.onLine) {
         setCloudSyncHeaderIndicator('offline');
         updateCloudSyncSettingsUI();
-        if (isManual && typeof showToast === 'function') showToast("[☁ SYNC] You're offline: changes stay saved on this device.");
+        if (isManual && typeof showToast === 'function') showToast("[SYNC] You're offline: changes stay saved on this device.");
         return false;
     }
     if (isCloudSyncInProgress) {
@@ -718,7 +718,7 @@ async function syncNow(isManual = false) {
             applyFullCortexCloudPayload({ data: merged });
             const onlyTimer = CortexMerge.same(Object.assign({}, merged, { focusSession: null }), Object.assign({}, local, { focusSession: null }));
             if (!isManual && !onlyTimer && typeof showToast === 'function' && base) {
-                showToast('[☁ SYNC] Updated with changes from your other device');
+                showToast('[SYNC] Updated with changes from your other device');
             }
         }
 
@@ -773,14 +773,14 @@ async function syncNow(isManual = false) {
         document.dispatchEvent(new CustomEvent('cortex:synced', { detail: { wrote: Boolean(changedRemote) } }));
         setCloudSyncHeaderIndicator(hasLocalChangesPending() ? 'queued' : 'ok');
         updateCloudSyncSettingsUI();
-        if (isManual && typeof showToast === 'function') showToast('[☁ SYNC] Everything is in sync');
+        if (isManual && typeof showToast === 'function') showToast('[SYNC] Everything is in sync');
     } catch (err) {
         isCloudSyncInProgress = false;
         if (typeof settleFocusBoot === 'function') settleFocusBoot();
         console.error('[SYNC] errore', err);
         setCloudSyncHeaderIndicator(navigator.onLine ? 'error' : 'offline', `Error: ${err.message}`);
         updateCloudSyncSettingsUI();
-        if (isManual && typeof showToast === 'function') showToast(`[☁ SYNC ERROR] ${err.message}`);
+        if (isManual && typeof showToast === 'function') showToast(`[SYNC ERROR] ${err.message}`);
         return false;
     }
 

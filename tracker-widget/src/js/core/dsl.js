@@ -110,9 +110,11 @@ function parseEventCommandArgs(restStr) {
 
 function applyRedModeUI() {
     document.body.classList.toggle('red-mode', isRedMode);
+    if (window.CortexBackdrop) CortexBackdrop.themeChanged();      // its lines take the colour of the text
+    if (window.CortexGlass) CortexGlass.refresh();
     const btn = document.getElementById('btn-red-mode');
     if (btn) {
-        btn.textContent = isRedMode ? '[RED: ON]' : '[RED]';
+        btn.textContent = isRedMode ? 'Red: on' : 'Red';
         btn.classList.toggle('btn-primary', isRedMode);
     }
 }
@@ -122,7 +124,7 @@ function toggleRedMode(forceState = null) {
     cortexStore.setItem('tracker_red_mode', isRedMode ? 'true' : 'false');
     applyRedModeUI();
     if (typeof showToast === 'function') {
-        showToast(isRedMode ? '[RED MODE] Gelatina Rossa ACTIVE' : '[RED MODE] Standard Palette Restored');
+        showToast(isRedMode ? 'Night red filter on (R)' : 'Night red filter off');
     }
 }
 
@@ -379,7 +381,7 @@ function getContextualSuggestions(rawInput) {
             .filter(k => !completedKeys.includes(k) && (!currentModQuery || k.startsWith(currentModQuery) || dashboardModules[k].name.toLowerCase().includes(currentModQuery)))
             .map(k => ({
                 display: `${completedMods.join(' + ')} + ${dashboardModules[k].name.toLowerCase()}`,
-                desc: `[MULTI-VIEW] Add [${dashboardModules[k].name}]`,
+                desc: `Add ${dashboardModules[k].name}`,
                 fillValue: `${prefixPlus}${k}`,
                 isModuleSuggestion: true,
                 moduleKey: k
@@ -498,7 +500,7 @@ function getContextualSuggestions(rawInput) {
                 const mins = typeof getTaskDurationMinutes === 'function' ? getTaskDurationMinutes(t, selectedDateStr) : (t.timerMinutes || 0);
                 return {
                     display: `${cmd} ${t.title}`,
-                    desc: `[${t.category}] ${mins > 0 ? mins + 'm · ' : ''}${doneCount}/${t.instances || 1}`,
+                    desc: `${t.category} · ${mins > 0 ? mins + 'm · ' : ''}${doneCount}/${t.instances || 1}`,
                     fillValue: `${prefixBeforeLast}${cmd} ${t.title}`
                 };
             });
@@ -545,7 +547,7 @@ function getContextualSuggestions(rawInput) {
                 .slice(0, 8)
                 .map(c => ({
                     display: `note ${c}: [text]`,
-                    desc: `Append note to [${c}]`,
+                    desc: `Append note to ${c}`,
                     fillValue: `${prefixBeforeLast}note ${c}: `
                 }));
         }
@@ -796,7 +798,7 @@ function showInstantInspectionCard(titleHtml, bodyHtml) {
     answerBox.innerHTML = `
         <div class="u-flex u-jc-between u-ai-center u-fs-xs u-dim u-mb-2 u-upper" style="border-bottom:1px solid var(--border-color); padding-bottom:var(--space-1);">
             <span>${titleHtml}</span>
-            <span>[ESC]</span>
+            <span>Cancel</span>
         </div>
         <div class="u-flex u-col u-gap-2">${bodyHtml}</div>
     `;
@@ -810,15 +812,15 @@ function renderInstantUniSummary() {
     let html = `
         <div class="u-grid u-gap-2 u-fs-xs u-tc" style="grid-template-columns:repeat(4, 1fr);">
             <div style="padding:var(--space-2); border:1px solid var(--border-bright);">
-                <div class="u-dim">WEIGHTED</div>
+                <div class="u-dim">Weighted</div>
                 <strong class="u-fs-md u-green">${st.weightedMean.toFixed(2)}</strong>
             </div>
             <div style="padding:var(--space-2); border:1px solid var(--border-color);">
-                <div class="u-dim">ARITHMETIC</div>
+                <div class="u-dim">Arithmetic</div>
                 <strong class="u-fs-md">${st.arithmeticMean.toFixed(2)}</strong>
             </div>
             <div style="padding:var(--space-2); border:1px solid var(--border-color);">
-                <div class="u-dim">BASE /110</div>
+                <div class="u-dim">Base /110</div>
                 <strong class="u-fs-md u-gold">${st.base110.toFixed(1)}</strong>
             </div>
             <div style="padding:var(--space-2); border:1px solid var(--border-color);">
@@ -869,7 +871,7 @@ function renderInstantDietSummary(targetDateStr) {
 
     rowsHtml += `
         <div class="u-flex u-jc-between u-ai-center u-fs-xs" style="padding:var(--space-2) var(--space-2); border:1px solid var(--border-bright); background:rgba(255,255,255,0.04); margin-top:2px;">
-            <strong class="u-main">MACROS</strong>
+            <strong class="u-main">Macros</strong>
             <span class="u-main u-bold">${totals.kcal} KCAL &nbsp;|&nbsp; P: ${totals.p}g · C: ${totals.c}g · F: ${totals.f}g</span>
         </div>
     `;
@@ -883,7 +885,7 @@ function renderInstantGymSummary() {
 
     let rowsHtml = '';
     if (list.length === 0) {
-        rowsHtml = `<div class="empty-state">[ NO EXERCISES IN DAY ${activeDay} ]</div>`;
+        rowsHtml = `<div class="empty-state">No exercises in day ${activeDay}</div>`;
     } else {
         list.forEach(ex => {
             const weights = [];
@@ -919,12 +921,12 @@ function renderInstantScheduleSummary(targetDateStr) {
     let html = '';
 
     dayEvents.forEach(ev => {
-        const tBadge = (ev.start && ev.end) ? `[${ev.start}-${ev.end}] ` : '[EVENT] ';
+        const tBadge = (ev.start && ev.end) ? `${ev.start}–${ev.end} ` : '';
         html += `<div style="padding:var(--space-1) var(--space-2); border-left:3px solid ${ev.color || 'var(--accent-red)'}; background:rgba(255,255,255,0.02); font-size:var(--font-xs); color:var(--text-main);"><strong>${escapeHtml(tBadge + ev.title)}</strong></div>`;
     });
 
     if (activeTasks.length === 0 && dayEvents.length === 0) {
-        html += `<div class="empty-state u-py-1">[ NO TASKS OR EVENTS FOR ${targetDateStr} ]</div>`;
+        html += `<div class="empty-state u-py-1">No tasks or events for ${targetDateStr}</div>`;
     } else {
         activeTasks.forEach(t => {
             const curLog = (logs[targetDateStr] && logs[targetDateStr][t.id]) || Array(t.instances || 1).fill(false);
@@ -944,10 +946,10 @@ function renderInstantScheduleSummary(targetDateStr) {
             html += `
                 <div style="display:flex; justify-content:space-between; align-items:center; padding:var(--space-1) var(--space-2); background:rgba(255,255,255,0.02); border:1px solid var(--border-color); font-size:var(--font-xs); opacity:${isAllDone ? '0.45' : '1'};">
                     <div>
-                        <span class="u-dim" style="margin-right:var(--space-2);">[${escapeHtml(schedStr)}]</span>
+                        <span class="u-dim" style="margin-right:var(--space-2);">${escapeHtml(schedStr)}</span>
                         <strong class="u-main">${escapeHtml(t.title)}</strong>
                     </div>
-                    <span style="color:${isAllDone ? 'var(--accent-green)' : 'var(--text-muted)'}; font-weight:bold;">[${doneCount}/${totalCount}]</span>
+                    <span style="color:${isAllDone ? 'var(--accent-green)' : 'var(--text-muted)'}; font-weight:bold;">${doneCount}/${totalCount}</span>
                 </div>
             `;
         });
@@ -964,18 +966,18 @@ function renderInstantMoneySummary() {
     let html = `
         <div class="u-grid u-gap-2 u-fs-xs" style="grid-template-columns:1fr 1fr;">
             <div style="padding:var(--space-2) var(--space-3); border:1px solid var(--border-bright); background:rgba(255,255,255,0.03);">
-                <div class="u-dim">SPENDABLE</div>
+                <div class="u-dim">Spendable</div>
                 <div style="font-size:var(--font-lg); font-weight:bold; color:${metrics.spendable < 0 ? 'var(--accent-red)' : 'var(--accent-green)'}; margin-top:2px;">€${metrics.spendable.toFixed(2)}</div>
             </div>
             <div style="padding:var(--space-2) var(--space-3); border:1px solid var(--border-color); background:rgba(255,255,255,0.02);">
-                <div class="u-dim">TOTAL BALANCE</div>
+                <div class="u-dim">Total balance</div>
                 <div class="u-fs-lg u-bold u-main" style="margin-top:2px;">€${metrics.total.toFixed(2)}</div>
             </div>
         </div>
         <div class="u-flex u-jc-between u-fs-xs u-muted" style="padding:var(--space-1) var(--space-2); border:1px solid var(--border-color);">
-            <span>VAULTS: <strong>€${metrics.vaulted.toFixed(2)}</strong></span>
-            <span>BILLS: <strong>€${metrics.pendingBills.toFixed(2)}</strong></span>
-            <span>NET: <strong>${metrics.monthNet >= 0 ? '+' : ''}€${metrics.monthNet.toFixed(2)}</strong></span>
+            <span>Vaults: <strong>€${metrics.vaulted.toFixed(2)}</strong></span>
+            <span>Bills: <strong>€${metrics.pendingBills.toFixed(2)}</strong></span>
+            <span>Net: <strong>${metrics.monthNet >= 0 ? '+' : ''}€${metrics.monthNet.toFixed(2)}</strong></span>
         </div>
     `;
 
@@ -1001,7 +1003,7 @@ function renderInstantSpendingSummary(period) {
             <div class="u-dim u-fs-xs">SPENT · ${out.length} expense${out.length === 1 ? '' : 's'}</div>
             <div style="font-size:var(--font-lg); font-weight:bold; margin-top:2px;">€${total.toFixed(2)}</div>
         </div>`;
-    if (!rows.length) html += `<div class="empty-state u-py-1">[ NO EXPENSES ]</div>`;
+    if (!rows.length) html += `<div class="empty-state u-py-1">No expenses</div>`;
     rows.forEach(([cat, amt]) => {
         const pct = total > 0 ? Math.round(amt / total * 100) : 0;
         html += `<div class="u-flex u-jc-between u-fs-xs" style="padding:var(--space-1) var(--space-2); border:1px solid var(--border-color);">
@@ -1014,7 +1016,7 @@ function renderInstantShortcutsSummary() {
     const entries = Object.entries((typeof nlLearning !== 'undefined' && nlLearning.shortcuts) || {}).sort((a, b) => a[0].localeCompare(b[0]));
     let html = '';
     if (!entries.length) {
-        html = `<div class="empty-state u-py-1">[ NO SHORTCUTS YET ]</div>
+        html = `<div class="empty-state u-py-1">No shortcuts yet</div>
             <div class="u-fs-xs u-muted" style="padding:var(--space-1) var(--space-2);">Try: “shortcut pal = palestra”, then “pal domani alle 18”.</div>`;
     }
     entries.forEach(([k, v]) => {

@@ -248,7 +248,7 @@ function buildDietHeaderControlsDom(suffixId) {
 
     const chipsList = drop.querySelector('.bw-chips-list');
     if (bodyLogs.length === 0) {
-        chipsList.innerHTML = '<div class="empty-state u-py-1">[ NONE ]</div>';
+        chipsList.innerHTML = '<div class="empty-state u-py-1">None</div>';
     } else {
         [...bodyLogs].reverse().slice(0, 8).forEach(entry => {
             const chip = document.createElement('div');
@@ -301,7 +301,7 @@ function renderDietAtomToday() {
     const prevScroll = root.querySelector('.module-body-padded')?.scrollTop || 0;
     const dObj = parseLocalDate(selectedDateStr);
     const dayKey = dObj.getDay();
-    const dayNames = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const totals = calculateDayMacros(dayKey);
 
     root.innerHTML = `
@@ -309,7 +309,7 @@ function renderDietAtomToday() {
             <div class="section-header-row u-mb-0" id="diet-today-hdr">
                 <div>
                     <span class="section-label">Diet</span>
-                    <span class="u-fs-xs u-dim u-ml-2">// ${dayNames[dayKey]} ${selectedDateStr}</span>
+                    <span class="u-fs-xs u-dim u-ml-2">${dayNames[dayKey]} ${selectedDateStr}</span>
                 </div>
                 <div class="u-gap-2 u-ai-center" style="display:flex;" id="diet-today-right-controls">
                 </div>
@@ -331,7 +331,7 @@ function renderDietAtomToday() {
     headerRow.className = 'diet-row';
     headerRow.style.gridTemplateColumns = '95px 1fr';
     headerRow.innerHTML = `
-        <div class="diet-header">MEAL</div>
+        <div class="diet-header">Meal</div>
         <div class="diet-header diet-col-active">${dayNames[dayKey]} // ${selectedDateStr}</div>
     `;
     listMount.appendChild(headerRow);
@@ -367,9 +367,9 @@ function renderDietAtomToday() {
     macroRow.className = 'diet-row';
     macroRow.style.gridTemplateColumns = '95px 1fr';
     macroRow.innerHTML = `
-        <div class="diet-cell diet-row-label u-main" style="border-top:1px solid var(--border-color);">MACROS</div>
+        <div class="diet-cell diet-row-label u-main" style="border-top:1px solid var(--border-color);">Macros</div>
         <div class="diet-macro-cell diet-col-active u-jc-between u-ai-center" style="flex-direction:row; padding:var(--space-2) var(--space-3);">
-            <span class="diet-macro-kcal">${totals.kcal} KCAL${totals.hasFreeMeal ? '*' : ''}</span>
+            <span class="diet-macro-kcal">${totals.kcal} kcal${totals.hasFreeMeal ? '*' : ''}</span>
             <span class="diet-macro-sub u-muted u-bold">P: ${totals.p}g &nbsp;·&nbsp; C: ${totals.c}g &nbsp;·&nbsp; F: ${totals.f}g</span>
         </div>
     `;
@@ -396,7 +396,7 @@ function renderDietAtomWeek() {
             <div class="section-header-row u-mb-0" id="diet-week-hdr">
                 <div>
                     <span class="section-label">Diet Matrix</span>
-                    <span class="u-fs-xs u-dim u-ml-2">// WEEKLY</span>
+                    <span class="u-fs-xs u-dim u-ml-2">Weekly</span>
                 </div>
             </div>
             <div class="u-w-full" id="diet-week-table-mount"></div>
@@ -430,7 +430,7 @@ function buildWeeklyDietMatrixDom(targetEl) {
 
     const todayJS = parseLocalDate(selectedDateStr).getDay();
     const dayOrder = [1, 2, 3, 4, 5, 6, 0];
-    const dayLabels = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+    const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
     const wrapper = document.createElement('div');
     wrapper.className = 'diet-wrapper';
@@ -440,7 +440,7 @@ function buildWeeklyDietMatrixDom(targetEl) {
 
     const emptyCorner = document.createElement('div');
     emptyCorner.className = 'diet-header';
-    emptyCorner.textContent = 'MEAL';
+    emptyCorner.textContent = 'Meal';
     headerRow.appendChild(emptyCorner);
 
     dayOrder.forEach((dVal, idx) => {
@@ -489,7 +489,7 @@ function buildWeeklyDietMatrixDom(targetEl) {
     macroLabel.className = 'diet-cell diet-row-label';
     macroLabel.style.borderTop = '1px solid var(--border-color)';
     macroLabel.style.color = 'var(--text-main)';
-    macroLabel.textContent = 'MACROS';
+    macroLabel.textContent = 'Macros';
     macroRow.appendChild(macroLabel);
 
     dayOrder.forEach(dVal => {
@@ -497,7 +497,7 @@ function buildWeeklyDietMatrixDom(targetEl) {
         const mCell = document.createElement('div');
         mCell.className = `diet-macro-cell ${todayJS === dVal ? 'diet-col-active' : ''}`;
         mCell.innerHTML = `
-            <span class="diet-macro-kcal">${totals.kcal} KCAL${totals.hasFreeMeal ? '*' : ''}</span>
+            <span class="diet-macro-kcal">${totals.kcal} kcal${totals.hasFreeMeal ? '*' : ''}</span>
             <span class="diet-macro-sub">P:${totals.p}g C:${totals.c}g F:${totals.f}g</span>
         `;
         macroRow.appendChild(mCell);

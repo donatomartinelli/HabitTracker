@@ -15,7 +15,10 @@ let selectedSuggestionIdx = 0;
 function showToast(msg) {
     const toast = document.getElementById('terminal-toast');
     if (!toast) return;
-    toast.textContent = msg;
+    // "[SAVED] Task" reads as "Saved · Task"
+    const tagged = /^\[([^\]]{2,40})\]\s*(.*)$/s.exec(String(msg || ''));
+    const tag = tagged && tagged[1] === tagged[1].toUpperCase() ? tagged[1].charAt(0) + tagged[1].slice(1).toLowerCase() : tagged && tagged[1];
+    toast.textContent = tagged ? (tagged[2] ? `${tag} · ${tagged[2]}` : tag) : msg;
     toast.classList.add('show');
     clearTimeout(toastTimeout);
     toastTimeout = setTimeout(() => { toast.classList.remove('show'); }, 3200);
@@ -147,7 +150,7 @@ function updateLivePreviewAndSuggestions() {
     prevEl.style.display = 'flex';
     prevEl.innerHTML = `
         <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:${isDsl ? 'var(--text-muted)' : 'var(--accent-gold)'};">${escapeHtml(previewStr)}</span>
-        <span class="u-dim u-fs-2xs u-noshrink">${isDsl ? '[ENTER] RUN · [SHIFT+ENTER] STAGE' : '[ENTER] AI ➔ STAGING'}</span>
+        <span class="u-dim u-fs-2xs u-noshrink">${isDsl ? 'Enter runs it · Shift+Enter keeps it for later' : 'Enter asks the AI'}</span>
     `;
 
     activeSuggestions = typeof getContextualSuggestions === 'function' ? getContextualSuggestions(rawVal) : [];
@@ -228,7 +231,7 @@ function renderStagingCommandList() {
 
         const numSpan = document.createElement('span');
         numSpan.style.cssText = 'font-size:var(--font-xs); color:var(--text-dim); font-weight:bold;';
-        numSpan.textContent = `[${idx + 1}]`;
+        numSpan.textContent = `${idx + 1}`;
 
         const inp = document.createElement('input');
         inp.type = 'text';
@@ -326,7 +329,7 @@ async function handleNaturalLanguageAiFallback(rawText, termInput) {
     const prevEl = document.getElementById('terminal-live-preview');
     if (prevEl) {
         prevEl.style.display = 'flex';
-        prevEl.innerHTML = `<span class="u-gold u-bold">[◈ AI TRANSLATING TO DSL...] "${escapeHtml(rawText)}"</span>`;
+        prevEl.innerHTML = `<span class="u-gold u-bold">Reading "${escapeHtml(rawText)}"</span>`;
     }
     if (termInput) termInput.disabled = true;
 
@@ -342,7 +345,7 @@ async function handleNaturalLanguageAiFallback(rawText, termInput) {
 
         if (Array.isArray(commands) && commands.length > 0) {
             pushCommandsToStaging(commands);
-            showToast(`[AI ➔ STAGING] ${commands.length} command(s) ready — Press [ENTER] to confirm`);
+            showToast(`[AI] ${commands.length} ready: press Enter to confirm`);
         } else {
             showToast(`[AI] Could not extract actionable commands from input`);
         }

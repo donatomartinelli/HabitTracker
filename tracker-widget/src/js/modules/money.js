@@ -484,7 +484,7 @@ function bankStripHtml() {
     }
     return `<div class="mx-bank is-off"><span class="mx-bank-dot"></span>
         <span class="mx-bank-text"><strong>Connect isybank</strong> to see your real balance and every movement here, sorted by category.</span>
-        <span class="mx-bank-actions"><button type="button" class="btn btn-sm btn-primary" data-bank="panel">[CONNECT]</button></span></div>`;
+        <span class="mx-bank-actions"><button type="button" class="btn btn-sm btn-primary" data-bank="panel">Connect</button></span></div>`;
 }
 
 function bindBankButtons(root) {
@@ -552,7 +552,7 @@ function renderMoneyAtomSummary(precomputed = null) {
                 <button type="button" class="btn btn-sm" data-act="out">− Expense</button>
                 <button type="button" class="btn btn-sm" data-act="in">+ Income</button>
                 <button type="button" class="btn btn-sm" data-act="pig">+ Piggy bank</button>
-                <span class="mx-forecast">${m.monthOut > 0 ? `At this pace: about ${eur0(m.forecast)} spent by the ${m.summary.days}th` : ''}</span>
+                <span class="mx-forecast">${m.monthOut > 0 ? `At this pace: about ${eur0(m.forecast)} spent by the ${m.summary.days}${m.summary.days === 31 ? 'st' : 'th'}` : ''}</span>
             </div>
         </div>`;
     bindBankButtons(root);
@@ -1036,7 +1036,7 @@ function renderVaultsSection(targetContainer = null) {
     if (!cont) return;
     cont.innerHTML = '';
     if (!mVaults.length) {
-        cont.innerHTML = `<div class="mx-empty">A piggy bank keeps money aside for something: a trip, a laptop, the next university fee. It stays in your account but is no longer "free to spend". It can fill itself every month, with a share of every income, or with the change of every card payment.<br><button type="button" class="btn btn-sm btn-primary" data-first>[+ FIRST PIGGY BANK]</button></div>`;
+        cont.innerHTML = `<div class="mx-empty">A piggy bank keeps money aside for something: a trip, a laptop, the next university fee. It stays in your account but is no longer "free to spend". It can fill itself every month, with a share of every income, or with the change of every card payment.<br><button type="button" class="btn btn-sm btn-primary" data-first>+ First piggy bank</button></div>`;
         cont.querySelector('[data-first]').onclick = () => openVaultModal();
         return;
     }
@@ -1232,7 +1232,7 @@ function renderMoneyAtomIncubator() {
         group.appendChild(head);
         const listEl = document.createElement('div');
         listEl.style.cssText = 'display:flex; flex-direction:column;';
-        if (!items.length) listEl.innerHTML = '<div class="empty-state u-py-1">[ EMPTY ]</div>';
+        if (!items.length) listEl.innerHTML = '<div class="empty-state u-py-1">Empty</div>';
         else items.forEach(w => listEl.appendChild(buildWishItemRowDom(w)));
         group.appendChild(listEl);
         const quick = document.createElement('div');
@@ -1464,7 +1464,7 @@ function renderBankPanel() {
                     <div class="mx-step-title">Connect isybank</div>
                     <div class="mx-step-body">
                         <p>A window opens on the isybank sign-in: approve in the isybank app (twice: isybank asks a second time for the history older than 90 days). Access lasts 180 days, then Cortex asks you to renew it.</p>
-                        <div class="mx-bp-actions">${busy ? `<span class="mx-bp-busy cx-waiting" aria-busy="true">${escapeHtml(busy)}</span>` : `<button type="button" class="btn btn-sm btn-primary" data-bp="connect" ${hasKey ? '' : 'disabled'}>[CONNECT ISYBANK]</button>`}</div>
+                        <div class="mx-bp-actions">${busy ? `<span class="mx-bp-busy cx-waiting" aria-busy="true">${escapeHtml(busy)}</span>` : `<button type="button" class="btn btn-sm btn-primary" data-bp="connect" ${hasKey ? '' : 'disabled'}>Connect isybank</button>`}</div>
                         ${s.lastError ? `<div class="u-red u-fs-xs">${escapeHtml(s.lastError)}</div>` : ''}
                     </div>
                 </li>

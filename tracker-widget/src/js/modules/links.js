@@ -27,17 +27,44 @@
     // ------------------------------------------------------------------
     // Exams → study
     // ------------------------------------------------------------------
-    function studiedMinutesFor(courseName, sinceDate = null, onlyDate = null) {
+    // Minutes studied for a course: the one count everything uses (Today, University, the commands).
+    // Day by day and task by task: the timer or the ticked boxes, whichever is more, as in the rest of
+    // the app (CortexStudy.progress); plus the sessions started on the course itself, without a task.
+    function isOfCourse(t, courseName, courseId = null) {
+        if (!t) return false;
+        const key = fold(courseName);
+        const id = courseId || (findCourse(courseName) || {}).id;
+        return Boolean((id && t.uniExamId === id) || (key && t.category && fold(t.category) === key));
+    }
+    function studiedMinutesFor(courseName, sinceDate = null, onlyDate = null, courseId = null) {
         const key = fold(courseName);
         if (!key) return 0;
+        const inRange = (d) => (onlyDate ? d === onlyDate : !sinceDate || d >= sinceDate);
+        const tasks = (typeof templates !== 'undefined' ? templates : []).filter(t => isOfCourse(t, courseName, courseId));
+        const timer = {};                       // date → task id → minutes of focus
         let mins = 0;
         (typeof focusLogs !== 'undefined' ? focusLogs : []).forEach(l => {
-            if (!l) return;
-            if (onlyDate && l.date !== onlyDate) return;
-            if (sinceDate && l.date < sinceDate) return;
+            const date = l && (l.date || l.dateStr);
+            if (!date || !inRange(date)) return;
+            const t = l.templateId ? tasks.find(x => x.id === l.templateId)
+                : tasks.find(x => x.title && x.title === l.title && (x.category || '') === (l.category || ''));
+            if (t) { const day = timer[date] = timer[date] || {}; day[t.id] = (day[t.id] || 0) + Number(l.minutes || 0); return; }
             if (fold(l.title).includes(key) || fold(l.category).includes(key)) mins += Number(l.minutes || 0);
         });
-        return mins;
+        const ticked = typeof logs !== 'undefined' ? logs : {};
+        new Set([...Object.keys(timer), ...Object.keys(ticked)]).forEach(date => {
+            if (!inRange(date)) return;
+            tasks.forEach(t => {
+                const boxes = ((ticked[date] || {})[t.id] || []).filter(Boolean).length;
+                mins += Math.max((timer[date] || {})[t.id] || 0, boxes * unitOf(t, date));
+            });
+        });
+        return Math.round(mins);
+    }
+    function unitOf(t, date) {
+        if (t.noTimer && typeof getTaskDurationMinutes === 'function' && !(Array.isArray(t.timeWindows) && t.timeWindows.length)) return 0;
+        if (window.CortexStudy && CortexStudy.isTimeTarget(t, date)) return CortexStudy.unitMinutes(t);
+        return typeof getTaskDurationMinutes === 'function' ? getTaskDurationMinutes(t, date) : Number(t.timerMinutes) || 0;
     }
 
     function findCourse(name) {
@@ -192,7 +219,7 @@
     }
 
     window.CortexLinks = {
-        getStudyPlan, startStudyFocus, courseTasks, studiedMinutesFor,
+        getStudyPlan, startStudyFocus, courseTasks, studiedMinutesFor, isOfCourse,
         getUpcomingBills, getTodayGym,
         mondayOf, addDays, daysBetween, getWeekPlan, saveWeekPlan, toggleWeekPriority, isReviewDue,
         STUDY_HOURS_PER_CFU

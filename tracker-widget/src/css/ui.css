@@ -58,6 +58,6 @@
 .u-tc:not(#_) { text-align:center; }
 .u-tnum:not(#_) { font-variant-numeric:tabular-nums; }
 .u-tr:not(#_) { text-align:right; }
-.u-upper:not(#_) { text-transform:uppercase; }
+.u-upper:not(#_) { }
 .u-w-full:not(#_) { width:100%; }
 .u-wrap:not(#_) { flex-wrap:wrap; }

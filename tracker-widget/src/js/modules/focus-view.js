@@ -120,11 +120,11 @@
                     <span class="today-now-time">${timeText()}</span>
                 </button>
                 <div class="today-now-calm">
-                    <span class="today-now-label">${paused ? 'PAUSED' : rest ? 'BREAK' : 'FOCUS'}${from || ''}</span>
+                    <span class="today-now-label">${paused ? 'Paused' : rest ? 'Break' : 'Focus'}${from || ''}</span>
                     <div class="today-now-title">${esc(rest ? 'Take a break' : phase.title)}${phase.phaseLabel ? ` <span class="dim">· ${esc(phase.phaseLabel)}</span>` : ''}</div>
                     <div class="today-now-actions">
-                        <button type="button" class="btn btn-sm" onclick="togglePomodoroPause(); renderTodayModule();">${paused ? '[RESUME]' : '[PAUSE]'}</button>
-                        <button type="button" class="btn btn-sm" onclick="skipPomodoroPhase(); renderTodayModule();">[SKIP]</button>
+                        <button type="button" class="btn btn-sm" onclick="togglePomodoroPause(); renderTodayModule();">${paused ? 'Resume' : 'Pause'}</button>
+                        <button type="button" class="btn btn-sm" onclick="skipPomodoroPhase(); renderTodayModule();">Skip</button>
                         <button type="button" class="ghost-btn" onclick="openFullscreenFocusOverlay()">Fullscreen</button>
                         <button type="button" class="ghost-btn danger" onclick="stopPomodoro(); renderTodayModule();" aria-label="Stop focus">Stop</button>
                     </div>

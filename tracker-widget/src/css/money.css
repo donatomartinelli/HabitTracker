@@ -78,13 +78,11 @@
     font-size: var(--font-sm);
     font-weight: bold;
     color: var(--text-main);
-    text-transform: uppercase;
 }
 
 .vault-rule-badge {
     font-size: var(--font-2xs);
     color: var(--text-dim);
-    text-transform: uppercase;
     padding: 1px 5px;
     border: 1px solid var(--border-color);
 }
@@ -206,7 +204,6 @@
     padding: 1px 5px;
     border: 1px solid var(--border-bright);
     color: var(--text-muted);
-    text-transform: uppercase;
     margin-right: 6px;
     background: rgba(255, 255, 255, 0.04);
     cursor: pointer;
@@ -223,7 +220,6 @@
     padding: 1px 5px;
     border: 1px solid var(--text-main);
     color: var(--text-main);
-    text-transform: uppercase;
     margin-right: 6px;
 }
 
@@ -231,7 +227,6 @@
     font-size: var(--font-2xs);
     color: var(--text-dim);
     margin-top: 2px;
-    text-transform: uppercase;
 }
 
 .m-amt {
@@ -296,7 +291,6 @@
     color: var(--text-muted);
     border-bottom: 1px dotted rgba(255, 255, 255, 0.06);
     cursor: pointer;
-    text-transform: uppercase;
 }
 
 .m-cat-popover-item:hover {
@@ -335,7 +329,6 @@
 .mx-label {
     font-size: var(--font-2xs);
     letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
     color: var(--text-dim);
 }
 .mx-head {
@@ -417,7 +410,6 @@
     justify-content: space-between;
     font-size: var(--font-2xs);
     letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
     color: var(--text-dim);
     padding-bottom: 3px;
     border-bottom: 1px solid var(--border-color);

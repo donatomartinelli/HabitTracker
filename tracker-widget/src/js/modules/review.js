@@ -107,49 +107,49 @@
             <div class="review-wrap">
                 <div class="review-head">
                     <div>
-                        <div class="today-date">WEEKLY REVIEW</div>
+                        <div class="today-date">Weekly review</div>
                         <div class="review-title">${esc(fmtRange(monday))}</div>
                     </div>
                     ${existing && existing.reviewedAt ? '<span class="dim">Reviewed ✓</span>' : ''}
                 </div>
 
                 <div class="review-grid">
-                    <div class="today-stat"><span class="dim">TASKS DONE</span><strong>${pct}%</strong>${delta(pct, prevPct)}<span class="dim">${cur.done} / ${cur.total}</span></div>
-                    <div class="today-stat"><span class="dim">FOCUS</span><strong>${h(cur.focusMin)}h</strong>${delta(cur.focusMin / 60, prev.focusMin / 60)}</div>
-                    <div class="today-stat"><span class="dim">SPENT</span><strong>€${cur.spent.toFixed(0)}</strong>${delta(cur.spent, prev.spent, { money: true, invert: true })}</div>
-                    <div class="today-stat"><span class="dim">EARNED</span><strong>€${cur.earned.toFixed(0)}</strong>${delta(cur.earned, prev.earned, { money: true })}</div>
-                    <div class="today-stat"><span class="dim">GYM</span><strong>${cur.gym}×</strong>${delta(cur.gym, prev.gym)}</div>
-                    <div class="today-stat"><span class="dim">WEIGHT</span><strong>${cur.weight ? cur.weight.last + ' kg' : '—'}</strong>${cur.weight && cur.weight.first !== cur.weight.last ? `<span class="dim">from ${cur.weight.first}</span>` : ''}</div>
+                    <div class="today-stat"><span class="dim">Tasks done</span><strong>${pct}%</strong>${delta(pct, prevPct)}<span class="dim">${cur.done} / ${cur.total}</span></div>
+                    <div class="today-stat"><span class="dim">Focus</span><strong>${h(cur.focusMin)}h</strong>${delta(cur.focusMin / 60, prev.focusMin / 60)}</div>
+                    <div class="today-stat"><span class="dim">Spent</span><strong>€${cur.spent.toFixed(0)}</strong>${delta(cur.spent, prev.spent, { money: true, invert: true })}</div>
+                    <div class="today-stat"><span class="dim">Earned</span><strong>€${cur.earned.toFixed(0)}</strong>${delta(cur.earned, prev.earned, { money: true })}</div>
+                    <div class="today-stat"><span class="dim">Gym</span><strong>${cur.gym}×</strong>${delta(cur.gym, prev.gym)}</div>
+                    <div class="today-stat"><span class="dim">Weight</span><strong>${cur.weight ? cur.weight.last + ' kg' : '—'}</strong>${cur.weight && cur.weight.first !== cur.weight.last ? `<span class="dim">from ${cur.weight.first}</span>` : ''}</div>
                 </div>
 
                 ${lastItems.length ? `
-                <div class="today-section-head"><span>LAST WEEK'S PRIORITIES</span><span class="dim">${lastItems.filter(i => i.done).length} / ${lastItems.length}</span></div>
+                <div class="today-section-head"><span>Last week's priorities</span><span class="dim">${lastItems.filter(i => i.done).length} / ${lastItems.length}</span></div>
                 <div class="review-list">${lastItems.map(i => `<div class="${i.done ? '' : 'dim'}">${i.done ? '✓' : '○'} ${esc(i.text)}</div>`).join('')}</div>` : ''}
 
                 <div class="review-cols">
                     <div>
-                        <div class="today-section-head"><span>WHERE YOUR FOCUS WENT</span></div>
+                        <div class="today-section-head"><span>Where your focus went</span></div>
                         ${cats.length ? cats.map(([k, m]) => `
                             <div class="review-bar-row"><span>${esc(k)}</span><span class="review-bar"><span style="width:${Math.round((m / maxCat) * 100)}%"></span></span><span class="dim">${h(m)}h</span></div>`).join('')
                             : '<div class="today-empty">No focus sessions logged this week.</div>'}
                     </div>
                     <div>
-                        <div class="today-section-head"><span>HABITS</span></div>
+                        <div class="today-section-head"><span>Habits</span></div>
                         ${best.length ? `<div class="review-list">${best.map(x => `<div>▲ ${esc(x.title)} <span class="dim">${x.ok}/${x.act}</span></div>`).join('')}</div>` : '<div class="today-empty">Not enough recurring tasks yet.</div>'}
                         ${worst.length ? `<div class="review-list">${worst.map(x => `<div class="dim">▼ ${esc(x.title)} ${x.ok}/${x.act}</div>`).join('')}</div>` : ''}
                     </div>
                 </div>
 
                 ${study.length ? `
-                <div class="today-section-head"><span>EXAMS AHEAD</span></div>
+                <div class="today-section-head"><span>Exams ahead</span></div>
                 <div class="review-list">${study.map(p => `<div>${esc(p.name)} <span class="dim">· ${p.date} · ${Math.round(p.studiedMin / 60)}h / ${Math.round(p.targetMin / 60)}h · ~${h(p.perDayMin)}h/day needed</span></div>`).join('')}</div>` : ''}
 
-                <div class="today-section-head"><span>3 PRIORITIES FOR NEXT WEEK</span> <span class="dim">${esc(fmtRange(nextMonday))}</span></div>
+                <div class="today-section-head"><span>3 priorities for next week</span> <span class="dim">${esc(fmtRange(nextMonday))}</span></div>
                 <div class="review-prio">
                     ${[0, 1, 2].map(i => `<input type="text" class="today-add" data-prio="${i}" placeholder="${['The one thing that matters most', 'Second priority', 'Third priority'][i]}" value="${esc((prio[i] && prio[i].text) || '')}" autocomplete="off">`).join('')}
                 </div>
                 <div class="review-actions">
-                    <button type="button" class="btn btn-primary" data-save-review>[SAVE AND CLOSE THE WEEK]</button>
+                    <button type="button" class="btn btn-primary" data-save-review>Save and close the week</button>
                 </div>
             </div>`;
 

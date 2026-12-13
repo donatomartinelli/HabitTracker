@@ -629,7 +629,7 @@
                         <input type="password" id="apl-pw" class="form-control form-control-sm" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx">
                     </label>
                     <div class="account-error" aria-live="polite">${esc(form.error)}</div>
-                    <div class="account-actions"><button type="button" class="btn btn-primary btn-sm ${busy ? 'cx-waiting' : ''}" data-apl="connect" ${busy ? 'disabled aria-busy="true"' : ''}>${busy ? '[' + esc(busy.toUpperCase()) + ']' : '[CONNECT APPLE CALENDAR]'}</button></div>`;
+                    <div class="account-actions"><button type="button" class="btn btn-primary btn-sm ${busy ? 'cx-waiting' : ''}" data-apl="connect" ${busy ? 'disabled aria-busy="true"' : ''}>${busy ? '[' + esc(busy.toUpperCase()) + ']' : 'Connect Apple Calendar'}</button></div>`;
             }
             return wrapGroup(head);
         }
@@ -652,8 +652,8 @@
         head = `
             <div class="apl-status">${status}</div>
             <div class="account-actions">
-                ${needsReconnect ? '<button type="button" class="btn btn-sm btn-primary" data-apl="reconnect">[CONNECT ON THIS COMPUTER]</button>' : ''}
-                <button type="button" class="btn btn-sm" data-apl="sync" ${busy || (!connectedHere && !bridgeOn) ? 'disabled' : ''}>[SYNC NOW]</button>
+                ${needsReconnect ? '<button type="button" class="btn btn-sm btn-primary" data-apl="reconnect">Connect on this computer</button>' : ''}
+                <button type="button" class="btn btn-sm" data-apl="sync" ${busy || (!connectedHere && !bridgeOn) ? 'disabled' : ''}>Sync now</button>
                 ${desktop ? '<button type="button" class="ghost-btn danger" data-apl="disconnect">Disconnect</button>' : ''}
             </div>
             ${!desktop && !bridgeOn ? '<p class="account-note">Your computer is off: what you change here reaches Apple when Cortex opens there.</p>' : ''}

@@ -7,6 +7,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="assets/icon-180.png">
+    <link rel="apple-touch-icon" href="assets/icon-180.png">
     <title>Cortex</title>
     
     <script>
@@ -24,6 +26,8 @@
     <link rel="stylesheet" href="css/planning.css">
     <link rel="stylesheet" href="css/settings.css">
     <link rel="stylesheet" href="css/focus.css">
+    <link rel="stylesheet" href="css/skin.css">
+    <link rel="stylesheet" href="css/today.css">
 
 </head>
 <body>
@@ -46,21 +50,21 @@
     <!-- HEADER GLOBALE MINIMALISTA -->
     <header class="app-header">
         <div class="header-left">
-            <h1 id="global-clock">00:00 // DAY 00</h1>
+            <h1 id="global-clock">00:00 · day 00</h1>
 
         </div>
 
         <!-- CONTENITORE BARRA DSL NELL'HEADER -->
         <div id="header-ask-slot" class="header-ask-slot">
-            <button type="button" id="mobile-cmd-trigger-btn" class="btn btn-sm mobile-cmd-trigger-btn" onclick="openTerminal()">[⌘ CMD]</button>
+            <button type="button" id="mobile-cmd-trigger-btn" class="btn btn-sm mobile-cmd-trigger-btn" onclick="openTerminal()">Command</button>
 
             <div id="ask-bar-container" class="ask-bar-container" onclick="if(!isAskBarExpanded) openTerminal()">
                 <div class="ask-input-row">
                     <input type="text" id="terminal-input" class="ask-bar-input" placeholder="Command..." autocomplete="off">
                     <div class="ask-mobile-quick-btns">
-                        <button type="button" class="btn btn-sm ask-mob-btn" onmousedown="event.preventDefault(); triggerMobileTerminalTab()" ontouchend="event.preventDefault(); triggerMobileTerminalTab()">[TAB]</button>
-                        <button type="button" class="btn btn-sm ask-mob-btn" onmousedown="event.preventDefault(); triggerMobileTerminalStage()" ontouchend="event.preventDefault(); triggerMobileTerminalStage()">[+STAGE]</button>
-                        <button type="button" class="btn btn-primary btn-sm ask-mob-btn" onmousedown="event.preventDefault(); triggerMobileTerminalRun()" ontouchend="event.preventDefault(); triggerMobileTerminalRun()">[RUN ↵]</button>
+                        <button type="button" class="btn btn-sm ask-mob-btn" onmousedown="event.preventDefault(); triggerMobileTerminalTab()" ontouchend="event.preventDefault(); triggerMobileTerminalTab()">Tab</button>
+                        <button type="button" class="btn btn-sm ask-mob-btn" onmousedown="event.preventDefault(); triggerMobileTerminalStage()" ontouchend="event.preventDefault(); triggerMobileTerminalStage()">+ Stage</button>
+                        <button type="button" class="btn btn-primary btn-sm ask-mob-btn" onmousedown="event.preventDefault(); triggerMobileTerminalRun()" ontouchend="event.preventDefault(); triggerMobileTerminalRun()">Run</button>
                         <button type="button" class="icon-btn ask-mob-close" onmousedown="event.preventDefault(); closeTerminal()" ontouchend="event.preventDefault(); closeTerminal()">×</button>
                     </div>
                 </div>
@@ -71,14 +75,14 @@
 
                 <div id="terminal-staging" class="terminal-staging-box">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: var(--font-xs); color: var(--text-dim); text-transform: uppercase; font-weight: bold;">Staged Queue</span>
+                        <span style="font-size: var(--font-xs); color: var(--text-dim); font-weight: bold;">Staged Queue</span>
                     </div>
                     <div id="staging-cmd-list" class="staging-cmd-list"></div>
                     <div class="staging-actions-bar">
                         <span></span>
                         <div style="display: flex; gap: 8px;">
-                            <button type="button" class="btn btn-danger btn-sm" onclick="cancelStaging()">[CLEAR]</button>
-                            <button type="button" class="btn btn-primary btn-sm" onclick="confirmStagingCommands()">[EXECUTE]</button>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="cancelStaging()">Clear</button>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="confirmStagingCommands()">Execute</button>
                         </div>
                     </div>
                 </div>
@@ -86,9 +90,9 @@
         </div>
 
         <div class="header-right">
-            <button type="button" class="hdr-icon glass-toggle" data-glass-toggle onclick="toggleTransparent()" aria-label="Transparent window" title="Transparent (T)" hidden>◐</button>
-            <button id="btn-cloud-sync-hdr" class="hdr-icon" onclick="triggerManualCloudSync()" aria-label="Sync now">☁</button>
-            <button id="btn-settings-app" class="hdr-icon" onclick="openSettingsModal()" aria-label="Settings" title="Settings">⚙</button>
+            <button type="button" class="hdr-icon glass-toggle" data-glass-toggle onclick="toggleTransparent()" aria-label="Transparent window" title="Transparent (T)" hidden>Glass</button>
+            <button id="btn-cloud-sync-hdr" class="hdr-icon" onclick="triggerManualCloudSync()" aria-label="Sync now">Sync</button>
+            <button id="btn-settings-app" class="hdr-icon" onclick="openSettingsModal()" aria-label="Settings" title="Settings">Settings</button>
             <span class="hdr-win-controls">
                 <button id="btn-minimize-app" class="hdr-icon" aria-label="Minimize" title="Minimize">–</button>
                 <button id="btn-close-app" class="hdr-icon delete" aria-label="Close" title="Close">×</button>
@@ -107,12 +111,12 @@
                 <span id="header-focus-icon" class="header-focus-icon"><svg class="fx-ico" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2.2 1.2 8.8 5 2.2 8.8z" fill="currentColor"/></svg></span>
                 <span id="header-focus-time" class="header-focus-time">25:00</span>
                 <span class="header-focus-sep">//</span>
-                <span id="header-focus-title" class="header-focus-title">TASK</span>
+                <span id="header-focus-title" class="header-focus-title">Task</span>
             </button>
             <div class="header-focus-actions">
-                <button type="button" id="btn-header-focus-pause" class="header-focus-btn" onclick="togglePomodoroPause()">[PAUSE]</button>
-                <button type="button" class="header-focus-btn" onclick="skipPomodoroPhase()">[SKIP]</button>
-                <button type="button" class="header-focus-btn hide-narrow" onclick="openFullscreenFocusOverlay()">[FULL]</button>
+                <button type="button" id="btn-header-focus-pause" class="header-focus-btn" onclick="togglePomodoroPause()">Pause</button>
+                <button type="button" class="header-focus-btn" onclick="skipPomodoroPhase()">Skip</button>
+                <button type="button" class="header-focus-btn hide-narrow" onclick="openFullscreenFocusOverlay()">Full screen</button>
                 <button type="button" class="header-focus-btn danger" onclick="stopPomodoro()" aria-label="Stop focus">×</button>
             </div>
         </div>
@@ -121,7 +125,7 @@
     <!-- HUD (H): the small always-on-top window. Cards drawn by js/core/workspace.js with Today's cards -->
     <div id="hud-tactical-pod" class="hud-tactical-pod" style="display: none;">
         <div data-tauri-drag-region class="hud-pod-topbar">
-            <span data-tauri-drag-region id="hud-pod-clock" class="hud-pod-clock">00:00 // DAY 00</span>
+            <span data-tauri-drag-region id="hud-pod-clock" class="hud-pod-clock">00:00 · day 00</span>
             <div class="hud-pod-win-btns">
                 <button type="button" class="icon-btn win-ctrl-btn glass-toggle" data-glass-toggle onclick="toggleTransparent()" aria-label="Transparent window" title="Transparent (T)" hidden>◐</button>
                 <button type="button" class="icon-btn win-ctrl-btn" data-ghost-btn onclick="window.CortexDesktop && CortexDesktop.setGhost(true)" title="Ghost: only the timer, see-through, clicks pass through (Alt+Shift+G brings it back)" aria-label="Ghost HUD" hidden>◌</button>
@@ -149,14 +153,14 @@
             <span class="edit-dock-section-only edit-dock-hint">Saved as you go</span>
             <button class="btn btn-sm edit-dock-section-only" onclick="resetSectionLayout()" title="Back to how this tab was at the start">Reset</button>
             <input type="text" id="dock-preset-name" class="form-control form-control-sm edit-dock-views" style="width:140px;" placeholder="View name..." onkeydown="if(event.key==='Enter'){event.preventDefault(); saveCurrentWorkspacePreset('dock-preset-name');}">
-            <button class="btn btn-primary btn-sm edit-dock-views" onclick="saveCurrentWorkspacePreset('dock-preset-name')">[SAVE VIEW]</button>
-            <button class="btn btn-sm btn-primary" onclick="toggleLayoutEditMode(false)">[DONE]</button>
+            <button class="btn btn-primary btn-sm edit-dock-views" onclick="saveCurrentWorkspacePreset('dock-preset-name')">Save view</button>
+            <button class="btn btn-sm btn-primary" onclick="toggleLayoutEditMode(false)">Done</button>
         </div>
     </div>
 
     <!-- OVERLAY ANTEPRIMA SNAP -->
     <div id="snap-preview-overlay" class="snap-preview-overlay">
-        <div id="snap-preview-label" class="snap-preview-label">SNAP</div>
+        <div id="snap-preview-label" class="snap-preview-label">Snap</div>
     </div>
 
     <!-- BARRA CONTROLLI RAPIDI & SOTTO-MODULI PER MODALITÀ MOBILE / TOUCH -->
@@ -164,7 +168,7 @@
         <div class="mobile-date-quick-row">
             <div style="display: flex; gap: 4px; align-items: center;">
                 <button type="button" class="hdr-icon" onclick="shiftSelectedDate(-1)" aria-label="Previous day">‹</button>
-                <button type="button" id="mob-date-Display-btn" class="btn btn-sm btn-primary" onclick="jumpToDate(todayStr)">TODAY</button>
+                <button type="button" id="mob-date-Display-btn" class="btn btn-sm btn-primary" onclick="jumpToDate(todayStr)">Today</button>
                 <button type="button" class="hdr-icon" onclick="shiftSelectedDate(1)" aria-label="Next day">›</button>
             </div>
             <div style="display: flex; gap: 4px; align-items: center;">
@@ -201,7 +205,7 @@
                 <div class="section-header-row" style="margin-bottom: 0;">
                     <div>
                         <span class="section-label">Calendar</span>
-                        <span id="calendar-month-name" style="font-size: var(--font-xs); color: var(--text-dim); margin-left: 6px; text-transform: uppercase;">// MONTH YEAR</span>
+                        <span id="calendar-month-name" style="font-size: var(--font-xs); color: var(--text-dim); margin-left: 6px; ">Month year</span>
                     </div>
                     <div style="display: flex; gap: 6px; align-items: center;">
                         <button type="button" class="btn btn-sm" onclick="changeMonth(-1)">‹</button>
@@ -212,7 +216,7 @@
                 <div class="month-grid" id="calendar-grid"></div>
 
                 <div style="margin-top: 8px; border-top: 1px solid var(--border-color); padding-top: 12px; flex: 1; min-height: 0; overflow-y: auto;">
-                    <div class="sub-column-header" id="calendar-selected-day-label">EVENTS</div>
+                    <div class="sub-column-header" id="calendar-selected-day-label">Events</div>
                     <div id="calendar-day-summary" style="display: flex; flex-direction: column; gap: 6px;"></div>
                 </div>
             </div>
@@ -277,7 +281,7 @@
                 <div id="view-planner" class="tracker-content active" style="flex: 1; display: flex; flex-direction: column; margin-top: 0; gap: 0; overflow: hidden;">
                     <div class="section-header-row" style="padding-bottom: 10px; margin-bottom: 0;">
                         <div>
-                            <span class="section-label">Weekly Planner</span>
+                            <span class="section-label">Week</span>
                             <span id="planner-week-range-badge" style="font-size: var(--font-xs); color: var(--text-dim); margin-left: 6px;"></span>
                         </div>
                         <div style="display: flex; gap: 6px;">
@@ -312,7 +316,7 @@
                     <div style="display: flex; gap: 8px; align-items: center;">
                         <div class="dropdown">
                             <button class="btn btn-sm dropdown-btn" id="btn-weight-badge" onclick="document.getElementById('weight-popover').classList.toggle('show')">
-                                WEIGHT: <strong id="body-weight-display">-- KG</strong> <span id="body-weight-delta" style="color: var(--text-dim);"></span>
+                                Weight: <strong id="body-weight-display">-- kg</strong> <span id="body-weight-delta" style="color: var(--text-dim);"></span>
                             </button>
                             <div id="weight-popover" class="dropdown-content" style="right: 0; width: 290px; padding: 12px;" onclick="event.stopPropagation()">
                                 <div class="sub-column-header">Body Weight</div>
@@ -360,7 +364,7 @@
                 <div class="section-header-row" style="margin-bottom: 0; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">
                     <div>
                         <span class="section-label">Consistency &amp; Streak</span>
-                        <span id="tracker-metrics" style="font-size: var(--font-xs); color: var(--text-dim); margin-left: 6px; font-variant-numeric: tabular-nums;">// TODAY 0/0 | STREAK 0D</span>
+                        <span id="tracker-metrics" style="font-size: var(--font-xs); color: var(--text-dim); margin-left: 6px; font-variant-numeric: tabular-nums;">Today 0/0</span>
                     </div>
                     <div id="tracker-strip-1d" class="tracker-strip-1d"></div>
                 </div>
@@ -375,7 +379,7 @@
                 <div style="flex: 1; display: flex; flex-direction: column; min-height: 0;">
                     <div class="sub-column-header" style="display: flex; justify-content: space-between; align-items: center;">
                         <span>Focus Hours Ledger</span>
-                        <span id="focus-ledger-summary" style="color: var(--text-main); font-weight: bold;">TOTAL: 0.0H</span>
+                        <span id="focus-ledger-summary" style="color: var(--text-main); font-weight: bold;">Total: 0.0h</span>
                     </div>
                     <div id="focus-ledger-container" style="flex: 1; overflow-y: auto;"></div>
                 </div>
@@ -404,7 +408,7 @@
             <div class="module-body-padded" style="flex: 1; display: flex; flex-direction: column; gap: 12px; overflow: hidden; min-height: 0;">
                 <div class="section-header-row" style="margin-bottom: 0; flex-wrap: wrap; gap: 8px; flex-shrink: 0;">
                     <div>
-                        <span class="section-label">Day Planner</span>
+                        <span class="section-label">Day</span>
                         <span id="plan-mod-date-label" style="font-size: var(--font-xs); color: var(--text-dim); margin-left: 6px;"></span>
                         <span id="plan-mod-study-total" class="plan-study-total"></span>
                     </div>
@@ -415,8 +419,8 @@
                         <label class="notes-toggle">
                             <input type="checkbox" id="day-plan-mode-checkbox" onchange="toggleDayPlanMode()">
                             <span class="notes-slider">
-                                <span class="t-label write">VIEW</span>
-                                <span class="t-label browse">EDIT</span>
+                                <span class="t-label write">View</span>
+                                <span class="t-label browse">Edit</span>
                             </span>
                         </label>
                     </div>

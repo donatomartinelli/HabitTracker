@@ -2,7 +2,7 @@
 // COMMAND PALETTE (Ctrl+K) — grouped, keyboard-first, bilingual.
 //
 // Empty   → SUGGESTED NOW (based on time and your day) · RECENT
-// Typing  → I'LL DO THIS (exact command, or a sentence understood offline by nl-parser.js)
+// Typing  → I'll do this (exact command, or a sentence understood offline by nl-parser.js)
 //           · COMMANDS (completions) · FOUND IN YOUR DATA (search.js) · GO TO (sections)
 //           · ASK AI (Gemini, only if nothing matched and a key is set — always asks to confirm)
 // After a command that changes data → toast with [UNDO] (restores the exact state before it).
@@ -46,7 +46,7 @@
     // ------------------------------------------------------------------
     // A message with one button (bottom of the screen, 7 s). Also used after you delete something
     // with a click (js/core/state.js), so undo is one tap away on every device, not only Ctrl+Z.
-    function actionToast(message, onClick, label = '[UNDO]') {
+    function actionToast(message, onClick, label = 'Undo') {
         let el = document.getElementById('action-toast');
         if (!el) {
             el = document.createElement('div');
@@ -142,6 +142,13 @@
             });
         } catch (e) { /* optional */ }
 
+        // What you usually open at this time (js/core/usage.js)
+        const here = typeof navState !== 'undefined' && navState.mode === 'section' ? navState.lastTab[navState.section] : null;
+        (window.CortexUsage ? CortexUsage.usualNow() : []).filter(k => k !== here).slice(0, 1).forEach(k => out.push({
+            label: `Open ${CortexUsage.label(k)}`, hint: 'usually now', module: k,
+            run: () => { closeTerminal(); navigateToSection(CortexUsage.sectionOf(k), k); }
+        }));
+
         if (h >= 17) out.push({
             label: 'Plan tomorrow', hint: 'evening', module: 'plan',
             run: () => { closeTerminal(); if (typeof tomorrowStr !== 'undefined' && typeof jumpToDate === 'function') jumpToDate(tomorrowStr); navigateToSection('plan', 'plan'); }
@@ -228,14 +235,23 @@
         } catch (e) { /* learning must never block a command */ }
     }
 
+    // '[MONEY] -€12.50 [food] — "pizza"' reads as "Money · -€12.50 · food · pizza"
+    function plainPreview(s) {
+        if (/^Syntax/.test(s || '')) return s;
+        return String(s || '')
+            .replace(/^\[([^\]]+)\]\s*/, (_, tag) => `${tag === tag.toUpperCase() ? tag.charAt(0) + tag.slice(1).toLowerCase() : tag} · `)
+            .replace(/\s*\[([^\]]+)\]/g, ' · $1')
+            .replace(/ — "([^"]*)"/g, ' · $1');
+    }
+
     function build(raw) {
         const q = raw.trim();
         const groups = [];
 
         if (!q) {
-            groups.push({ title: 'SUGGESTED NOW', items: suggestedNow() });
+            groups.push({ title: 'Suggested now', items: suggestedNow() });
             const recent = loadHistory().slice(0, 5).map(hh => ({ label: hh.cmd, hint: ago(hh.at), fill: hh.cmd, recent: true }));
-            if (recent.length) groups.push({ title: 'RECENT', items: recent });
+            if (recent.length) groups.push({ title: 'Recent', items: recent });
             return groups;
         }
 
@@ -244,7 +260,7 @@
         const isDsl = typeof isValidDslCommand === 'function' && isValidDslCommand(q);
         if (isDsl) {
             const preview = typeof getCommandPreview === 'function' ? getCommandPreview(q) : q;
-            doThis.push({ label: preview || q, hint: 'Enter', primary: true, run: () => runCommand(q), stage: q });
+            doThis.push({ label: plainPreview(preview) || q, hint: 'Enter', primary: true, run: () => runCommand(q), stage: q });
         } else if (typeof CortexNL !== 'undefined') {
             let parsed = CortexNL.interpret(q, nlContext());
             const off = (k) => typeof isModuleEnabled === 'function' && !isModuleEnabled(k);
@@ -268,18 +284,18 @@
             // Understood, but it belongs to a module that's switched off: say so instead of "nothing matched"
             if (!doThis.length && blocked.length) {
                 const name = blocked[0].charAt(0).toUpperCase() + blocked[0].slice(1);
-                groups.push({ title: 'SWITCHED OFF', items: [{
+                groups.push({ title: 'Switched off', items: [{
                     label: `${name} is switched off. Turn it on in Modules`, hint: 'Enter',
                     run: () => { closeTerminal(); if (typeof openModulesPanel === 'function') openModulesPanel(); }
                 }] });
             }
         }
-        if (doThis.length) groups.push({ title: "I'LL DO THIS", items: doThis });
+        if (doThis.length) groups.push({ title: "I'll do this", items: doThis });
 
         // Sentences you type often that start like this one (Tab or Enter fills them in)
         if (!isDsl && typeof CortexNL !== 'undefined' && CortexNL.suggestPhrases && typeof nlLearning !== 'undefined') {
             const often = CortexNL.suggestPhrases(nlLearning, q).map(p => ({ label: p.text, hint: `used ${p.n}×`, fill: p.text }));
-            if (often.length) groups.push({ title: 'YOU OFTEN TYPE', items: often });
+            if (often.length) groups.push({ title: 'You often type', items: often });
         }
 
         // 2. Command completions (from the existing DSL suggestions)
@@ -289,7 +305,7 @@
                 .slice(0, doThis.length ? 3 : 5).map(s => ({
                 label: s.display, hint: s.desc, fill: s.fillValue
             }));
-            if (sug.length) groups.push({ title: 'COMMANDS', items: sug });
+            if (sug.length) groups.push({ title: 'Commands', items: sug });
         }
 
         // 3. Search your data — notes excluded: you write a lot, and matching old notes
@@ -298,22 +314,22 @@
             const found = cortexSearch(q, 30).filter(r => r.kind !== 'Note' && r.kind !== 'Notes').slice(0, 6).map(r => ({
                 label: `${r.kind} · ${r.title}`, hint: r.sub, run: () => { closeTerminal(); r.run(); }
             }));
-            if (found.length) groups.push({ title: 'FOUND IN YOUR DATA', items: found });
+            if (found.length) groups.push({ title: 'Found in your data', items: found });
         }
 
         // 4. Navigation
         const nav = sectionItems(q);
-        if (nav.length) groups.push({ title: 'GO TO', items: nav });
+        if (nav.length) groups.push({ title: 'Go to', items: nav });
 
         // 5. AI fallback (only when nothing understood it)
         const hasAi = typeof geminiApiKey !== 'undefined' && geminiApiKey;
         if (!doThis.length && hasAi && q.split(/\s+/).length >= 2) {
-            groups.push({ title: 'ASK AI', items: [{
+            groups.push({ title: 'Ask AI', items: [{
                 label: `Interpret “${q}” with Gemini`, hint: 'you confirm before anything runs',
                 run: () => handleNaturalLanguageAiFallback(q, document.getElementById('terminal-input'))
             }] });
         } else if (!doThis.length && !groups.length) {
-            groups.push({ title: 'NOTHING MATCHED', items: [{
+            groups.push({ title: 'Nothing matched', items: [{
                 label: 'Try: “dentist tomorrow at 3pm”, “study 2h tomorrow”, “gym every monday at 18”, “move dentist to friday”', hint: 'Tab for commands', fill: '', noMatch: true
             }] });
         }

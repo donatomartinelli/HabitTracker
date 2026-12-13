@@ -277,7 +277,7 @@ function renderNotesAtomWrite(customContainer = null) {
         <div class="module-body-padded u-grow u-flex u-col u-gap-2 u-clip" style="height:100%;">
             <div class="section-header-row u-mb-0 u-wrap u-gap-2 u-noshrink">
                 <div>
-                    <span class="section-label">Notes Write</span>
+                    <span class="section-label">Write</span>
                 </div>
                 <div class="u-flex u-gap-2 u-ai-center u-wrap">
                     <select class="form-control form-control-sm nw-cat-select u-bold u-fs-2xs" style="width:160px;">
@@ -330,8 +330,8 @@ function renderNotesAtomBrowse(customContainer = null) {
     syncNotesCategoriesState();
     const compact = typeof isMobileViewMode !== 'undefined' && isMobileViewMode;
     const sortLabels = compact
-        ? { 'newest': '[NEW]', 'longest': '[LONG]', 'shortest': '[SHORT]' }
-        : { 'newest': '[SORT: NEW]', 'longest': '[SORT: LONG ↓]', 'shortest': '[SORT: SHORT ↑]' };
+        ? { 'newest': 'New', 'longest': 'Long', 'shortest': 'Short' }
+        : { 'newest': 'Sort: new', 'longest': 'Sort: long ↓', 'shortest': 'Sort: short ↑' };
     const selCount = selectedNoteCardKeys.size;
 
     root.innerHTML = `
@@ -339,7 +339,7 @@ function renderNotesAtomBrowse(customContainer = null) {
             
             <div class="nb-toolbar section-header-row u-mb-0 u-wrap u-gap-2 u-noshrink" style="padding:var(--space-3) var(--space-4) 0 var(--space-4);">
                 <div>
-                    <span class="section-label">Notes Explorer</span>
+                    <span class="section-label">Browse</span>
                 </div>
                 <div class="u-flex u-gap-2 u-ai-center u-wrap">
                     <input type="text" class="form-control form-control-sm nb-search-inp" style="width:110px;" placeholder="Filter..." value="${escapeHtml(currentBrowseFilterQuery)}">
@@ -352,16 +352,16 @@ function renderNotesAtomBrowse(customContainer = null) {
             <!-- BARRA BATCH ACTIONS -->
             <div class="note-batch-bar nb-batch-bar" style="display:${selCount > 0 ? 'flex' : 'none'}; margin: 0 16px;">
                 <div class="u-flex u-ai-center u-gap-2">
-                    <strong class="u-main u-fs-xs">${selCount} SELECTED</strong>
-                    <button type="button" class="btn btn-sm" onclick="selectAllVisibleNotes()">[ALL]</button>
-                    <button type="button" class="btn btn-sm" onclick="clearNoteSelection()">[CLEAR]</button>
+                    <strong class="u-main u-fs-xs">${selCount} selected</strong>
+                    <button type="button" class="btn btn-sm" onclick="selectAllVisibleNotes()">All</button>
+                    <button type="button" class="btn btn-sm" onclick="clearNoteSelection()">Clear</button>
                 </div>
                 <div class="u-flex u-ai-center u-gap-2 u-wrap">
-                    <button type="button" id="btn-batch-summary" class="btn btn-sm u-gold" style="border-color:var(--accent-gold);" onclick="triggerBatchSummaryGeneration()">[✦ SUMMARY]</button>
-                    <button type="button" id="btn-batch-ai" class="btn btn-primary btn-sm" onclick="triggerBatchAiExtraction()">[✦ ACTIONS]</button>
-                    <button type="button" class="btn btn-sm" onclick="sendSelectedNoteCardsToInbox()">[-> INBOX]</button>
-                    <button type="button" class="btn btn-sm" onclick="mergeSelectedNoteCards()" ${selCount < 2 ? 'disabled' : ''}>[MERGE]</button>
-                    <button type="button" class="btn btn-danger btn-sm" onclick="deleteSelectedNoteCards()">[DELETE]</button>
+                    <button type="button" id="btn-batch-summary" class="btn btn-sm u-gold" style="border-color:var(--accent-gold);" onclick="triggerBatchSummaryGeneration()">Summary</button>
+                    <button type="button" id="btn-batch-ai" class="btn btn-primary btn-sm" onclick="triggerBatchAiExtraction()">Actions</button>
+                    <button type="button" class="btn btn-sm" onclick="sendSelectedNoteCardsToInbox()">To inbox</button>
+                    <button type="button" class="btn btn-sm" onclick="mergeSelectedNoteCards()" ${selCount < 2 ? 'disabled' : ''}>Merge</button>
+                    <button type="button" class="btn btn-danger btn-sm" onclick="deleteSelectedNoteCards()">Delete</button>
                 </div>
             </div>
 
@@ -425,7 +425,7 @@ function populateBrowseMasonryDom(browseCont, filterQuery = '') {
 
     const visibleItems = collectVisibleCardsList(filterQuery);
     if (visibleItems.length === 0) {
-        browseCont.innerHTML = `<div class="empty-state u-tc u-w-full" style="padding-top:var(--space-6);">[ EMPTY FOLDER ]</div>`;
+        browseCont.innerHTML = `<div class="empty-state u-tc u-w-full" style="padding-top:var(--space-6);">Empty folder</div>`;
         return;
     }
 
@@ -499,11 +499,11 @@ function populateBrowseMasonryDom(browseCont, filterQuery = '') {
             if (expandedNoteCardsSet.has(selectionKey)) {
                 expandedNoteCardsSet.delete(selectionKey);
                 bodyEl.classList.add('is-collapsed');
-                if (expandHint) expandHint.textContent = '[+ EXPAND]';
+                if (expandHint) expandHint.textContent = '+ Expand';
             } else {
                 expandedNoteCardsSet.add(selectionKey);
                 bodyEl.classList.remove('is-collapsed');
-                if (expandHint) expandHint.textContent = '[- COLLAPSE]';
+                if (expandHint) expandHint.textContent = '- Collapse';
             }
         };
 
@@ -523,7 +523,7 @@ function populateBrowseMasonryDom(browseCont, filterQuery = '') {
         if (isLong) {
             expandHint = document.createElement('div');
             expandHint.className = 'note-expand-hint';
-            expandHint.textContent = isExpanded ? '[- COLLAPSE]' : '[+ EXPAND]';
+            expandHint.textContent = isExpanded ? '- Collapse' : '+ Expand';
             expandHint.onclick = toggleExpandCollapse;
             cardEl.appendChild(expandHint);
         }
@@ -566,7 +566,7 @@ function buildNotesGraphTopology(filterParent = 'ALL') {
         const pId = `parent::${pCat}`;
         const angle = (pIdx / Math.max(1, parents.length)) * Math.PI * 2;
         const pNode = {
-            id: pId, kind: 'parent', label: pCat.toUpperCase(),
+            id: pId, kind: 'parent', label: pCat,
             x: Math.cos(angle) * 140, y: Math.sin(angle) * 140,
             vx: 0, vy: 0, radius: 9, color: '#ffffff'
         };
@@ -594,7 +594,7 @@ function buildNotesGraphTopology(filterParent = 'ALL') {
             const sId = `sub::${sObj.full}`;
             const sAngle = angle + ((sIdx - (subs.length - 1) / 2) * 0.45);
             const sNode = {
-                id: sId, kind: 'sub', label: sObj.sub.toUpperCase(),
+                id: sId, kind: 'sub', label: sObj.sub,
                 x: Math.cos(sAngle) * 230, y: Math.sin(sAngle) * 230,
                 vx: 0, vy: 0, radius: 6.5, color: '#b08d43'
             };
@@ -642,8 +642,8 @@ function renderNotesAtomGraph() {
     }
 
     const parents = getAllParentCategories();
-    const filterOptsHtml = `<option value="ALL" ${graphFilterParentCat === 'ALL' ? 'selected' : ''}>ALL CATEGORIES</option>` +
-        parents.map(p => `<option value="${escapeHtml(p)}" ${graphFilterParentCat === p ? 'selected' : ''}>${escapeHtml(p.toUpperCase())}</option>`).join('');
+    const filterOptsHtml = `<option value="ALL" ${graphFilterParentCat === 'ALL' ? 'selected' : ''}>All categories</option>` +
+        parents.map(p => `<option value="${escapeHtml(p)}" ${graphFilterParentCat === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('');
 
     const { nodes, links } = buildNotesGraphTopology(graphFilterParentCat);
     const noteCount = nodes.filter(n => n.kind === 'note').length;
@@ -654,11 +654,11 @@ function renderNotesAtomGraph() {
             <div class="section-header-row u-mb-0 u-wrap u-gap-2 u-noshrink">
                 <div>
                     <span class="section-label">Notes Graph</span>
-                    <span class="u-fs-xs u-dim u-ml-2">// ${noteCount} NOTES · ${links.filter(l => l.kind === 'semantic').length} LINKS</span>
+                    <span class="u-fs-xs u-dim u-ml-2">${noteCount} notes · ${links.filter(l => l.kind === 'semantic').length} links</span>
                 </div>
                 <div class="u-flex u-gap-2 u-ai-center">
                     <select class="form-control form-control-sm ng-filter-sel u-bold" style="width:145px;">${filterOptsHtml}</select>
-                    <button type="button" class="btn btn-sm ng-reset-cam">[CENTER]</button>
+                    <button type="button" class="btn btn-sm ng-reset-cam">Center</button>
                 </div>
             </div>
             <div class="notes-graph-stage" id="ng-stage">
@@ -793,9 +793,9 @@ function renderNotesAtomGraph() {
             </div>
             <div class="u-fs-xs u-main u-lh u-scroll-y u-py-1" style="max-height:190px; white-space:pre-wrap; word-break:break-word;">${escapeHtml(n.card.body)}</div>
             <div class="u-flex u-gap-2 u-jc-end u-wrap" style="padding-top:var(--space-1);">
-                <button type="button" class="btn btn-sm" id="ng-prev-edit">[✎ EDIT]</button>
-                <button type="button" class="btn btn-sm u-gold" style="border-color:var(--accent-gold);" id="ng-prev-sum">[✦ SUMMARY]</button>
-                <button type="button" class="btn btn-primary btn-sm" id="ng-prev-act">[✦ ACTIONS]</button>
+                <button type="button" class="btn btn-sm" id="ng-prev-edit">Edit</button>
+                <button type="button" class="btn btn-sm u-gold" style="border-color:var(--accent-gold);" id="ng-prev-sum">Summary</button>
+                <button type="button" class="btn btn-primary btn-sm" id="ng-prev-act">Actions</button>
             </div>
         `;
         previewCard.querySelector('#ng-prev-cat-sel').onchange = (e) => moveSingleNoteFromGraphDrop(n, e.target.value);
@@ -1234,23 +1234,23 @@ function ensureCentralNoteModalExists() {
                 <h2 class="u-m-0 u-border-0 u-p-0" id="ncm-title">Note</h2>
                 <div class="u-flex u-gap-2 u-ai-center">
                     <select id="ncm-parent-cat" class="form-control form-control-sm u-bold" style="width:180px;"></select>
-                    <button type="button" class="btn btn-sm" onclick="closeModals()">[ESC]</button>
+                    <button type="button" class="btn btn-sm" onclick="closeModals()">Cancel</button>
                 </div>
             </div>
             <div class="u-flex u-jc-between u-ai-center u-gap-2 u-wrap">
                 <div class="u-flex u-gap-2 u-wrap">
-                    <button type="button" id="ncm-btn-split" class="btn btn-sm u-gold" style="border-color:var(--accent-gold);">[✂ SPLIT AT CURSOR]</button>
-                    <button type="button" id="ncm-btn-summary" class="btn btn-sm">[✦ GENERATE SUMMARY]</button>
-                    <button type="button" id="ncm-btn-actions" class="btn btn-sm">[✦ GENERATE ACTIONS]</button>
+                    <button type="button" id="ncm-btn-split" class="btn btn-sm u-gold" style="border-color:var(--accent-gold);">Split at cursor</button>
+                    <button type="button" id="ncm-btn-summary" class="btn btn-sm">Generate summary</button>
+                    <button type="button" id="ncm-btn-actions" class="btn btn-sm">Generate actions</button>
                 </div>
                 <span class="u-fs-xs u-gold" id="ncm-status"></span>
             </div>
             <textarea id="ncm-textarea" class="note-inline-editor u-fs-sm" style="min-height:260px; line-height:1.55;" placeholder="Write note..."></textarea>
             <div class="u-flex u-jc-between u-ai-center u-mt-1">
-                <button type="button" id="ncm-btn-delete" class="btn btn-danger btn-sm" style="display:none;">[DELETE]</button>
+                <button type="button" id="ncm-btn-delete" class="btn btn-danger btn-sm" style="display:none;">Delete</button>
                 <div class="u-flex u-gap-2" style="margin-left:auto;">
                     <button type="button" class="btn" onclick="closeModals()">Cancel</button>
-                    <button type="button" id="ncm-btn-save" class="btn btn-primary">[SAVE // CTRL+ENTER]</button>
+                    <button type="button" id="ncm-btn-save" class="btn btn-primary">Save · Ctrl+Enter</button>
                 </div>
             </div>
         </div>
@@ -1341,13 +1341,13 @@ function openCentralNoteEditorModal(sourceCat, storageIdx) {
 
     btnSummary.onclick = async () => {
         if (!ta.value.trim() || typeof summarizeAndStructureNoteWithGemini !== 'function') return;
-        statusEl.textContent = '[◈ GENERATING SUMMARY...]';
+        statusEl.textContent = 'Writing the summary…';
         btnSummary.disabled = true;
         try {
             const rewritten = await summarizeAndStructureNoteWithGemini(ta.value.trim());
             if (rewritten) ta.value = rewritten;
-            statusEl.textContent = '[✓ STRUCTURED FOR PROMPT]';
-        } catch (err) { statusEl.textContent = `[ERROR] ${err.message}`; }
+            statusEl.textContent = 'Ready for a prompt';
+        } catch (err) { statusEl.textContent = `It did not work: ${err.message}`; }
         btnSummary.disabled = false;
     };
 
@@ -1412,13 +1412,13 @@ function openQuickNoteModal() {
 
     btnSummary.onclick = async () => {
         if (!ta.value.trim() || typeof summarizeAndStructureNoteWithGemini !== 'function') return;
-        statusEl.textContent = '[◈ GENERATING SUMMARY...]';
+        statusEl.textContent = 'Writing the summary…';
         btnSummary.disabled = true;
         try {
             const rewritten = await summarizeAndStructureNoteWithGemini(ta.value.trim());
             if (rewritten) ta.value = rewritten;
-            statusEl.textContent = '[✓ STRUCTURED FOR PROMPT]';
-        } catch (err) { statusEl.textContent = `[ERROR] ${err.message}`; }
+            statusEl.textContent = 'Ready for a prompt';
+        } catch (err) { statusEl.textContent = `It did not work: ${err.message}`; }
         btnSummary.disabled = false;
     };
 
@@ -1491,7 +1491,7 @@ async function triggerBatchSummaryGeneration() {
     if (!combinedText) return;
 
     const sumBtn = document.getElementById('btn-batch-summary');
-    if (sumBtn) { sumBtn.disabled = true; sumBtn.textContent = '[◈ SUMMARIZING...]'; }
+    if (sumBtn) { sumBtn.disabled = true; sumBtn.textContent = 'Summarising…'; }
 
     try {
         const structuredText = await summarizeAndStructureNoteWithGemini(combinedText);
@@ -1509,9 +1509,9 @@ async function triggerBatchSummaryGeneration() {
             </div>
             <textarea id="sum-drawer-textarea" class="note-inline-editor" style="min-height:140px;"></textarea>
             <div class="u-flex u-jc-end u-gap-2 u-wrap">
-                <button type="button" class="btn btn-sm" id="btn-sum-copy">[COPY FOR PROMPT]</button>
-                <button type="button" class="btn btn-sm" id="btn-sum-save-new">[SAVE AS NEW]</button>
-                <button type="button" class="btn btn-primary btn-sm" id="btn-sum-replace">[REPLACE ORIGINAL]</button>
+                <button type="button" class="btn btn-sm" id="btn-sum-copy">Copy for prompt</button>
+                <button type="button" class="btn btn-sm" id="btn-sum-save-new">Save as new</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-sum-replace">Replace original</button>
             </div>
         `;
         const ta = drawer.querySelector('#sum-drawer-textarea');
@@ -1552,7 +1552,7 @@ async function triggerBatchAiExtraction() {
     if (!combinedText) return;
 
     const batchBtn = document.getElementById('btn-batch-ai');
-    if (batchBtn) { batchBtn.disabled = true; batchBtn.textContent = '[◈ ANALYZING...]'; }
+    if (batchBtn) { batchBtn.disabled = true; batchBtn.textContent = 'Reading…'; }
 
     try {
         const extractedCmds = await extractActionsFromNoteWithGemini(combinedText);
@@ -1576,7 +1576,7 @@ function renderSharedAiStagingDrawer(drawerEl, commandsArray, keysToRemoveOnSubm
         topRow.style.cssText = 'display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-2);';
         topRow.innerHTML = `
             <span class="u-fs-xs u-main u-bold u-upper">Staging Actions (${localCmds.length})</span>
-            <button type="button" class="btn btn-sm" id="add-staged-cmd-btn">[+ ADD ACTION]</button>
+            <button type="button" class="btn btn-sm" id="add-staged-cmd-btn">+ Add action</button>
         `;
         drawerEl.appendChild(topRow);
 
@@ -1587,7 +1587,7 @@ function renderSharedAiStagingDrawer(drawerEl, commandsArray, keysToRemoveOnSubm
         };
 
         if (localCmds.length === 0) {
-            drawerEl.innerHTML += '<div class="empty-state u-py-1">[ NO ACTIONS DETECTED ]</div>';
+            drawerEl.innerHTML += '<div class="empty-state u-py-1">No actions detected</div>';
         } else {
             localCmds.forEach((cmdStr, idx) => {
                 const itemBox = document.createElement('div');
@@ -1596,7 +1596,7 @@ function renderSharedAiStagingDrawer(drawerEl, commandsArray, keysToRemoveOnSubm
                 line.style.cssText = 'display:flex; align-items:center; gap:var(--space-2);';
                 const badge = document.createElement('span');
                 badge.style.cssText = 'font-size:var(--font-xs); color:var(--text-dim); font-weight:bold;';
-                badge.textContent = `[${idx + 1}]`;
+                badge.textContent = `${idx + 1}`;
                 const inp = document.createElement('input');
                 inp.type = 'text';
                 inp.className = 'staging-cmd-input';
@@ -1622,13 +1622,13 @@ function renderSharedAiStagingDrawer(drawerEl, commandsArray, keysToRemoveOnSubm
         const btnCancel = document.createElement('button');
         btnCancel.type = 'button';
         btnCancel.className = 'btn btn-sm';
-        btnCancel.textContent = '[CANCEL]';
+        btnCancel.textContent = 'Cancel';
         btnCancel.onclick = closeBatchAiDrawer;
         const btnSubmit = document.createElement('button');
         btnSubmit.type = 'button';
         btnSubmit.className = 'btn btn-primary btn-sm';
         btnSubmit.disabled = localCmds.length === 0;
-        btnSubmit.textContent = `[SUBMIT & DELETE NOTE]`;
+        btnSubmit.textContent = 'Submit and delete the note';
         btnSubmit.onclick = () => {
             let count = 0;
             localCmds.forEach(cmd => {
@@ -1677,7 +1677,7 @@ function renderNotesManager() {
         } else {
             const sysBadge = document.createElement('span');
             sysBadge.style.cssText = 'font-size:var(--font-2xs); color:var(--text-dim);';
-            sysBadge.textContent = '[SYS]';
+            sysBadge.textContent = 'System';
             actions.appendChild(sysBadge);
         }
 

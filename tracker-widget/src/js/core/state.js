@@ -99,11 +99,11 @@ const DEFAULT_UNI_DATA = {
 };
 
 const DAY_PHASES = [
-    { id: 'early_am', label: 'EARLY MORNING',   short: 'EARLY AM', start: '06:30', end: '09:30', startDec: 6.5,  endDec: 9.5 },
-    { id: 'late_am',  label: 'LATE MORNING',    short: 'LATE AM',  start: '09:30', end: '13:00', startDec: 9.5,  endDec: 13.0 },
-    { id: 'early_pm', label: 'EARLY AFTERNOON', short: 'EARLY PM', start: '13:00', end: '16:30', startDec: 13.0, endDec: 16.5 },
-    { id: 'late_pm',  label: 'LATE AFTERNOON',  short: 'LATE PM',  start: '16:30', end: '20:00', startDec: 16.5, endDec: 20.0 },
-    { id: 'evening',  label: 'EVENING',         short: 'EVENING',  start: '20:00', end: '24:00', startDec: 20.0, endDec: 24.0 }
+    { id: 'early_am', label: 'Early morning',   short: 'Early AM', start: '06:30', end: '09:30', startDec: 6.5,  endDec: 9.5 },
+    { id: 'late_am',  label: 'Late morning',    short: 'Late AM',  start: '09:30', end: '13:00', startDec: 9.5,  endDec: 13.0 },
+    { id: 'early_pm', label: 'Early afternoon', short: 'Early PM', start: '13:00', end: '16:30', startDec: 13.0, endDec: 16.5 },
+    { id: 'late_pm',  label: 'Late afternoon',  short: 'Late PM',  start: '16:30', end: '20:00', startDec: 16.5, endDec: 20.0 },
+    { id: 'evening',  label: 'Evening',         short: 'Evening',  start: '20:00', end: '24:00', startDec: 20.0, endDec: 24.0 }
 ];
 
 const DEFAULT_ROUTINES_DATA = [

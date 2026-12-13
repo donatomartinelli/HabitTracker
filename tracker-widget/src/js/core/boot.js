@@ -29,6 +29,7 @@
         'js/core/keyguard.js',
         'js/core/state.js',
         'js/core/prefs.js',
+        'js/core/glass.js',
         'js/core/motion.js',
         'js/core/sync-merge.js',
         'js/core/cloud-sync.js',
@@ -68,6 +69,7 @@
         'js/modules/math.js',
         'js/modules/links.js',
         'js/modules/reading.js',
+        'js/modules/next.js',
         'js/modules/today.js',
         'js/modules/review.js',
         'js/core/iphone-bridge.js',
@@ -75,11 +77,13 @@
         'js/ai/terminal-ui.js',
         'js/ai/palette.js',
         'js/core/mobile-touch.js',
+        'js/core/usage.js',
         'js/core/navigator.js',
         'js/core/settings-page.js',
         'js/core/help.js',
         'js/core/onboarding.js',
-        'js/core/feedback.js'
+        'js/core/feedback.js',
+        'js/core/updates.js'
     ];
     window.CORTEX_APP_SCRIPTS = APP_SCRIPTS;
 

@@ -29,7 +29,7 @@ export function makeSandbox({ now = '2026-12-05T10:00:00', store = {}, extra = {
         addEventListener: (t, f) => { (listeners['doc:' + t] = listeners['doc:' + t] || []).push(f); },
         dispatchEvent: (e) => { (listeners['doc:' + e.type] || []).forEach(f => f(e)); return true; },
         createElement: () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {} }, appendChild() {}, querySelector: el, querySelectorAll: () => [] }),
-        activeElement: null, visibilityState: 'visible', hasFocus: () => true, body: { classList: { add() {}, remove() {}, toggle() {} } }
+        activeElement: null, visibilityState: 'visible', hasFocus: () => true, body: { classList: { add() {}, remove() {}, toggle() {}, contains: () => false } }
     };
     const ctx = Object.assign({
         console, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},

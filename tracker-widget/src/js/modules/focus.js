@@ -288,7 +288,7 @@ function quickStartTaskFocus(templateId, opts = {}) {
     isFullscreenFocusOpen = false;
     startCurrentPlaylistPhase();
     if (typeof showToast === 'function') {
-        showToast(`[FOCUS INLINE] Started ${mins}m: ${t.title} [${t.category}]`);
+        showToast(`[FOCUS] ${t.title}, ${mins} min`);
     }
     return true;
 }
@@ -463,8 +463,8 @@ function renderAvailableTasksForFocus() {
     free.className = 'focus-free-row';
     free.innerHTML = `
         <input type="text" class="form-control form-control-sm" id="focus-free-title" placeholder="What are you focusing on? (optional)" maxlength="60">
-        <button type="button" class="btn btn-sm" data-mins="25">[+ 25 MIN]</button>
-        <button type="button" class="btn btn-sm" data-mins="50">[+ 50 MIN]</button>`;
+        <button type="button" class="btn btn-sm" data-mins="25">+ 25 min</button>
+        <button type="button" class="btn btn-sm" data-mins="50">+ 50 min</button>`;
     free.querySelectorAll('[data-mins]').forEach(b => b.addEventListener('click', () => {
         const title = (free.querySelector('#focus-free-title').value || '').trim() || 'Deep work';
         const last = focusDraft[focusDraft.length - 1];
@@ -486,7 +486,7 @@ function renderAvailableTasksForFocus() {
     for (let cat in cats) {
         if (cats[cat].some(d => d.remaining > 0)) {
             const catTitle = document.createElement('div');
-            catTitle.style.cssText = "width: 100%; font-size: var(--font-xs); color: var(--text-dim); font-weight: bold; margin-top: 8px; margin-bottom: 4px; text-transform: uppercase; border-bottom: 1px dotted #333;";
+            catTitle.style.cssText = "width: 100%; font-size: var(--font-xs); color: var(--text-dim); font-weight: bold; margin-top: 8px; margin-bottom: 4px; border-bottom: 1px dotted #333;";
             catTitle.textContent = cat;
             container.appendChild(catTitle);
 
@@ -496,7 +496,7 @@ function renderAvailableTasksForFocus() {
                     chip.className = 'playlist-task-chip';
                     chip.innerHTML = data.left !== undefined
                         ? `+ ${escapeHtml(data.task.title)} <span class="u-ml-2" style="opacity:0.6;">${data.mins}m · ${CortexStudy.fmtDur(data.left)} left</span>`
-                        : `+ ${escapeHtml(data.task.title)} <span class="u-ml-2" style="opacity:0.6;">(${data.mins}m) [${data.remaining}]</span>`;
+                        : `+ ${escapeHtml(data.task.title)} <span class="u-ml-2" style="opacity:0.6;">${data.mins}m · ${data.remaining} left</span>`;
                     if (data.left !== undefined) chip.style.borderLeft = `3px solid ${data.task.color || '#fff'}`;
                     chip.onclick = () => addTaskToPlaylist(data.task, data.mins);
                     container.appendChild(chip);
@@ -537,7 +537,7 @@ function renderFocusPlaylist() {
     container.innerHTML = '';
 
     if (focusDraft.length === 0) {
-        container.innerHTML = '<div class="empty-state u-tc" style="margin-top:var(--space-5);">[ SELECT A TASK ABOVE TO BUILD PLAYLIST ]</div>';
+        container.innerHTML = '<div class="empty-state u-tc" style="margin-top:var(--space-5);">Select a task above to build playlist</div>';
         document.getElementById('btn-start-playlist').disabled = true;
         return;
     }
@@ -560,8 +560,8 @@ function renderFocusPlaylist() {
                     </div>
                     <div class="u-flex u-gap-2 u-ai-center">
                         <input type="number" class="form-control form-control-sm no-spinners u-tc" style="width:48px;" value="${item.duration}" onchange="updatePlaylistDuration(${index}, this.value)"> 
-                        <span class="u-fs-xs u-dim">MIN</span>
-                        <button type="button" class="btn btn-sm" onclick="splitPlaylistTask(${index})">SPLIT</button>
+                        <span class="u-fs-xs u-dim">Min</span>
+                        <button type="button" class="btn btn-sm" onclick="splitPlaylistTask(${index})">Split</button>
                         <button type="button" class="icon-btn delete" onclick="removePlaylistIndex(${index})">×</button>
                     </div>
                 </div>
@@ -569,9 +569,9 @@ function renderFocusPlaylist() {
         } else if (item.type === 'break') {
             container.innerHTML += `
                 <div class="playlist-break">
-                    <span class="u-fs-xs u-dim">BREAK ${span(item.duration)}</span>
+                    <span class="u-fs-xs u-dim">Break ${span(item.duration)}</span>
                     <input type="number" class="form-control form-control-sm no-spinners u-tc" style="width:48px;" value="${item.duration}" onchange="updatePlaylistDuration(${index}, this.value)">
-                    <span class="u-fs-xs u-dim">MIN</span>
+                    <span class="u-fs-xs u-dim">Min</span>
                     <button type="button" class="icon-btn delete" onclick="removePlaylistIndex(${index})">×</button>
                 </div>
             `;
@@ -586,18 +586,18 @@ function renderLiveFocusQueue() {
     if (focusPlaylist.length <= 1) {
         const single = focusPlaylist[0];
         queueEl.innerHTML = single
-            ? `<div class="u-fs-xs u-dim u-tc">ACTIVE TASK // <strong class="u-main">${escapeHtml(single.title)} (${single.duration}m)</strong>${single.id && !single.isPartial ? ' — checked off when the timer ends' : ''}</div>`
+            ? `<div class="u-fs-xs u-dim u-tc">Active task ·  <strong class="u-main">${escapeHtml(single.title)} (${single.duration}m)</strong>${single.id && !single.isPartial ? ' — checked off when the timer ends' : ''}</div>`
             : '';
         return;
     }
 
-    let html = `<div class="sub-column-header u-mb-2">PLAYLIST QUEUE (${currentPlaylistIndex + 1}/${focusPlaylist.length})</div><div class="u-flex u-col u-gap-1 u-scroll-y" style="max-height:140px;">`;
+    let html = `<div class="sub-column-header u-mb-2">Playlist queue (${currentPlaylistIndex + 1}/${focusPlaylist.length})</div><div class="u-flex u-col u-gap-1 u-scroll-y" style="max-height:140px;">`;
 
     focusPlaylist.forEach((step, idx) => {
         const isCurrent = idx === currentPlaylistIndex;
         const isDone = idx < currentPlaylistIndex;
-        const label = step.type === 'break' ? 'BREAK TIME' : `${step.title} [${step.category || ''}]`;
-        const statusTag = isDone ? '[DONE]' : (isCurrent ? '[▶ NOW]' : `[#${idx + 1}]`);
+        const label = step.type === 'break' ? 'Break' : focusTitleWithSubject(step);
+        const statusTag = isDone ? 'Done' : (isCurrent ? 'Now' : String(idx + 1));
 
         html += `
             <div style="display:flex; justify-content:space-between; align-items:center; padding:var(--space-1) var(--space-3); font-size:var(--font-xs); border:1px solid ${isCurrent ? 'var(--text-main)' : 'var(--border-color)'}; background:${isCurrent ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.015)'}; opacity:${isDone ? '0.4' : '1'};">
@@ -686,7 +686,7 @@ function syncFocusViewState() {
     const btnWidgetMode = document.getElementById('btn-widget-mode');
 
     if (btnWidgetMode) {
-        btnWidgetMode.textContent = '[_ MINIMIZE]';
+        btnWidgetMode.textContent = 'Minimise';
     }
 
     const showStrip = isActive && !isFocusTimerShownElsewhere();
@@ -768,12 +768,18 @@ function startCurrentPlaylistPhase(opts = {}) {
     publishFocusSession();
 }
 
+// The subject in front of the title, unless the title already says it
+function focusTitleWithSubject(p) {
+    const subject = p.category || '', title = p.title || '';
+    return subject && !title.toLowerCase().includes(subject.toLowerCase()) ? `${subject} · ${title}` : title;
+}
+
 // Titles, colours and buttons of the current phase (header strip + full screen)
 function renderFocusPhaseChrome(phase, opts = {}) {
     const pauseBtnFull = document.getElementById('btn-pomodoro-pause');
     if (pauseBtnFull) pauseBtnFull.innerText = isPomodoroPaused ? 'Resume' : 'Pause';
     const pauseBtnHdr = document.getElementById('btn-header-focus-pause');
-    if (pauseBtnHdr) pauseBtnHdr.textContent = isPomodoroPaused ? '[RESUME]' : '[PAUSE]';
+    if (pauseBtnHdr) pauseBtnHdr.textContent = isPomodoroPaused ? 'Resume' : 'Pause';
 
     const activeColor = phase.type === 'task' ? (phase.color || '#ffffff') : '#888888';
 
@@ -781,11 +787,10 @@ function renderFocusPhaseChrome(phase, opts = {}) {
     const titleEl = document.getElementById('pomodoro-task-title');
     const circle = document.getElementById('pomodoro-circle');
     if (phase.type === 'task') {
-        const catPrefix = phase.category ? `[${phase.category}] ` : '';
-        if (titleEl) titleEl.innerText = `${catPrefix}${phase.title}`;
+        if (titleEl) titleEl.innerText = focusTitleWithSubject(phase);
         if (circle) circle.setAttribute('stroke', activeColor);
     } else {
-        if (titleEl) titleEl.innerText = 'BREAK TIME';
+        if (titleEl) titleEl.innerText = 'Break';
         if (circle) circle.setAttribute('stroke', '#666666');
     }
 
@@ -800,7 +805,7 @@ function renderFocusPhaseChrome(phase, opts = {}) {
         hdrPill.classList.toggle('is-paused', isPomodoroPaused);
     }
     if (hdrTitle) {
-        hdrTitle.textContent = phase.type === 'task' ? phase.title + (phase.phaseLabel ? ` · ${phase.phaseLabel}` : '') : 'BREAK';
+        hdrTitle.textContent = phase.type === 'task' ? phase.title + (phase.phaseLabel ? ` · ${phase.phaseLabel}` : '') : 'Break';
     }
     if (hdrIcon) {
         hdrIcon.innerHTML = focusStateIcon(isPomodoroPaused);
@@ -889,7 +894,7 @@ function togglePomodoroPause() {
     if (pauseBtnFull) pauseBtnFull.innerText = isPomodoroPaused ? 'Resume' : 'Pause';
 
     const pauseBtnHdr = document.getElementById('btn-header-focus-pause');
-    if (pauseBtnHdr) pauseBtnHdr.textContent = isPomodoroPaused ? '[RESUME]' : '[PAUSE]';
+    if (pauseBtnHdr) pauseBtnHdr.textContent = isPomodoroPaused ? 'Resume' : 'Pause';
 
     const hdrPill = document.getElementById('header-focus-pill');
     if (hdrPill) hdrPill.classList.toggle('is-paused', isPomodoroPaused);

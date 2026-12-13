@@ -28,11 +28,13 @@
             intro: 'Cortex keeps your day, study, money and health in one place, on all your devices. Anything can be done three ways: click it, type it, or say it.',
             groups: [
                 G('How it is organised', [
-                    R('Sections', 'The rail on the left (the bar at the bottom on the phone): Today, Plan, Notes, Study, Money, Health. {Alt+1}, {Alt+2}… jump to them.'),
-                    R('Tabs and panes', 'Each section has tabs (Plan → Day, Week, Calendar). A tab can hold several panes: Edit ({E}) adds, moves and resizes them.'),
-                    R('Tiles', 'A free board: any modules side by side, saved as named views that appear in the rail. {Alt+0} opens it, {V} picks the modules.'),
-                    R('Modules', 'Switch off what you do not use (Modules in the rail, or Settings → Modules). Nothing is deleted: switched on again, it is all there.'),
-                    R('The header', '☁ sync now · ⚙ settings · ◐ glass window, – and × (desktop app). The command bar sits in the middle.'),
+                    R('Sections', 'Today, Plan, Notes, Study, Money, Health: the menu on the left, or the glass dock at the bottom (always on the phone; on a computer, Settings → Appearance → Menus). {Alt+1}, {Alt+2}… jump to them.'),
+                    R('Tabs', 'One row for each section (Plan → Day, Week, Calendar). When a tab has more than one view, the menu next to the row holds them.'),
+                    R('Arrange', 'Put other modules next to the one you are looking at, move them and resize them: Arrange at the top right, or {E}. On Today it moves the cards.'),
+                    R('Tiles', 'A free board: any modules side by side, saved as named views that appear in the menu. {Alt+0} opens it, {V} picks the modules.'),
+                    R('Modules', 'Switch off what you do not use (Modules in the menu, or Settings → Modules). Nothing is deleted: switched on again, it is all there.'),
+                    R('It adapts to you', 'Under the sections, Usually now shows what you open at this time of day. A section you have not opened for three weeks folds under Less used: open it once and it is back. On the phone, the dock keeps the three sections you use most; you can also choose them yourself in Settings → Appearance. The order never changes; the counts stay on this device. Settings → Modules switches it off.'),
+                    R('The header', 'Sync (it says how it stands; click to sync now), settings, and in the desktop app the glass window, – and ×. The command bar sits in the middle.'),
                     R('The focus strip', 'While a timer runs, a strip under the header: Resume, Skip, Full (full screen), Stop, and a progress line.')
                 ]),
                 G('Doing things', [
@@ -174,10 +176,10 @@
                     R('{Ctrl+K} · {Ctrl+Space}', 'Command bar.'),
                     R('{?}', 'This help.'),
                     R('{,}', 'Settings.'),
-                    R('{Alt+1} … {Alt+6}', 'The sections, in the order of the rail.'),
+                    R('{Alt+1} … {Alt+6}', 'The sections, in the order of the menu.'),
                     R('{Alt+0}', 'Tiles.'),
                     R('{V}', 'Quick switcher: open modules, alone or side by side.'),
-                    R('{E}', 'Edit the layout of the tab (or of the tiles).'),
+                    R('{E}', 'Arrange the page: the cards on Today, the panels everywhere else.'),
                     R('{S}', 'Swap the first two tiles.'),
                     R('{N} · {Alt+N}', 'Quick note ({Alt+N} works even while you write).'),
                     R('{←} {→}', 'Previous and next day.'),
@@ -208,19 +210,21 @@
         },
         {
             id: 'today', title: 'Today',
-            intro: 'The home screen. On a computer the timeline of the day sits on the right; on the phone everything follows in one column.',
+            intro: 'The home screen: at the top, what to do now; below, the cards you choose, in two columns on a computer and in one on the phone.',
             groups: [
                 G('Overview', [
+                    R('What to do now', 'How long you are free and what fits: the subject with the closest exam, as long as the time allows. One button starts it; Something else shows the others. While a timer runs it has its buttons (Resume, Skip, Full screen, Stop); the time is hidden and a small animation moves in its place, a tap on it shows the time for 3 seconds.'),
+                    R('The strip', 'Under it, the whole day on one line: what is planned, what is free, where you are.'),
                     R('Week priorities', 'The three things you picked in the weekly review.'),
-                    R('Now / up next', 'What you are focusing on, or what comes next, with its buttons (Start study, Resume, Skip, Full screen, Stop). The time is hidden: a small animation moves in its place, a tap on it shows the time for 3 seconds.'),
                     R('Study windows', 'Where and when you study today, with the plan of sessions and breaks.'),
                     R('Coming up', 'Gym, exams and bills that are close; “last night?” for your reading.'),
                     R('Tasks', 'Everything active today: tick boxes, ▶ starts the timer on a task.'),
                     R('Meals', 'What to eat and when, with the calories eaten.'),
                     R('Routines', 'Your checklists (morning, evening…), collapsible.'),
                     R('Numbers', 'Streak, focus hours and money free to spend.'),
-                    R('Timeline', 'The day hour by hour: fixed tasks, study sessions, events. Meals keep to their own card.')
-                ], 'Which cards show, and in which order: Settings → Today.'),
+                    R('The day', 'Hour by hour: fixed tasks, study sessions, events, and what would fit in the gaps. What has passed folds under Earlier. Meals keep to their own card.'),
+                    R('Arrange this page', 'At the bottom of Today, or {E}: drag the cards up, down or to the other column, hide them, bring them back.')
+                ], 'Which cards show, in which order and column, the big clock and the strip: Settings → Today.'),
                 G('Tasks', [
                     R('The list', 'Every task of the selected day by category, with its progress; {←} {→} change day.'),
                     R('⚙', 'Categories, day phases, routines, medicines and their stock.')
@@ -412,8 +416,8 @@
             intro: 'One Cortex on the computer, the phone and the browser.',
             groups: [
                 G('Sync', [
-                    R('Account', 'Sign in with your email, no password: Account in the rail.'),
-                    R('Instant', 'A change reaches your other open devices in a second or two; ☁ syncs now. Offline, changes wait on the device.'),
+                    R('Account', 'Sign in with your email, no password: Account in the menu.'),
+                    R('Instant', 'A change reaches your other open devices in a second or two; the sync button in the header does it now. Offline, changes wait on the device.'),
                     R('Conflicts', 'When two devices changed the same thing, the newest wins and the other is kept: Settings → Account & sync → Saved conflicts.'),
                     R('Your devices', 'Where you use Cortex and which are open now; rename them in Settings → Appearance.'),
                     R('Each device its own', 'Theme, colours, font, layout, background, glass, HUD and reminders are set per device; your data is the same everywhere.'),
@@ -422,29 +426,30 @@
                 G('Desktop app', [
                     R('HUD', '{H}: the window shrinks into a small one on top of the others (again: back to the whole app), with search and the cards you choose (Timer / up next, Timeline, Study windows, Tasks, Meals, Routines, Next exam: Settings → HUD); Compact keeps only the timer and search.'),
                     R('Ghost HUD', '{Alt+Shift+G}: only the timer, see-through, clicks go through it.'),
-                    R('Glass', '{T} or ◐: the desktop shows through the window; tint and blur in Settings → Appearance.'),
-                    R('Notifications', 'Windows notifications for the reminders, without sound.')
+                    R('Glass', '{T} or Glass in the header: the desktop shows through the window; tint and blur in Settings → Appearance.'),
+                    R('Notifications', 'Windows notifications for the reminders, without sound.'),
+                    R('Updates', 'The app follows the site by itself: what is new is downloaded in the background and opens with Reload, or the next time you open Cortex. Your data is not touched. Settings → About says which version you have.')
                 ])
             ]
         },
         {
             id: 'settings', title: 'Settings',
-            intro: '⚙ in the header, {,}, or `settings`. What each section holds:',
+            intro: 'Settings in the header, {,}, or `settings`. What each section holds:',
             groups: [
                 G('Sections', [
-                    R('General', 'Start screen, day hours (top and bottom of every timeline), tile layouts and saved views, this help.'),
-                    R('Appearance', 'Your devices; theme (Terminal, Amber, Phosphor, Ice, Graphite, Glass); glass window, blur and tint (desktop); accent colour; night red filter; font; content width; density.'),
-                    R('Today', 'Which cards Today shows, and their order.'),
+                    R('General', 'Start screen, day hours (top and bottom of every timeline), your own pages and saved views, this help.'),
+                    R('Appearance', 'Your devices; theme (Terminal, Amber, Phosphor, Ice, Graphite, Glass); cards and menus of liquid glass, frosted or solid, how clear, and their corners; the menu on the left or the dock, and what it holds; glass window, blur and tint (desktop); accent colour; course colours quiet, full or none; night red filter; font; content width; density.'),
+                    R('Today', 'The big clock, the strip of the day, which cards Today shows, their order and their column.'),
                     R('Focus & study', 'Focus mode: the animation, when to show the time, the background in full screen. How study windows plan, what Cortex learned (Forget), places and timetables, tasks and routines, reminders and notifications.'),
                     R('HUD', 'Compact, the shortcuts from any app (desktop), the HUD’s cards and their order.'),
-                    R('Background', 'What moves behind the app (this device only): a vector field, with its particles, colours and how the cursor stirs it, or a lattice, a real function on the integers drawn as a moving 3D surface. Changing one turns it slowly into the next; Change every… walks through them. Frosted cards blur what is behind them, and ask more of the computer.'),
-                    R('Modules', 'Switch modules on or off; Today is always on.'),
+                    R('Background', 'What moves behind the app (this device only), around the cards or through them: a vector field, with its particles, colours and how the cursor stirs it, or a lattice, a real function on the integers drawn as a moving 3D surface. Changing one turns it slowly into the next; Change every… walks through them. What the cards let through is in Appearance.'),
+                    R('Modules', 'What you use: how often you open each module, and whether Cortex adapts to it. Switch modules on or off; Today is always on.'),
                     R('Account & sync', 'Sign in, sync now, saved conflicts, your devices, calendars (Apple, Google, Outlook), sync through a GitHub Gist.'),
                     R('iPhone', 'Alarm, Reminders and Notes through Apple Shortcuts: switch, link, test and guide.'),
                     R('Data', 'Export everything, restore from a backup, export notes as Markdown, storage on this device.'),
                     R('Commands', 'Your own commands: one word that runs several. The Gemini key, for sentences the bar does not understand and for the summary of a note.'),
                     R('Labs', 'The calendar and bank email bridge.'),
-                    R('About', 'Send feedback, privacy.')
+                    R('About', 'The version you have and its updates (desktop app), send feedback, privacy.')
                 ])
             ]
         },

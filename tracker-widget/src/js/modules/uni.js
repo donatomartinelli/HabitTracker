@@ -69,28 +69,9 @@ function calculateUniStats() {
     };
 }
 
+// The same count Today shows (js/modules/links.js): timer or ticked boxes, whichever is more, day by day
 function getExamStudiedHours(examId, examName) {
-    let totalMins = 0;
-    const catClean = (examName || '').trim().toLowerCase();
-
-    for (let dateStr in logs) {
-        const dayLog = logs[dateStr] || {};
-        for (let tId in dayLog) {
-            const t = templates.find(x => x.id === tId);
-            if (!t) continue;
-            const matchesExam = (t.uniExamId && t.uniExamId === examId) || (t.category && t.category.trim().toLowerCase() === catClean);
-            if (!matchesExam) continue;
-
-            const checkedCount = (dayLog[tId] || []).filter(Boolean).length;
-            if (checkedCount <= 0) continue;
-
-            const minsPerInst = typeof getTaskDurationMinutes === 'function'
-                ? getTaskDurationMinutes(t, dateStr)
-                : (t.timerMinutes || 30);
-            totalMins += checkedCount * minsPerInst;
-        }
-    }
-    return totalMins / 60;
+    return window.CortexLinks ? CortexLinks.studiedMinutesFor(examName, null, null, examId) / 60 : 0;
 }
 
 // ============================================================================
@@ -489,11 +470,11 @@ function renderUniAtomRoadmap(customContainer = null) {
     wrap.innerHTML = `
         <div class="section-header-row u-mb-0 u-noshrink">
             <div>
-                <span class="section-label">Uni Roadmap</span>
-                <span class="u-fs-xs u-dim u-ml-2">// ${courses.length} COURSES</span>
+                <span class="section-label">Roadmap</span>
+                <span class="u-fs-xs u-dim u-ml-2">${courses.length} courses</span>
             </div>
             <div class="u-flex u-gap-2">
-                <button type="button" class="btn btn-sm" onclick="toggleRoadmapView()">[VIEW: ${roadmapViewMode.toUpperCase()}]</button>
+                <button type="button" class="btn btn-sm" onclick="toggleRoadmapView()">${roadmapViewMode === 'grid' ? 'Show as a list' : 'Show as cards'}</button>
                 <button type="button" class="btn btn-sm ${showRoadmapAddForm ? 'btn-primary' : ''}" id="btn-toggle-roadmap-add">+</button>
             </div>
         </div>
@@ -503,7 +484,7 @@ function renderUniAtomRoadmap(customContainer = null) {
             <input type="number" id="uni-new-course-cfu" class="form-control form-control-sm no-spinners u-tc" style="width:60px;" placeholder="CFU" value="9" min="1" max="30">
             <input type="number" id="uni-new-course-year" class="form-control form-control-sm no-spinners u-tc" style="width:55px;" placeholder="Yr" value="1" min="1" max="6">
             <input class="u-pointer" type="color" id="uni-new-course-color" value="#ffffff" style="width:30px; height:27px; background:transparent; border:1px solid var(--border-color);">
-            <button type="button" id="btn-add-uni-course" class="btn btn-primary btn-sm">[SAVE]</button>
+            <button type="button" id="btn-add-uni-course" class="btn btn-primary btn-sm">Save</button>
         </div>
 
         <div class="u-col u-gap-2" id="uni-remaining-list" style="display:flex;"></div>
@@ -529,7 +510,7 @@ function renderUniAtomRoadmap(customContainer = null) {
 
     const listEl = wrap.querySelector('#uni-remaining-list');
     if (courses.length === 0) {
-        listEl.innerHTML = '<div class="empty-state">[ NO COURSES IN ROADMAP ]</div>';
+        listEl.innerHTML = '<div class="empty-state">No courses in roadmap</div>';
     } else {
         const groupedByYear = {};
         courses.forEach(c => {
@@ -542,7 +523,7 @@ function renderUniAtomRoadmap(customContainer = null) {
             const yearHeader = document.createElement('div');
             yearHeader.className = 'sub-column-header';
             yearHeader.style.marginTop = '10px';
-            yearHeader.textContent = `ANNO ACCADEMICO ${year}`;
+            yearHeader.textContent = `Year ${year}`;
             listEl.appendChild(yearHeader);
 
             const yearGrid = document.createElement('div');
@@ -612,8 +593,8 @@ function renderUniAtomRoadmap(customContainer = null) {
                                 <input type="color" class="edit-color u-pointer" value="${course.color || '#ffffff'}" style="width:30px; height:27px; background:transparent; border:1px solid var(--border-color);">
                             </div>
                             <div class="u-flex u-jc-end u-gap-2" style="margin-top:auto;">
-                                <button type="button" class="btn btn-sm btn-cancel-edit">[ESC]</button>
-                                <button type="button" class="btn btn-primary btn-sm btn-save-edit">[SAVE]</button>
+                                <button type="button" class="btn btn-sm btn-cancel-edit">Cancel</button>
+                                <button type="button" class="btn btn-primary btn-sm btn-save-edit">Save</button>
                             </div>
                         </div>
                     `;
@@ -655,7 +636,7 @@ function renderUniAtomLectures() {
             <div class="section-header-row u-mb-0 u-noshrink">
                 <div>
                     <span class="section-label">Uni Lectures</span>
-                    <span class="u-fs-xs u-dim u-ml-2">// CALENDAR EVENTS</span>
+                    <span class="u-fs-xs u-dim u-ml-2">Calendar events</span>
                 </div>
             </div>
             <div class="u-col u-gap-3" id="uni-lectures-body" style="display:flex;"></div>
@@ -664,7 +645,7 @@ function renderUniAtomLectures() {
 
     const body = root.querySelector('#uni-lectures-body');
     if (courses.length === 0) {
-        body.innerHTML = '<div class="empty-state">[ NO COURSES IN ROADMAP ]</div>';
+        body.innerHTML = '<div class="empty-state">No courses in roadmap</div>';
         return;
     }
 
@@ -694,7 +675,7 @@ function renderUniAtomLectures() {
                 <div class="new-lec-days u-flex u-gap-2 u-fs-xs">
                     ${dayVals.map((v, i) => `<label class="u-pointer"><input type="checkbox" value="${v}"> ${dayLabels[i]}</label>`).join('')}
                 </div>
-                <button type="button" class="btn btn-sm btn-add-lec-slot" style="margin-left:auto;">[+ SLOT]</button>
+                <button type="button" class="btn btn-sm btn-add-lec-slot" style="margin-left:auto;">+ Slot</button>
             </div>
         `;
 
@@ -716,13 +697,13 @@ function renderUniAtomLectures() {
 
         const slotsList = box.querySelector('.lec-slots-list');
         if (course.lectures.length === 0) {
-            slotsList.innerHTML = '<div class="empty-state" style="padding:2px 0;">[ NONE ]</div>';
+            slotsList.innerHTML = '<div class="empty-state" style="padding:2px 0;">None</div>';
         } else {
             course.lectures.forEach((slot, sIdx) => {
                 const dayNamesStr = (slot.days || []).map(d => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]).join(', ');
                 const sRow = document.createElement('div');
                 sRow.style.cssText = 'display:flex; justify-content:space-between; align-items:center; font-size:var(--font-xs); padding:var(--space-1) var(--space-2); background:rgba(255,255,255,0.03); border:1px solid var(--border-color);';
-                sRow.innerHTML = `<span><strong>${escapeHtml(dayNamesStr)}</strong> // ${escapeHtml(slot.start)} – ${escapeHtml(slot.end)}</span>`;
+                sRow.innerHTML = `<span><strong>${escapeHtml(dayNamesStr)}</strong> ${escapeHtml(slot.start)} – ${escapeHtml(slot.end)}</span>`;
                 const delBtn = document.createElement('button');
                 delBtn.className = 'icon-btn delete';
                 delBtn.textContent = '×';
@@ -769,7 +750,7 @@ function renderUniAtomAppeals() {
             <div class="section-header-row u-mb-0 u-noshrink">
                 <div>
                     <span class="section-label">Appeals &amp; Taxes</span>
-                    <span class="u-fs-xs u-dim u-ml-2">// ${appealsCount} APPEALS · ${unpaidTaxes} UNPAID</span>
+                    <span class="u-fs-xs u-dim u-ml-2">${appealsCount} appeals · ${unpaidTaxes} unpaid</span>
                 </div>
             </div>
 
@@ -831,11 +812,11 @@ function renderUniAtomAppeals() {
     const sortedAppeals = [...(uniData.appeals || [])].sort((a, b) => a.date.localeCompare(b.date));
 
     if (sortedAppeals.length === 0) {
-        appListEl.innerHTML = '<div class="empty-state u-py-1">[ NONE ]</div>';
+        appListEl.innerHTML = '<div class="empty-state u-py-1">None</div>';
     } else {
         sortedAppeals.forEach(app => {
             const diffDays = Math.ceil((parseLocalDate(app.date) - parseLocalDate(todayStr)) / (1000 * 60 * 60 * 24));
-            const cdLabel = diffDays === 0 ? 'TODAY' : (diffDays > 0 ? `${diffDays}D` : `${Math.abs(diffDays)}D AGO`);
+            const cdLabel = diffDays === 0 ? 'today' : (diffDays > 0 ? `in ${diffDays} days` : `${Math.abs(diffDays)} days ago`);
 
             const row = document.createElement('div');
             row.className = 'm-item-row';
@@ -849,7 +830,7 @@ function renderUniAtomAppeals() {
                     <div class="m-sub">${escapeHtml(EXAM_TEST_KINDS[app.kind] || app.session || 'Exam')} · ${escapeHtml(app.date)} · ${escapeHtml(app.time || '09:00')}</div>
                 </div>
                 <div class="u-flex u-ai-center u-gap-2">
-                    <span style="font-size:var(--font-xs); font-weight:bold; color:${diffDays <= 7 && diffDays >= 0 ? 'var(--accent-red)' : 'var(--accent-gold)'};">[${cdLabel}]</span>
+                    <span style="font-size:var(--font-xs); font-weight:bold; color:${diffDays <= 7 && diffDays >= 0 ? 'var(--accent-red)' : 'var(--accent-gold)'};">${cdLabel}</span>
                 </div>
             `;
             const delBtn = document.createElement('button');
@@ -865,13 +846,13 @@ function renderUniAtomAppeals() {
     const sortedTaxes = [...(uniData.taxes || [])].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
     if (sortedTaxes.length === 0) {
-        taxListEl.innerHTML = '<div class="empty-state u-py-1">[ NONE ]</div>';
+        taxListEl.innerHTML = '<div class="empty-state u-py-1">None</div>';
     } else {
         sortedTaxes.forEach(tax => {
             const diffDays = Math.ceil((parseLocalDate(tax.dueDate) - parseLocalDate(todayStr)) / (1000 * 60 * 60 * 24));
             const statusBadge = tax.paid
-                ? '<span class="u-green u-bold">[PAID ✓]</span>'
-                : `<span class="u-red u-bold">[${tax.dueDate} (${diffDays >= 0 ? diffDays + 'D' : 'OVERDUE'})]</span>`;
+                ? '<span class="u-green u-bold">Paid ✓</span>'
+                : `<span class="u-red u-bold">${tax.dueDate} (${diffDays >= 0 ? diffDays + ' days' : 'overdue'})</span>`;
 
             const row = document.createElement('div');
             row.className = 'm-item-row';
@@ -891,7 +872,7 @@ function renderUniAtomAppeals() {
             if (!tax.paid) {
                 const payBtn = document.createElement('button');
                 payBtn.className = 'btn btn-sm';
-                payBtn.textContent = '[PAY]';
+                payBtn.textContent = 'Pay';
                 payBtn.onclick = () => payUniTax(tax.id);
                 row.lastElementChild.appendChild(payBtn);
             }
@@ -923,7 +904,7 @@ function renderUniAtomLibretto() {
             <div class="section-header-row u-mb-0 u-noshrink">
                 <div>
                     <span class="section-label">Libretto</span>
-                    <span class="u-fs-xs u-dim u-ml-2 u-tnum">// ${stats.totalCfu}/${stats.targetCfu} CFU (${stats.cfuPct}%)</span>
+                    <span class="u-fs-xs u-dim u-ml-2 u-tnum">${stats.totalCfu}/${stats.targetCfu} CFU (${stats.cfuPct}%)</span>
                 </div>
                 <button type="button" class="btn btn-sm ${showLibrettoAddForm ? 'btn-primary' : ''}" id="btn-toggle-lib-add">+</button>
             </div>
@@ -931,19 +912,19 @@ function renderUniAtomLibretto() {
             <!-- METRICHE CARRIERA COMPATTE -->
             <div class="u-grid u-gap-2" style="grid-template-columns:repeat(4, minmax(0, 1fr));">
                 <div class="cfg-box u-m-0 u-tc" style="padding:var(--space-2) var(--space-3);">
-                    <div class="u-fs-2xs u-dim">WEIGHTED AVG</div>
+                    <div class="u-fs-2xs u-dim">Weighted avg</div>
                     <div class="u-fs-md u-bold u-green u-tnum" style="margin-top:2px;">${stats.weightedMean.toFixed(2)}</div>
                 </div>
                 <div class="cfg-box u-m-0 u-tc" style="padding:var(--space-2) var(--space-3);">
-                    <div class="u-fs-2xs u-dim">ARITHMETIC AVG</div>
+                    <div class="u-fs-2xs u-dim">Arithmetic avg</div>
                     <div class="u-fs-md u-bold u-main u-tnum" style="margin-top:2px;">${stats.arithmeticMean.toFixed(2)}</div>
                 </div>
                 <div class="cfg-box u-m-0 u-tc" style="padding:var(--space-2) var(--space-3);">
-                    <div class="u-fs-2xs u-dim">BASE /110</div>
+                    <div class="u-fs-2xs u-dim">Base /110</div>
                     <div class="u-fs-md u-bold u-gold u-tnum" style="margin-top:2px;">${stats.base110.toFixed(1)}</div>
                 </div>
                 <div class="cfg-box u-m-0 u-tc" style="padding:var(--space-2) var(--space-3);">
-                    <div class="u-fs-2xs u-dim">EXAMS PASSED</div>
+                    <div class="u-fs-2xs u-dim">Exams passed</div>
                     <div class="u-fs-md u-bold u-main u-tnum" style="margin-top:2px;">${stats.count}${stats.laudeCount > 0 ? ' (' + stats.laudeCount + 'L)' : ''}</div>
                 </div>
             </div>
@@ -957,7 +938,7 @@ function renderUniAtomLibretto() {
                 <input type="text" id="uni-lib-grade" class="form-control form-control-sm u-tc" style="width:65px;" placeholder="30L">
                 <input type="number" id="uni-lib-cfu" class="form-control form-control-sm no-spinners u-tc" style="width:60px;" placeholder="CFU" value="9" min="1">
                 <input type="date" id="uni-lib-date" class="form-control form-control-sm" style="width:118px;" value="${todayStr}">
-                <button type="button" id="btn-add-uni-libretto" class="btn btn-primary btn-sm">[SAVE]</button>
+                <button type="button" id="btn-add-uni-libretto" class="btn btn-primary btn-sm">Save</button>
             </div>
 
             <div class="u-col u-gap-2" id="uni-libretto-list" style="display:flex;"></div>
@@ -979,7 +960,7 @@ function renderUniAtomLibretto() {
 
     const listEl = root.querySelector('#uni-libretto-list');
     if (passed.length === 0) {
-        listEl.innerHTML = '<div class="empty-state">[ NONE ]</div>';
+        listEl.innerHTML = '<div class="empty-state">None</div>';
         return;
     }
 

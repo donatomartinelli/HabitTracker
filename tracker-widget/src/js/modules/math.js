@@ -304,11 +304,11 @@ function renderMathModule() {
             <div class="section-header-row u-mb-0 u-noshrink">
                 <div>
                     <span class="section-label">Math-Hub</span>
-                    <span class="u-fs-xs u-dim u-ml-2">// NATIVE ENGINE</span>
+                    <span class="u-fs-xs u-dim u-ml-2">Native engine</span>
                 </div>
                 <div class="u-flex u-gap-2">
-                    <button type="button" class="btn btn-sm ${activeMathTab==='drill'?'btn-primary':''}" onclick="switchMathTab('drill')">[DRILL]</button>
-                    <button type="button" class="btn btn-sm ${activeMathTab==='problems'?'btn-primary':''}" onclick="switchMathTab('problems')">[PROBLEMS]</button>
+                    <button type="button" class="btn btn-sm ${activeMathTab==='drill'?'btn-primary':''}" onclick="switchMathTab('drill')">Drill</button>
+                    <button type="button" class="btn btn-sm ${activeMathTab==='problems'?'btn-primary':''}" onclick="switchMathTab('problems')">Problems</button>
                 </div>
             </div>
 
@@ -325,14 +325,14 @@ function renderMathModule() {
                             <option value="digits" ${mEngine.config.multType==='digits'?'selected':''}>Digits</option>
                         </select>
                         <input type="number" id="mh-cfg-time" class="form-control form-control-sm no-spinners" value="60" style="width:60px;" placeholder="Sec">
-                        <button class="btn btn-primary btn-sm" id="mh-btn-start">[START SESSION]</button>
+                        <button class="btn btn-primary btn-sm" id="mh-btn-start">Start session</button>
                     </div>
                 </div>
 
                 <div id="mh-drill-game" class="cfg-box u-tc u-grow u-col u-jc-center" style="display:none;">
                     <div class="u-flex u-jc-between u-dim u-fs-xs u-bold">
-                        <span id="mh-time-display">TIME: 60s</span>
-                        <span id="mh-score-display">SCORE: 0</span>
+                        <span id="mh-time-display">Time: 60s</span>
+                        <span id="mh-score-display">Score: 0</span>
                     </div>
                     <div class="u-mt-4 u-bold u-tnum" style="font-size:3.5rem; letter-spacing:4px;">
                         <div class="u-main" id="mh-multiplicand">--</div>
@@ -340,7 +340,7 @@ function renderMathModule() {
                         <input class="u-w-full u-tr u-border-0 u-main" type="text" id="mh-answer" autocomplete="off" inputmode="numeric" style="font-size:3.5rem; border-bottom:2px solid var(--text-main); background:transparent; letter-spacing:4px;">
                     </div>
                     <div style="margin-top:var(--space-5);">
-                        <button class="btn btn-danger btn-sm" id="mh-btn-stop">[STOP / SAVE]</button>
+                        <button class="btn btn-danger btn-sm" id="mh-btn-stop">Stop / save</button>
                     </div>
                 </div>
             </div>
@@ -350,21 +350,21 @@ function renderMathModule() {
                 <div class="u-col u-gap-2" id="mh-prob-courses" style="display:flex;"></div>
                 <div class="u-col u-gap-3 u-grow" id="mh-prob-solve" style="display:none;">
                     <div class="u-flex u-jc-between u-fs-xs u-dim u-bold" style="border-bottom:1px solid var(--border-color); padding-bottom:var(--space-2);">
-                        <span id="mh-prob-bread">COURSE > TOPIC</span>
-                        <button class="icon-btn" id="mh-btn-back-courses">[× EXIT]</button>
+                        <span id="mh-prob-bread">COURSE > Topic</span>
+                        <button class="icon-btn" id="mh-btn-back-courses">Exit</button>
                     </div>
                     <div class="u-fs-md u-main u-grow u-scroll-y" id="mh-prob-statement" style="line-height:1.6; min-height:150px;">
                         Statement...
                     </div>
                     
                     <div class="u-jc-center u-gap-2 u-mt-3" id="mh-prob-actions" style="display:flex;">
-                        <button class="btn btn-primary u-w-full" id="mh-btn-show-rate">[ DONE / SHOW RATING ]</button>
+                        <button class="btn btn-primary u-w-full" id="mh-btn-show-rate">Done / show rating</button>
                     </div>
                     <div class="u-jc-between u-gap-2 u-mt-3" id="mh-prob-rates" style="display:none;">
-                        <button class="btn btn-danger u-grow" data-rate="1.0">[FAIL]</button>
-                        <button class="btn u-grow" data-rate="0.8">[HARD]</button>
-                        <button class="btn u-grow" data-rate="0.4">[GOOD]</button>
-                        <button class="btn u-grow u-green" style="border-color:var(--accent-green);" data-rate="0.1">[EASY]</button>
+                        <button class="btn btn-danger u-grow" data-rate="1.0">Fail</button>
+                        <button class="btn u-grow" data-rate="0.8">Hard</button>
+                        <button class="btn u-grow" data-rate="0.4">Good</button>
+                        <button class="btn u-grow u-green" style="border-color:var(--accent-green);" data-rate="0.1">Easy</button>
                     </div>
                 </div>
             </div>
@@ -416,13 +416,13 @@ function renderMathModule() {
         
         setupBox.style.display = 'none';
         gameBox.style.display = 'flex';
-        root.querySelector('#mh-score-display').textContent = `SCORE: 0`;
-        root.querySelector('#mh-time-display').textContent = `TIME: ${mathDrillTimeLeft}s`;
+        root.querySelector('#mh-score-display').textContent = `Score: 0`;
+        root.querySelector('#mh-time-display').textContent = `Time: ${mathDrillTimeLeft}s`;
         
         clearInterval(mathDrillInterval);
         mathDrillInterval = setInterval(() => {
             mathDrillTimeLeft--;
-            root.querySelector('#mh-time-display').textContent = `TIME: ${mathDrillTimeLeft}s`;
+            root.querySelector('#mh-time-display').textContent = `Time: ${mathDrillTimeLeft}s`;
             if (mathDrillTimeLeft <= 0) endDrill();
         }, 1000);
         
@@ -446,7 +446,7 @@ function renderMathModule() {
                 time: performance.now() - opStartTime, errors: currentErrors
             });
             mathDrillScore++;
-            root.querySelector('#mh-score-display').textContent = `SCORE: ${mathDrillScore}`;
+            root.querySelector('#mh-score-display').textContent = `Score: ${mathDrillScore}`;
             renderNewOp();
         } else if (val.status === 'ERROR') {
             currentErrors++;
@@ -467,7 +467,7 @@ function renderMathModule() {
         
         const courses = pEngine.getAvailableCourses();
         if (courses.length === 0) {
-            courseBox.innerHTML = '<div class="empty-state">[ NO COURSES (problems.json is missing or empty) ]</div>';
+            courseBox.innerHTML = '<div class="empty-state">No courses (problems.json is missing or empty)</div>';
             return;
         }
         
@@ -476,7 +476,7 @@ function renderMathModule() {
             btn.className = 'btn';
             btn.style.cssText = 'text-align:left; display:flex; justify-content:space-between;';
             const prog = pEngine.getCourseProgress(c);
-            btn.innerHTML = `<strong>${escapeHtml(c.toUpperCase())}</strong> <span class="u-fs-2xs u-dim">${prog.passed}/${prog.total}</span>`;
+            btn.innerHTML = `<strong>${escapeHtml(c)}</strong> <span class="u-fs-2xs u-dim">${prog.passed}/${prog.total}</span>`;
             btn.onclick = () => {
                 pEngine.setActiveCourse(c);
                 courseBox.style.display = 'none';
@@ -490,7 +490,7 @@ function renderMathModule() {
     const renderNextProb = () => {
         const next = pEngine.getNextProblem(true);
         if (!next || !next.problem) {
-            root.querySelector('#mh-prob-bread').textContent = '// FINE CORSO';
+            root.querySelector('#mh-prob-bread').textContent = 'End of the course';
             root.querySelector('#mh-prob-statement').textContent = 'No problems left in the review queue for this course.';
             root.querySelector('#mh-prob-actions').style.display = 'none';
             return;

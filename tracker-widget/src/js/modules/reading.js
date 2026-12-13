@@ -296,7 +296,7 @@
                     <label class="rd-field">to p.<input type="number" inputmode="numeric" class="form-control form-control-sm no-spinners" data-rd-to placeholder="${mark + (parseInt(R().goal.pagesPerDay, 10) || 20)}" min="0" ${b.pages ? `max="${b.pages}"` : ''}></label>
                     <span class="rd-or">or</span>
                     <label class="rd-field">pages<input type="number" inputmode="numeric" class="form-control form-control-sm no-spinners" data-rd-pages placeholder="${parseInt(R().goal.pagesPerDay, 10) || 20}" min="1"></label>
-                    <button type="button" class="btn btn-primary btn-sm" data-rd-save>[SAVE ${esc(nightName(d).toUpperCase())}]</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-rd-save>Save ${esc(nightName(d))}</button>
                 </div>
                 <div class="rd-log-row rd-quick">
                     ${[10, 20, 30, 50].map(n => `<button type="button" class="btn btn-sm" data-rd-quick="${n}">+${n}</button>`).join('')}
@@ -344,7 +344,7 @@
                 </div>
                 <div class="u-flex u-gap-2 u-jc-end">
                     <button type="button" class="btn btn-sm" data-rd-form-cancel>Cancel</button>
-                    <button type="button" class="btn btn-primary btn-sm" data-rd-form-save>[${b.id ? 'SAVE' : 'ADD BOOK'}]</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-rd-form-save>${b.id ? 'Save' : 'Add book'}</button>
                 </div>
             </div>`;
     }
@@ -362,7 +362,7 @@
                 <p class="dim rd-note">The reading time goes to Apple Calendar with a reminder (if it is connected). Leave it empty for none.</p>
                 <div class="u-flex u-gap-2 u-jc-end">
                     <button type="button" class="btn btn-sm" data-rd-goal-cancel>Cancel</button>
-                    <button type="button" class="btn btn-primary btn-sm" data-rd-goal-save>[SAVE GOAL]</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-rd-goal-save>Save goal</button>
                 </div>
             </div>`;
     }
@@ -384,7 +384,7 @@
                     ${kind === 'paused' && b.pages ? bar(pct) : ''}
                 </div>
                 <div class="rd-book-actions">
-                    ${kind !== 'done' ? `<button type="button" class="btn btn-sm" data-rd-start="${esc(b.id)}">[${kind === 'paused' ? 'RESUME' : 'START'}]</button>` : `<button type="button" class="ghost-btn" data-rd-start="${esc(b.id)}">Read again</button>`}
+                    ${kind !== 'done' ? `<button type="button" class="btn btn-sm" data-rd-start="${esc(b.id)}">${kind === 'paused' ? 'Resume' : 'Start'}</button>` : `<button type="button" class="ghost-btn" data-rd-start="${esc(b.id)}">Read again</button>`}
                     <button type="button" class="ghost-btn" data-rd-edit="${esc(b.id)}">Edit</button>
                     <button type="button" class="icon-btn delete" data-rd-delete="${esc(b.id)}" aria-label="Delete ${esc(b.title)}">×</button>
                 </div>
@@ -411,7 +411,7 @@
                 <div class="rd-empty">
                     <div class="rd-empty-title">What are you reading?</div>
                     <div class="dim">Add the book: then every morning you say where you stopped last night.</div>
-                    <button type="button" class="btn btn-primary btn-sm" data-rd-new>[+ ADD A BOOK]</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-rd-new>+ Add a book</button>
                     ${queue().length ? `<div class="dim">or start one from Next up below.</div>` : ''}
                 </div>`;
         } else {
@@ -462,10 +462,10 @@
                 <div class="section-header-row u-mb-0 u-noshrink">
                     <div>
                         <span class="section-label">Reading</span>
-                        <span class="u-fs-xs u-dim u-ml-2">// ${b ? `p. ${mark}${b.pages ? '/' + b.pages : ''}` : 'no book'}</span>
+                        <span class="u-fs-xs u-dim u-ml-2">${b ? `p. ${mark}${b.pages ? '/' + b.pages : ''}` : 'no book'}</span>
                     </div>
                     <div class="u-flex u-gap-2 u-ai-center">
-                        <button type="button" class="btn btn-sm" data-rd-new>[+ BOOK]</button>
+                        <button type="button" class="btn btn-sm" data-rd-new>+ Book</button>
                         <button type="button" class="btn btn-sm" data-rd-goal title="Goal and reading time">⚙</button>
                     </div>
                 </div>
@@ -587,14 +587,14 @@
         const ask = `${nightName(d)}: up to page?`;
         return `
             <div class="today-link ${done ? 'is-done' : ''}" data-rd-today>
-                <span class="today-link-kind">READING</span>
+                <span class="today-link-kind">Reading</span>
                 <span class="today-link-main">${esc(b.title)}<span class="dim"> · p. ${mark}${b.pages ? '/' + b.pages : ''}${st.streak > 1 ? ` · ${st.streak} nights in a row` : ''}${done ? ` · ${esc(nightName(d).toLowerCase())}: ${pagesD ? pagesD + ' pages ✓' : 'no reading'}` : ` · <b>${esc(ask)}</b>`}</span>
                     ${b.pages ? `<span class="today-link-bar"><span style="width:${Math.round((mark / b.pages) * 100)}%"></span></span>` : ''}
                 </span>
                 <span class="today-link-actions">
                     ${done ? '<button type="button" class="ghost-btn" data-nav="study" data-tab="reading">Open</button>' : `<span class="rd-today-ask">
                             <input type="number" inputmode="numeric" class="form-control form-control-sm no-spinners rd-today-input" data-rd-today-to placeholder="p. ${mark + st.goal}" min="${mark + 1}" aria-label="${esc(ask)}">
-                            <button type="button" class="btn btn-sm" data-rd-today-save>[OK]</button>
+                            <button type="button" class="btn btn-sm" data-rd-today-save>OK</button>
                             <button type="button" class="ghost-btn" data-rd-today-none title="I didn't read" aria-label="I didn't read">✕</button></span>`}
                 </span>
             </div>`;

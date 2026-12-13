@@ -710,7 +710,7 @@ function addRoutineFormSubsection(secTitle = '', stepTitlesArray = [], existingS
         <div class="rtn-sec-steps-list u-flex u-col u-gap-1"></div>
         <div class="u-flex u-gap-2">
             <input type="text" class="form-control form-control-sm rtn-new-step-inp" placeholder="+ Add step (e.g. Doccia, Rasatura barba + crema) & press Enter...">
-            <button type="button" class="btn btn-sm rtn-add-step-btn">[+ STEP]</button>
+            <button type="button" class="btn btn-sm rtn-add-step-btn">+ Step</button>
         </div>
     `;
 
@@ -1018,7 +1018,7 @@ function updateTasksManagerEditToolbar() {
     const totalSel = selectedManagerCats.size + selectedManagerTasks.size;
 
     if (toggleBtn) {
-        toggleBtn.textContent = isTasksManagerEditMode ? '[DONE EDIT]' : '[EDIT]';
+        toggleBtn.textContent = isTasksManagerEditMode ? 'Done edit' : 'Edit';
         toggleBtn.classList.toggle('btn-primary', isTasksManagerEditMode);
     }
     if (editOneBtn) {
@@ -1028,7 +1028,7 @@ function updateTasksManagerEditToolbar() {
     if (delManyBtn) {
         delManyBtn.style.display = isTasksManagerEditMode ? 'inline-block' : 'none';
         delManyBtn.disabled = (totalSel === 0);
-        delManyBtn.textContent = `[X DELETE (${totalSel})]`;
+        delManyBtn.textContent = `Delete (${totalSel})`;
     }
 }
 
@@ -1212,7 +1212,7 @@ function renderRoutinesManagerList() {
     cont.innerHTML = '';
 
     if (!Array.isArray(routinesData) || routinesData.length === 0) {
-        cont.innerHTML = '<div class="empty-state">[ NO ROUTINES CONFIGURED ]</div>';
+        cont.innerHTML = '<div class="empty-state">No routines configured</div>';
         return;
     }
 
@@ -1224,17 +1224,17 @@ function renderRoutinesManagerList() {
         const secSummary = (r.sections || []).map(s => `${s.title} (${(s.items || []).length})`).join(' · ');
         const schedBadge = r.type === 'timed' && r.timeWindows?.length
             ? `TIMED: ${r.timeWindows.map(w => w.start + '-' + w.end).join(', ')}`
-            : `FREQ: ${(r.frequency || 'all').toUpperCase()}${!r.noTimer && r.timerMinutes ? ' · ' + r.timerMinutes + 'm' : ''}`;
+            : `Repeats: ${r.frequency || 'all'}${!r.noTimer && r.timerMinutes ? ' · ' + r.timerMinutes + 'm' : ''}`;
 
         box.innerHTML = `
             <div class="u-flex u-jc-between u-ai-center">
                 <div>
                     <strong class="u-fs-sm u-main u-upper">${escapeHtml(r.title)}</strong>
-                    <span class="u-fs-xs u-dim u-ml-2">[${escapeHtml(schedBadge)}]</span>
+                    <span class="u-fs-xs u-dim u-ml-2">${escapeHtml(schedBadge)}</span>
                     <div class="u-fs-xs u-muted u-mt-1">${escapeHtml(secSummary || 'No sub-sections')}</div>
                 </div>
                 <div class="u-flex u-gap-2">
-                    <button type="button" class="btn btn-sm btn-edit-rtn">[EDIT]</button>
+                    <button type="button" class="btn btn-sm btn-edit-rtn">Edit</button>
                     <button type="button" class="icon-btn delete btn-del-rtn">×</button>
                 </div>
             </div>
@@ -1261,7 +1261,7 @@ function renderMedsManagerList() {
 
     const meds = templates.filter(t => t.type === 'medicine');
     if (meds.length === 0) {
-        cont.innerHTML = '<div class="empty-state">[ NO MEDICINES CONFIGURED — CLICK "+ NEW MEDICINE" ABOVE ]</div>';
+        cont.innerHTML = '<div class="empty-state">No medicines configured — click "+ new medicine" above</div>';
         return;
     }
 
@@ -1285,10 +1285,10 @@ function renderMedsManagerList() {
             </div>
             <div class="u-flex u-ai-center u-gap-3">
                 <div class="u-flex u-ai-center u-gap-1 u-fs-xs">
-                    <span class="u-dim">STOCK:</span>
+                    <span class="u-dim">Stock:</span>
                     <input type="number" class="form-control form-control-sm no-spinners med-stock-quick u-tc" style="width:65px;" value="${m.stock ?? 0}">
                 </div>
-                <button type="button" class="btn btn-sm btn-edit-med">[EDIT]</button>
+                <button type="button" class="btn btn-sm btn-edit-med">Edit</button>
                 <button type="button" class="icon-btn delete btn-del-med">×</button>
             </div>
         `;
@@ -1313,7 +1313,7 @@ function renderGhostLayersManagerList() {
     cont.innerHTML = '';
 
     if (!Array.isArray(referenceLayers) || referenceLayers.length === 0) {
-        cont.innerHTML = '<div class="empty-state">[ NO GHOST LAYERS CONFIGURED — CLICK "+ NEW GHOST LAYER" ABOVE ]</div>';
+        cont.innerHTML = '<div class="empty-state">No ghost layers configured — click "+ new ghost layer" above</div>';
         return;
     }
 
@@ -1783,7 +1783,7 @@ function renderGeneralTodos() {
     const assignBtn = document.getElementById('btn-assign-todos');
     if (assignBtn) {
         assignBtn.style.display = selectedTodos.size > 0 ? 'block' : 'none';
-        assignBtn.textContent = `[ASSIGN SELECTED (${selectedTodos.size}) TO DATE]`;
+        assignBtn.textContent = `Assign ${selectedTodos.size} to a date`;
     }
 
     const container = document.getElementById('general-todo-list');
@@ -1791,7 +1791,7 @@ function renderGeneralTodos() {
     container.innerHTML = '';
 
     if (generalTodos.length === 0) {
-        container.innerHTML = '<span class="empty-state u-py-1">[ QUEUE EMPTY ]</span>';
+        container.innerHTML = '<span class="empty-state u-py-1">Queue empty</span>';
         return;
     }
 
@@ -1994,8 +1994,8 @@ function renderStreakAtomGrid() {
         <div class="module-body-padded u-grow u-flex u-col u-gap-4 u-scroll-y">
             <div class="section-header-row u-mb-0">
                 <div>
-                    <span class="section-label">Habit Grid</span>
-                    <span class="u-fs-xs u-dim u-ml-2 u-tnum">// TODAY ${todayStats.completed}/${todayStats.total} · STREAK ${streak}D</span>
+                    <span class="section-label">Habits</span>
+                    <span class="u-fs-xs u-dim u-ml-2 u-tnum">Today ${todayStats.completed}/${todayStats.total} · streak ${streak}d</span>
                 </div>
                 <div id="streak-atom-strip-1d" class="tracker-strip-1d"></div>
             </div>
@@ -2020,7 +2020,7 @@ function renderStreakAtomLedger() {
         <div class="module-body-padded u-grow u-flex u-col u-gap-3 u-scroll-y">
             <div class="section-header-row u-mb-0">
                 <div>
-                    <span class="section-label">Focus Ledger</span>
+                    <span class="section-label">Focus</span>
                     <span class="u-fs-xs u-dim u-ml-2 u-tnum" id="streak-atom-ledger-badge"></span>
                 </div>
             </div>
@@ -2045,7 +2045,7 @@ function renderTracker() {
         const { diffDays, todayStats, streak } = computeConsistencyMetrics();
         populateHabitGridCells(tracker2D, strip1D, diffDays);
         if (metricsEl) {
-            metricsEl.textContent = `// TODAY ${todayStats.completed}/${todayStats.total} · STREAK ${streak}D`;
+            metricsEl.textContent = `Today ${todayStats.completed}/${todayStats.total} · ${streak}-day streak`;
         }
     }
 }
@@ -2131,13 +2131,13 @@ function populateFocusLedgerDom(container, summaryEl) {
         });
     }
 
-    const fmtH = (mins) => (mins / 60).toFixed(1) + 'H';
+    const fmtH = (mins) => (mins / 60).toFixed(1) + 'h';
     if (summaryEl) {
-        summaryEl.textContent = `// TODAY ${fmtH(totalMinsToday)} · WEEK ${fmtH(totalMinsWeek)} · ALL ${fmtH(totalMinsAll)}`;
+        summaryEl.textContent = `Today ${fmtH(totalMinsToday)} · week ${fmtH(totalMinsWeek)} · all ${fmtH(totalMinsAll)}`;
     }
 
     if (completedHistoryEntries.length === 0) {
-        container.innerHTML = '<div class="empty-state">[ NONE ]</div>';
+        container.innerHTML = '<div class="empty-state">None</div>';
         return;
     }
 
@@ -2158,7 +2158,7 @@ function populateFocusLedgerDom(container, summaryEl) {
             </div>
             <div class="u-tr u-muted u-tnum">
                 <strong class="u-main">${fmtH(stats.total)}</strong> 
-                <span class="u-dim"> (WK:${fmtH(stats.week)})</span>
+                <span class="u-dim"> (week ${fmtH(stats.week)})</span>
             </div>
         `;
         gridWrap.appendChild(row);
@@ -2179,7 +2179,7 @@ function populateFocusLedgerDom(container, summaryEl) {
         r.innerHTML = `
             <div>
                 <span class="u-dim" style="margin-right:var(--space-2);">${escapeHtml(item.date)}</span>
-                <strong class="u-main">[${escapeHtml(item.category)}]</strong> 
+                <strong class="u-main">${escapeHtml(item.category)}</strong> 
                 <span class="u-muted">${escapeHtml(item.title)}</span>
             </div>
             <strong>${item.minutes}m</strong>
@@ -2402,11 +2402,11 @@ function renderDayPlannerModule() {
     if (!dateLbl) return;
 
     const isMob = typeof isMobileViewMode !== 'undefined' && isMobileViewMode;
-    const dayNamesFull = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+    const dayNamesFull = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const targetDateObj = parseLocalDate(targetDate);
     const targetDayIdx = targetDateObj.getDay();
 
-    dateLbl.textContent = `// ${targetDate}`;
+    dateLbl.textContent = targetDateObj.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
     const totalEl = document.getElementById('plan-mod-study-total');
     if (totalEl) totalEl.textContent = window.CortexStudy ? CortexStudy.totalText(CortexStudy.dayStudy(targetDate)) : '';
 
@@ -2431,7 +2431,7 @@ function renderDayPlannerModule() {
         let totalCommittedMins = 0;
 
         if (flexTasksForDay.length === 0) {
-            availCont.innerHTML = '<div class="empty-state u-py-1">[ NO FLEXIBLE TASKS FOR THIS DAY ]</div>';
+            availCont.innerHTML = '<div class="empty-state u-py-1">No flexible tasks for this day</div>';
         } else {
             flexTasksForDay.forEach(t => {
                 const rawMins = typeof getTaskDurationMinutes === 'function' ? getTaskDurationMinutes(t, targetDate) : (t.timerMinutes || 0);
@@ -2460,13 +2460,13 @@ function renderDayPlannerModule() {
                 row.style.cssText = `display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; background: ${isTapSelected ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.02)'}; border: 1px solid ${isTapSelected ? 'var(--text-main)' : 'var(--border-color)'}; border-left: 3px solid ${t.color || '#fff'}; font-size: var(--font-xs); opacity: ${remainingBlocks > 0 ? '1' : '0.4'}; cursor: ${remainingBlocks > 0 ? 'pointer' : 'default'}; user-select: none;`;
 
                 const rightHint = remainingBlocks <= 0
-                    ? (timeBased && doneMins >= targetMins ? '[DONE]' : '[PLACED]')
-                    : (isTapSelected ? '[TAP TIME BELOW ↓]' : (isMob ? '[TAP TO SELECT]' : '[:: DRAG]'));
+                    ? (timeBased && doneMins >= targetMins ? 'Done' : 'Placed')
+                    : (isTapSelected ? 'Tap time below ↓' : (isMob ? 'Tap to select' : 'Drag'));
 
                 row.innerHTML = `
                     <div class="u-grow u-minw0">
                         <div class="u-bold u-main u-clip u-nowrap" style="text-overflow:ellipsis;">
-                            <span class="u-dim">[${escapeHtml(t.category)}]</span> ${escapeHtml(t.title)}
+                            <span class="u-dim">${escapeHtml(t.category)}</span> ${escapeHtml(t.title)}
                         </div>
                         <div class="u-fs-2xs u-dim" style="margin-top:2px;">
                             ${rawMins > 0
@@ -2509,7 +2509,7 @@ function renderDayPlannerModule() {
         }
 
         const badgeEl = document.getElementById('plan-mod-workload-badge');
-        if (badgeEl) badgeEl.textContent = `${(totalCommittedMins / 60).toFixed(1)}H FLEX`;
+        if (badgeEl) badgeEl.textContent = `${(totalCommittedMins / 60).toFixed(1)}h with no fixed time`;
     }
 
     // To-do: the section is there only when something is waiting
@@ -2533,8 +2533,8 @@ function renderDayPlannerModule() {
                 row.className = 'plan-draggable-card';
                 row.style.cssText = `display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: ${isTapSelected ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.03)'}; border: 1px solid ${isTapSelected ? 'var(--text-main)' : 'var(--border-bright)'}; border-left: 3px solid #ffffff; font-size: var(--font-xs); cursor: pointer; user-select: none;`;
                 row.innerHTML = `
-                    <span class="u-clip u-nowrap" style="text-overflow:ellipsis;"><strong>[ASSIGNED]</strong> ${escapeHtml(t.title)}</span>
-                    <span style="font-size:var(--font-2xs); color: ${isTapSelected ? 'var(--accent-gold)' : 'var(--text-dim)'}; flex-shrink:0; margin-left:var(--space-2);">${isTapSelected ? '[TAP BELOW ↓]' : (isMob ? '[TAP 15m]' : '[:: 15m]')}</span>
+                    <span class="u-clip u-nowrap" style="text-overflow:ellipsis;"><strong>Assigned</strong> ${escapeHtml(t.title)}</span>
+                    <span style="font-size:var(--font-2xs); color: ${isTapSelected ? 'var(--accent-gold)' : 'var(--text-dim)'}; flex-shrink:0; margin-left:var(--space-2);">${isTapSelected ? 'Tap below ↓' : (isMob ? '[TAP 15m]' : '[:: 15m]')}</span>
                 `;
                 const payload = {
                     kind: 'new_item',
@@ -2562,7 +2562,7 @@ function renderDayPlannerModule() {
                 row.style.cssText = `display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: ${isTapSelected ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.02)'}; border: 1px ${isTapSelected ? 'solid var(--text-main)' : 'dashed var(--border-color)'}; font-size: var(--font-xs); cursor: pointer; user-select: none;`;
                 row.innerHTML = `
                     <span class="u-clip u-nowrap" style="text-overflow:ellipsis;">${escapeHtml(item.title)}</span>
-                    <span style="font-size:var(--font-2xs); color: ${isTapSelected ? 'var(--accent-gold)' : 'var(--text-dim)'}; flex-shrink:0; margin-left:var(--space-2);">${isTapSelected ? '[TAP BELOW ↓]' : (isMob ? '[TAP 15m]' : '[:: DRAG 15m]')}</span>
+                    <span style="font-size:var(--font-2xs); color: ${isTapSelected ? 'var(--accent-gold)' : 'var(--text-dim)'}; flex-shrink:0; margin-left:var(--space-2);">${isTapSelected ? 'Tap below ↓' : (isMob ? '[TAP 15m]' : '[:: DRAG 15m]')}</span>
                 `;
                 const payload = {
                     kind: 'new_item',
@@ -2723,8 +2723,8 @@ function renderDayPlannerTimelineCanvas(targetDate) {
                     block.innerHTML = `
                         <span class="u-fs-2xs u-clip u-nowrap" style="text-overflow:ellipsis;">${ghostKindOf(ref) === 'transport' && ghostDirArrow(tw) ? ghostDirArrow(tw) + ' ' : ''}${escapeHtml(ref.title)} (${tw.start}–${tw.end})</span>
                         <span class="u-flex u-gap-2 u-noshrink u-ml-2">
-                            ${ghostKindOf(ref) === 'study' && window.CortexStudy ? '<button type="button" class="ghost-btn u-fs-2xs" data-study-here title="A study window in this place">[STUDY HERE]</button>' : ''}
-                            <span class="u-fs-2xs u-muted">[LOCK]</span>
+                            ${ghostKindOf(ref) === 'study' && window.CortexStudy ? '<button type="button" class="ghost-btn u-fs-2xs" data-study-here title="A study window in this place">Study here</button>' : ''}
+                            <span class="u-fs-2xs u-muted">Lock</span>
                         </span>
                     `;
                     block.querySelector('[data-study-here]')?.addEventListener('click', (ev) => {
@@ -2845,8 +2845,7 @@ function renderDayPlannerTimelineCanvas(targetDate) {
             height: ${b.height}px;
             left: calc(${leftPct}% + 2px);
             width: calc(${widthPct}% - 4px);
-            border-left: 3px solid ${b.color};
-            color: ${b.color};
+            --c: ${b.color};
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -2859,7 +2858,7 @@ function renderDayPlannerTimelineCanvas(targetDate) {
         const infoSpan = document.createElement('span');
         infoSpan.style.cssText = 'overflow:hidden; text-overflow:ellipsis; white-space:nowrap; pointer-events:none;';
         const trPrefix = b.isTransport ? '🚆 ' : '';
-        infoSpan.innerHTML = `<strong>[${b.start}–${b.end}] ${trPrefix}${escapeHtml(b.title)}</strong> <span style="opacity:0.75;">(${b.minutes}m${b.phase ? ` · ${escapeHtml(b.phase)}` : ''})</span>`;
+        infoSpan.innerHTML = `<b>${trPrefix}${escapeHtml(b.title)}</b>&ensp;<span class="u-dim">${b.start}–${b.end}${b.phase ? ` · ${escapeHtml(b.phase)}` : ''}</span>`;
         block.appendChild(infoSpan);
 
         const removeBlockAction = (ev) => {
@@ -3003,7 +3002,7 @@ window.addEventListener('mousemove', (e) => {
         indicator.style.display = 'block';
         indicator.style.top = `${topPx}px`;
         indicator.style.height = `${heightPx}px`;
-        badge.textContent = `DROP ${snappedTimeStr}–${endStr} (${dur}m)`;
+        badge.textContent = `Drop at ${snappedTimeStr}–${endStr} (${dur}m)`;
     } else {
         planTimelineDragState.currentSnappedTime = null;
         indicator.style.display = 'none';

@@ -97,7 +97,7 @@ function getDayPhaseForTime(timeStr) {
         const pEnd = timeToMinutes(ph.end);
         if (mins >= pStart && mins < pEnd) return ph;
     }
-    return phases[phases.length - 1] || { id: 'evening', short: 'EVENING', start: '20:00', end: '24:00' };
+    return phases[phases.length - 1] || { id: 'evening', short: 'Evening', start: '20:00', end: '24:00' };
 }
 
 function renderPhaseLabelsColumn(phaseColEl, zoomVal) {
@@ -258,7 +258,7 @@ function renderWeeklyPlanner() {
             const editBtn = document.createElement('button');
             editBtn.className = 'icon-btn';
             editBtn.style.fontSize = '0.65rem';
-            editBtn.textContent = '[EDIT]';
+            editBtn.textContent = 'Edit';
             editBtn.onclick = (e) => {
                 e.stopPropagation();
                 openReferenceModal(ref.id);
@@ -309,7 +309,10 @@ function renderWeeklyPlanner() {
         weekEnd.setDate(weekStart.getDate() + 6);
         const rangeBadge = document.getElementById('planner-week-range-badge');
         if (rangeBadge) {
-            rangeBadge.textContent = `// ${formatDate(weekStart)} – ${formatDate(weekEnd)}`;
+            {
+            const day = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+            rangeBadge.textContent = `${day(weekStart)} – ${day(weekEnd)}`;
+        }
         }
 
         const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -484,16 +487,15 @@ function renderWeeklyPlanner() {
                     height: ${b.height}px;
                     left: calc(${leftPct}% + 1px);
                     width: calc(${widthPct}% - 2px);
-                    border-left: 3px solid ${b.color};
-                    color: ${b.color};
-                    padding: ${isCompact ? '0px 4px' : '2px 5px'};
+                    --c: ${b.color};
+                    padding: ${isCompact ? '0 4px 0 11px' : '3px 5px 3px 12px'};
                     font-size: ${isCompact ? '0.62rem' : 'var(--font-xs)'};
                     line-height: ${isCompact ? '1' : '1.2'};
                 `;
 
                 const bTag = document.createElement('b');
                 bTag.className = 'blk-full';
-                bTag.textContent = (b.isTransport ? '🚆 ' : '') + b.title;
+                bTag.textContent = b.title;
                 block.appendChild(bTag);
                 const symInfo = b.isTransport ? { sym: '→', label: 'Travel' } : plannerSymbolFor(b.title, b.category);
                 const symTag = document.createElement('b');

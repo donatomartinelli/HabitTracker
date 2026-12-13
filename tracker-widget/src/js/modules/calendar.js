@@ -64,8 +64,8 @@ function openEventQuickEditPopover(eventId, anchorEl) {
             <input type="color" class="ev-pop-custom-col u-pointer" value="${ev.color || '#b84b4b'}" style="width:22px; height:20px; border:1px solid var(--border-bright); background:transparent;">
         </div>
         <div class="u-flex u-jc-between u-ai-center" style="padding-top:var(--space-1); border-top:1px dotted var(--border-color);">
-            <button type="button" class="btn btn-danger btn-sm ev-pop-del" style="padding:2px var(--space-2);">[DELETE]</button>
-            <button type="button" class="btn btn-primary btn-sm ev-pop-save" style="padding:2px var(--space-2);">[SAVE]</button>
+            <button type="button" class="btn btn-danger btn-sm ev-pop-del" style="padding:2px var(--space-2);">Delete</button>
+            <button type="button" class="btn btn-primary btn-sm ev-pop-save" style="padding:2px var(--space-2);">Save</button>
         </div>
     `;
 
@@ -152,7 +152,7 @@ function buildMonthGridDom(targetGridEl) {
     targetGridEl.innerHTML = '';
     const frag = document.createDocumentFragment();
 
-    ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'].forEach(d => {
+    ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(d => {
         const lbl = document.createElement('div');
         lbl.className = 'day-label';
         lbl.textContent = d;
@@ -206,7 +206,7 @@ function buildDayEventsListDom(targetListEl) {
 
     const dayEvents = specificEvents.filter(e => e.date === selectedDateStr);
     if (dayEvents.length === 0) {
-        targetListEl.innerHTML = `<div class="empty-state">[ NONE ]</div>`;
+        targetListEl.innerHTML = `<div class="empty-state">None</div>`;
         return;
     }
 
@@ -214,8 +214,8 @@ function buildDayEventsListDom(targetListEl) {
         const evRow = document.createElement('div');
         evRow.className = 'ev-edit-trigger';
         evRow.style.cssText = `font-size:var(--font-xs); padding:var(--space-2) var(--space-2); border:1px solid var(--border-color); border-left: 3px solid ${e.color}; display:flex; justify-content:space-between; align-items:center; cursor:pointer;`;
-        const timeBadge = (e.start && e.end) ? `[${e.start}–${e.end}] ` : (e.start ? `[${e.start}] ` : '');
-        evRow.innerHTML = `<strong style="color:${e.color}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(timeBadge + e.title)}</strong>`;
+        const timeBadge = (e.start && e.end) ? `${e.start}–${e.end}` : (e.start || '');
+        evRow.innerHTML = `<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${timeBadge ? `<span class="u-dim">${escapeHtml(timeBadge)}</span>&ensp;` : ''}${escapeHtml(e.title)}</span>`;
 
         evRow.onclick = (ev) => {
             if (ev.target.closest('.delete')) return;
@@ -244,8 +244,8 @@ function renderCalendarAtomGrid() {
     if (!root) return;
 
     const monthNames = [
-        "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
-        "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
     ];
     const monthLabel = `${monthNames[currentCalendarDate.getMonth()]} ${currentCalendarDate.getFullYear()}`;
 
@@ -254,11 +254,11 @@ function renderCalendarAtomGrid() {
             <div class="section-header-row u-mb-0">
                 <div>
                     <span class="section-label">Calendar</span>
-                    <span class="u-fs-xs u-dim u-ml-2">// ${monthLabel}</span>
+                    <span class="u-fs-xs u-dim u-ml-2">${monthLabel}</span>
                 </div>
                 <div class="u-flex u-gap-2 u-ai-center">
-                    <button type="button" class="btn btn-sm" onclick="openCalendarConnect()" title="Connect Google, Apple or Outlook calendars">[⇄ CONNECT]</button>
-                    <button type="button" class="btn btn-sm lab-bridge" onclick="syncExternalCalendarsNow(true)" title="Personal bridge (Labs)">[📅 BRIDGE]</button>
+                    <button type="button" class="btn btn-sm" onclick="openCalendarConnect()" title="Connect Google, Apple or Outlook calendars">Connect</button>
+                    <button type="button" class="btn btn-sm lab-bridge" onclick="syncExternalCalendarsNow(true)" title="Personal bridge (Labs)">Bridge</button>
                     <button type="button" class="btn btn-sm" onclick="changeMonth(-1)">‹</button>
                     <button type="button" class="btn btn-sm" onclick="changeMonth(1)">›</button>
                 </div>
@@ -289,9 +289,9 @@ function renderCalendarAtomAgenda() {
             <div class="section-header-row u-mb-0">
                 <div>
                     <span class="section-label">${escapeHtml(prettyAgendaDate(selectedDateStr))}</span>
-                    ${selectedDateStr === todayStr ? '<span class="u-fs-xs u-dim u-ml-2">// today</span>' : ''}
+                    ${selectedDateStr === todayStr ? '<span class="u-fs-xs u-dim u-ml-2">today</span>' : ''}
                 </div>
-                <button type="button" class="btn btn-sm" onclick="openCreationModal('event')">[+ EVENT]</button>
+                <button type="button" class="btn btn-sm" onclick="openCreationModal('event')">+ Event</button>
             </div>
             <div class="u-col u-gap-2" id="cal-atom-agenda-mount" style="display:flex;"></div>
         </div>
@@ -308,12 +308,12 @@ function renderCalendar() {
     const legacyGrid = document.getElementById('calendar-grid');
     if (legacyGrid) {
         const monthNames = [
-            "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
-            "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"
         ];
         const monthNameEl = document.getElementById('calendar-month-name');
         if (monthNameEl) {
-            monthNameEl.innerText = `// ${monthNames[currentCalendarDate.getMonth()]} ${currentCalendarDate.getFullYear()}`;
+            monthNameEl.innerText = `${monthNames[currentCalendarDate.getMonth()]} ${currentCalendarDate.getFullYear()}`;
         }
         buildMonthGridDom(legacyGrid);
         renderCalendarDaySummary();
@@ -325,7 +325,7 @@ function renderCalendarDaySummary() {
     const lbl = document.getElementById('calendar-selected-day-label');
     const cont = document.getElementById('calendar-day-summary');
     if (!cont) return;
-    if (lbl) lbl.textContent = `EVENTS // ${selectedDateStr}`;
+    if (lbl) lbl.textContent = `Events on ${selectedDateStr}`;
     buildDayEventsListDom(cont);
 }
 
