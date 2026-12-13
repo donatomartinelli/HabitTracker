@@ -404,9 +404,27 @@ mod apple {
     }
 }
 
+mod live;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // The window is served by live.rs: the newest between the copy in the program and the one from the site
+    let mut context = tauri::generate_context!();
+    let live = live::Live::default();
+    let inside = context.set_assets(Box::new(live::Nothing));
+    context.set_assets(Box::new(live::LiveAssets { inside, live: live.clone() }));
+
     tauri::Builder::default()
+        // Opened twice: the window that is already there comes forward (two would sync against each other)
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            use tauri::Manager;
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
+        .manage(live)
         .setup(|_app| {
             #[cfg(windows)]
             {
@@ -434,8 +452,12 @@ pub fn run() {
             apple::apple_cred_load,
             apple::apple_cred_save,
             apple::apple_cred_forget,
-            glide_window
+            glide_window,
+            live::live_info,
+            live::live_check,
+            live::live_open,
+            live::live_ok
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
 }

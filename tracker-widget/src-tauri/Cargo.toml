@@ -1,8 +1,8 @@
 [package]
 name = "tracker-widget"
-version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
+version = "1.0.0"
+description = "Cortex for Windows"
+authors = ["Donato Martinelli"]
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -13,6 +13,10 @@ edition = "2021"
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
 name = "tracker_widget_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "cortex"
+path = "src/main.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -25,6 +29,8 @@ serde_json = "1"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-http = "2"
+tauri-plugin-single-instance = "2"
+sha2 = "0.10"
 
 
 # The window that shrinks into the HUD, and the one that keeps the glass window "active" for Windows, so its acrylic does not turn flat grey when you click elsewhere (src/lib.rs)

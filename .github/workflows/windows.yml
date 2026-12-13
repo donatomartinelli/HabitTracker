@@ -1,0 +1,65 @@
+name: Windows app
+
+# A tag vX.Y.Z builds the installer and puts it in the Releases (…/releases/latest/download/cortex-setup.exe).
+# Started by hand it only builds, and leaves the installer among the artifacts.
+# New versions of Cortex itself need no release: the installed program takes them from the site
+# (tracker-widget/src-tauri/src/live.rs). This is for changes to the window, to Rust, to the icon.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+        working-directory: tracker-widget
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: The tag must be the version of the program
+        if: github.ref_type == 'tag'
+        run: |
+          v=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME, but tauri.conf.json says $v"; exit 1; }
+
+      - name: Build the installer
+        run: |
+          npm ci
+          npm test
+          npx tauri build -- --locked
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe cortex-setup.exe
+          sha256sum cortex-setup.exe | tee cortex-setup.exe.sha256
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: cortex-setup
+          path: tracker-widget/cortex-setup.exe*
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > note.md <<EOF
+          Installer per Windows 10 e 11. I dati di un Cortex già usato su questo computer restano dove sono.
+
+          Al primo avvio Windows può mostrare «PC protetto da Windows», perché il programma non è firmato: **Ulteriori informazioni**, poi **Esegui comunque**.
+
+          SHA-256: \`$(cut -d' ' -f1 cortex-setup.exe.sha256)\`
+          EOF
+          gh release create "$GITHUB_REF_NAME" cortex-setup.exe cortex-setup.exe.sha256 --title "Cortex ${GITHUB_REF_NAME#v} per Windows" --notes-file note.md
