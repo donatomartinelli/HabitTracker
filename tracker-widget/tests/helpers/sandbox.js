@@ -6,6 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// The expected times in the tests are Italian ones, wherever the tests run (GitHub is on UTC)
+process.env.TZ = 'Europe/Rome';
+
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src');
 
 export function makeSandbox({ now = '2026-12-05T10:00:00', store = {}, extra = {} } = {}) {
