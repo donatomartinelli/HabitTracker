@@ -195,8 +195,8 @@
                     <div><p>Weekly review, against ${versus}</p><h2>${esc(fmtRange(monday))}</h2></div>
                     <div class="rv-nav">
                         ${past ? '<button type="button" class="ghost-btn" data-week="">This week</button>' : next && next.reviewedAt ? '<span class="dim">Reviewed</span>' : ''}
-                        <button type="button" class="icon-btn" data-week="${L().addDays(monday, -7)}" aria-label="The week before">‹</button>
-                        <button type="button" class="icon-btn" data-week="${nextMonday}" aria-label="The week after" ${past ? '' : 'disabled'}>›</button>
+                        <button type="button" class="icon-btn" data-week="${L().addDays(monday, -7)}" aria-label="The week before">${cxIcon('left', 16)}</button>
+                        <button type="button" class="icon-btn" data-week="${nextMonday}" aria-label="The week after" ${past ? '' : 'disabled'}>${cxIcon('right', 16)}</button>
                     </div>
                 </header>
 

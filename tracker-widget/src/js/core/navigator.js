@@ -134,7 +134,7 @@ function openModulesPanel() {
         const mods = OPTIONAL_MODULES.filter(m => m.section === sec);
         return `
             <div class="modules-group">
-                <div class="modules-group-title">${NAV_SECTIONS[sec].label}</div>
+                <div class="modules-group-title">${cxIcon(sec, 16)}${NAV_SECTIONS[sec].label}</div>
                 ${mods.map(m => `
                     <label class="modules-row" for="mod-${m.key}">
                         <input type="checkbox" id="mod-${m.key}" data-mod="${m.key}" ${isModuleEnabled(m.key) ? 'checked' : ''}>
@@ -157,9 +157,9 @@ function openModulesPanel() {
         <div class="modules-panel" role="dialog" aria-modal="true" aria-labelledby="modules-title">
             <div class="modules-head">
                 <span id="modules-title" class="section-label">Modules</span>
-                <button type="button" class="hdr-icon" data-close aria-label="Close">×</button>
+                <button type="button" class="hdr-icon" data-close aria-label="Close">${cxIcon('close')}</button>
             </div>
-            <p class="modules-intro">Turn on only what you use. Today is always on. Switching a module off hides it everywhere; your data stays and comes back when you switch it on again.</p>
+            <p class="modules-intro">What you switch off disappears everywhere. Its data stays.</p>
             ${groups}
             ${labs}
             <div class="modules-foot"><button type="button" class="btn btn-primary btn-sm" data-close>Done</button></div>
@@ -332,11 +332,9 @@ function persistSectionLayout() {
     const tab = navState.lastTab[navState.section];
     if (!tab || typeof macroDefaultTrees === 'undefined') return;
     const shape = JSON.stringify(layoutShape(layoutTree));
-    const current = macroDefaultTrees[tab] || (typeof getMacroDefaultSubtree === 'function' ? getMacroDefaultSubtree(tab) : null);
+    const current = getMacroDefaultSubtree(tab);
     if (shape === JSON.stringify(layoutShape(current))) return;
-    macroDefaultTrees[tab] = JSON.parse(JSON.stringify(layoutTree));
-    saveMacroDefaultTrees();
-    if (typeof markLocalChangeForCloud === 'function') markLocalChangeForCloud();
+    setOwnTree(tab, layoutTree);
     if (navState.lastSub[tab] && navState.lastSub[tab] !== 'all') { navState.lastSub[tab] = 'all'; saveNavState(); }
     renderSectionTabs();
 }
@@ -353,11 +351,7 @@ function prepareSectionEdit() {
 function resetSectionLayout() {
     const tab = navState.lastTab[navState.section];
     if (!tab) return;
-    if (typeof macroDefaultTrees !== 'undefined' && macroDefaultTrees[tab]) {
-        delete macroDefaultTrees[tab];
-        saveMacroDefaultTrees();
-        if (typeof markLocalChangeForCloud === 'function') markLocalChangeForCloud();
-    }
+    if (ownTree(tab)) setOwnTree(tab, null);
     navState.lastSub[tab] = 'all';
     saveNavState();
     mountModuleForNav(tab);
@@ -425,6 +419,8 @@ function onPress(el, fn) {
     });
 }
 
+const ARRANGE_WORDS = () => (window.CortexArrange && CortexArrange.on() ? '>Done' : `aria-label="Arrange this page" title="Arrange this page (E)">${cxIcon('arrange', 16)}`);
+
 function renderSectionTabs() {
     const bar = document.getElementById('section-tabs');
     if (!bar) return;
@@ -437,7 +433,7 @@ function renderSectionTabs() {
             <div class="section-tabs-list">
                 ${presets.map(p => `<button type="button" class="section-tab" data-preset="${esc(p.id)}">${esc(p.name)}</button>`).join('')}
             </div>
-            <button type="button" class="section-compose ${window.CortexArrange && CortexArrange.on() ? 'active' : ''}" data-edit-layout title="Arrange this view (E)">${window.CortexArrange && CortexArrange.on() ? 'Done' : 'Arrange'}</button>`;
+            <button type="button" class="section-compose ${window.CortexArrange && CortexArrange.on() ? 'active' : ''}" data-edit-layout ${ARRANGE_WORDS()}</button>`;
         bar.hidden = false;
         bar.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
             if (typeof applyWorkspacePreset === 'function') applyWorkspacePreset(b.dataset.preset);
@@ -474,7 +470,7 @@ function renderSectionTabs() {
     const shown = tabsAreViews ? (views.length > 6 ? views.slice(0, 4) : views) : [];
     const folded = tabsAreViews ? views.slice(shown.length) : views;
     const inFold = view && folded.includes(view);
-    const chev = '<svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m2 3.5 3 3 3-3"/></svg>';
+    const chev = cxIcon('down', 14);
     const tabBtn = (on, attr, label) => `<button type="button" role="tab" class="section-tab ${on ? 'active' : ''}" aria-selected="${on}" ${attr}>${label}</button>`;
     const arranging = Boolean(window.CortexArrange && CortexArrange.on());
     bar.hidden = false;
@@ -484,7 +480,7 @@ function renderSectionTabs() {
             ${tabsAreViews && folded.length ? `<button type="button" class="section-tab ${inFold ? 'active' : ''}" data-views aria-haspopup="menu" aria-expanded="false">${inFold ? view.label : 'More'} ${chev}</button>` : ''}
         </div>
         ${!tabsAreViews && folded.length ? `<button type="button" class="section-view" data-views aria-haspopup="menu" aria-expanded="false" title="The views of ${escapeHtml((secTabs.find(t => t.key === activeTab) || sec).label)}">${view ? view.label : 'Views'} ${chev}</button>` : ''}
-        ${phone ? '' : `<button type="button" class="section-compose ${arranging ? 'active' : ''}" data-edit-layout title="Arrange this page your way (E)">${arranging ? 'Done' : 'Arrange'}</button>`}`;
+        ${!window.CortexArrange || !CortexArrange.allowed() || phone ? '' : `<button type="button" class="section-compose ${arranging ? 'active' : ''}" data-edit-layout ${ARRANGE_WORDS()}</button>`}`;
     bar.querySelector('[data-edit-layout]')?.addEventListener('click', () => CortexArrange.toggle());
     bar.querySelectorAll('[data-tab]').forEach(b => onPress(b, () => navigateToSection(navState.section, b.dataset.tab)));
     const openView = (k) => { if (phone && typeof mountMobileSingleModule === 'function') { mountMobileSingleModule(k, false); renderSectionTabs(); } else navigateToSub(k); };
@@ -528,6 +524,7 @@ function openViewMenu(btn, views, current, pick) {
 // The dock: floating glass at the bottom, on the computer and on the phone. It holds Today, the sections
 // you chose (Settings → Appearance) or use, More and the command bar. One light pill marks where you are:
 // it slides from one place to the next, and onto More while More is open.
+// Every place is an icon; only the one you are in says its name.
 // ------------------------------------------------------------------
 const isPhoneNow = () => typeof isMobileViewMode !== 'undefined' && isMobileViewMode;
 function dockSections() {
@@ -537,13 +534,14 @@ function dockSections() {
     // On a computer there is room for all of them: only what you have not opened for three weeks goes under More
     const quiet = window.CortexUsage ? CortexUsage.quietSections() : [];
     if (!isPhoneNow()) return { slots: others.filter(k => !quiet.includes(k)), inMore: others.filter(k => quiet.includes(k)) };
-    const picked = window.CortexUsage ? CortexUsage.slots().filter(k => others.includes(k)) : [];
+    const most = window.CortexGuest ? CortexGuest.dock : window.CortexUsage ? CortexUsage.slots() : [];
+    const picked = most.filter(k => others.includes(k));
     const use = picked.concat(others.filter(k => !picked.includes(k))).slice(0, 3);
     const slots = others.filter(k => use.includes(k));            // the sections keep their usual order
     return { slots, inMore: others.filter(k => !slots.includes(k)) };
 }
 
-const ICON_CMD = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m4 6 4 4-4 4M10 14h6"/></svg>';
+const DOCK_KEY = (k) => `Alt ${visibleSections().indexOf(k) + 1}`;
 
 let dockBuilt = '';          // what the dock holds now: it is rebuilt only when that changes, so the pill can slide
 function renderBottomBar() {
@@ -558,9 +556,9 @@ function renderBottomBar() {
         dockBuilt = built;
         nav.innerHTML = `
             <span class="dock-pill" aria-hidden="true"></span>
-            ${keys.map(k => `<button type="button" class="dock-item" data-sec="${k}" title="Alt + ${visibleSections().indexOf(k) + 1}">${NAV_SECTIONS[k].label}</button>`).join('')}
-            <button type="button" class="dock-item" data-more aria-haspopup="menu" aria-expanded="false">More</button>
-            <button type="button" class="dock-item dock-cmd" data-cmd aria-label="Type a command, a sentence or a search" title="Command bar (Ctrl K)">${ICON_CMD}</button>`;
+            ${keys.map(k => `<button type="button" class="dock-item" data-sec="${k}" aria-label="${NAV_SECTIONS[k].label}" title="${NAV_SECTIONS[k].label} (${DOCK_KEY(k)})">${cxIcon(k, 20)}<span class="dock-name">${NAV_SECTIONS[k].label}</span></button>`).join('')}
+            <button type="button" class="dock-item" data-more aria-haspopup="menu" aria-expanded="false" aria-label="More" title="More">${cxIcon('more', 20)}<span class="dock-name">More</span></button>
+            <button type="button" class="dock-item dock-cmd" data-cmd aria-label="Type a command, a sentence or a search" title="Command bar (Ctrl K)">${cxIcon('command', 20)}</button>`;
         nav.querySelectorAll('[data-sec]').forEach(b => onPress(b, () => navigateToSection(b.dataset.sec)));
         nav.querySelector('[data-cmd]').addEventListener('click', () => { closeMoreSheet(); if (typeof openTerminal === 'function') openTerminal(); });
         nav.querySelector('[data-more]').addEventListener('click', toggleMoreSheet);
@@ -568,12 +566,26 @@ function renderBottomBar() {
     }
     const open = isMoreOpen();
     const onMore = open || navState.mode === 'tiles' || inMore.includes(navState.section);
+    // a section that lives under More: More says its name
+    nav.querySelector('[data-more] .dock-name').textContent = !open && onMore && navState.mode !== 'tiles' ? NAV_SECTIONS[navState.section].label : 'More';
+    const icons = [...nav.querySelectorAll('.dock-item > .cx-i')], x = (el) => el.getBoundingClientRect().left;
+    const before = icons.map(x), left = x(nav);
     nav.querySelectorAll('.dock-item:not(.dock-cmd)').forEach(b => {
         const here = b.dataset.sec ? !onMore && navState.section === b.dataset.sec : onMore;
         b.classList.toggle('active', here);
         if (here && b.dataset.sec) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     nav.querySelector('[data-more]').setAttribute('aria-expanded', String(open));
+    // the icons make room for the name: they glide there with the pill
+    if (nav._placed && !(window.CortexMotion && CortexMotion.reduced())) {
+        icons.forEach(el => { if (el._slide) el._slide.cancel(); });
+        const now = x(nav), after = icons.map(x);
+        icons.forEach((el, i) => {
+            const by = (before[i] - left) - (after[i] - now);
+            if (Math.abs(by) > 0.5) el._slide = el.animate([{ transform: `translateX(${by}px)` }, { transform: 'none' }], { duration: 360, easing: 'cubic-bezier(0.3, 0.9, 0.3, 1)' });
+        });
+    }
+    nav._placed = true;
     placeDockPill(nav);
 }
 
@@ -630,23 +642,22 @@ function toggleMoreSheet() {
     if (!sheet) return;
     if (!sheet.hidden) { closeMoreSheet(); return; }
     const esc = (s) => escapeHtml(String(s));
-    const item = (attrs, label, hint = '') =>
-        `<button type="button" role="menuitem" class="more-item" ${attrs}><span>${label}</span>${hint ? `<span class="dim">${hint}</span>` : ''}</button>`;
-    const hints = { plan: 'Day, week, calendar', notes: 'Folders, graph', study: 'University, math, reading', money: 'Balance, bills', health: 'Gym, diet' };
+    const item = (attrs, icon, label, hint = '') =>
+        `<button type="button" role="menuitem" class="more-item" ${attrs}>${cxIcon(icon)}<span>${label}</span>${hint ? `<span class="dim">${hint}</span>` : ''}</button>`;
     const { inMore } = dockSections();
     const usual = window.CortexUsage ? CortexUsage.usualNow() : [];
     const views = typeof workspacePresets !== 'undefined' ? workspacePresets : [];
     const groups = [
-        inMore.map(k => item(`data-sec="${k}"`, NAV_SECTIONS[k].label, hints[k] || '')),
-        usual.map((k, i) => item(`data-usual="${k}"`, esc(CortexUsage.label(k)), i === 0 ? 'Usually now' : '')),
-        views.map((p, i) => item(`data-view-id="${esc(p.id)}"`, esc(p.name), i === 0 ? 'Saved views' : '')),
+        inMore.map(k => item(`data-sec="${k}"`, k, NAV_SECTIONS[k].label)),
+        usual.map((k, i) => item(`data-usual="${k}"`, CortexIcons.has(k) ? k : CortexUsage.sectionOf(k), esc(CortexUsage.label(k)), i === 0 ? 'usually now' : '')),
+        views.map(p => item(`data-view-id="${esc(p.id)}"`, 'arrange', esc(p.name))),
         [
-            item('data-act="note"', 'Quick note'),
-            isPhoneNow() ? item('data-act="undo"', 'Undo', 'The last change') : '',
-            item('data-act="modules"', 'Modules', 'What you use'),
-            item('data-act="account"', 'Account and sync'),
-            item('data-act="settings"', 'Settings', isPhoneNow() ? '' : '<kbd>,</kbd>'),
-            item('data-act="help"', 'Help', isPhoneNow() ? '' : '<kbd>?</kbd>')
+            item('data-act="note"', 'note', 'Quick note'),
+            isPhoneNow() ? item('data-act="undo"', 'undo', 'Undo') : '',
+            item('data-act="modules"', 'modules', 'Modules'),
+            item('data-act="account"', 'user', 'Account'),
+            item('data-act="settings"', 'settings', 'Settings', isPhoneNow() ? '' : '<kbd>,</kbd>'),
+            item('data-act="help"', 'help', 'Help', isPhoneNow() ? '' : '<kbd>?</kbd>')
         ].filter(Boolean)
     ].filter(g => g.length);
     sheet.innerHTML = `<div class="more-panel" role="menu" aria-label="More">${groups.map(g => g.join('')).join('<div class="more-sep" role="separator"></div>')}</div>`;

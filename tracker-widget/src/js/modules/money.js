@@ -483,7 +483,7 @@ function bankStripHtml() {
             <span class="mx-bank-actions"><button type="button" class="btn btn-sm btn-primary" data-bank="renew">Connect again</button></span></div>`;
     }
     return `<div class="mx-bank is-off"><span class="mx-bank-dot"></span>
-        <span class="mx-bank-text"><strong>Connect isybank</strong> to see your real balance and every movement here, sorted by category.</span>
+        <span class="mx-bank-text"><strong>isybank</strong> Your real balance and movements.</span>
         <span class="mx-bank-actions"><button type="button" class="btn btn-sm btn-primary" data-bank="panel">Connect</button></span></div>`;
 }
 
@@ -600,7 +600,7 @@ function renderMoneyAtomTransactions() {
                 <span class="mx-head-actions">
                     ${bankLinked() ? '<button type="button" class="ghost-btn" data-bank="sync" title="Read the latest movements from the bank">↻</button>' : ''}
                     ${typeof scanBankEmailsNow === 'function' && typeof bridgeWebAppUrl !== 'undefined' && bridgeWebAppUrl ? '<button type="button" class="ghost-btn" data-scan title="Read bank e-mails (Google Apps Script bridge)">Mail</button>' : ''}
-                    <button type="button" class="ghost-btn" data-add title="Add an expense by hand">+</button>
+                    <button type="button" class="ghost-btn" data-add title="Add an expense by hand">${cxIcon('add', 16)}</button>
                 </span>
             </div>
             <div class="mx-filters">
@@ -825,9 +825,9 @@ function renderMoneyAtomAnalytics(precomputed = null) {
             <div class="mx-head">
                 <span class="section-label">Spending</span>
                 <span class="mx-month-nav">
-                    <button type="button" class="ghost-btn" data-m="-1" title="Previous month">‹</button>
+                    <button type="button" class="ghost-btn" data-m="-1" title="Previous month">${cxIcon('left', 16)}</button>
                     <span class="mx-month">${monthLabel(ym)}</span>
-                    <button type="button" class="ghost-btn" data-m="1" ${isNow ? 'disabled' : ''} title="Next month">›</button>
+                    <button type="button" class="ghost-btn" data-m="1" ${isNow ? 'disabled' : ''} title="Next month">${cxIcon('right', 16)}</button>
                 </span>
             </div>
             <div class="mx-kpis">
@@ -923,9 +923,9 @@ function categoryManagerHtml() {
     const rules = (mCatRules || []).slice().sort((a, b) => a.category.localeCompare(b.category));
     return `<div class="mx-catman">
         <div class="mx-catman-add"><input type="text" class="form-control form-control-sm" data-newcat placeholder="+ New category (Enter)"></div>
-        <div class="mx-chips">${mCategories.map(c => `<span class="mx-chip"><span class="mx-dot" style="background:${catColor(c)}"></span>${escapeHtml(c)}<button type="button" class="icon-btn" data-ren="${escapeHtml(c)}" title="Rename">✎</button><button type="button" class="icon-btn delete" data-del="${escapeHtml(c)}" title="Delete">×</button></span>`).join('')}</div>
+        <div class="mx-chips">${mCategories.map(c => `<span class="mx-chip"><span class="mx-dot" style="background:${catColor(c)}"></span>${escapeHtml(c)}<button type="button" class="icon-btn" data-ren="${escapeHtml(c)}" title="Rename">${cxIcon('edit', 14)}</button><button type="button" class="icon-btn delete" data-del="${escapeHtml(c)}" title="Delete">${cxIcon('close', 14)}</button></span>`).join('')}</div>
         ${rules.length ? `<div class="mx-label" style="margin-top:var(--space-2)">What Money learned</div>
-        <div class="mx-rules">${rules.map(r => `<div class="mx-rule"><span>${escapeHtml(r.match)}</span><span class="u-dim">→</span><span>${escapeHtml(r.category)}</span><button type="button" class="icon-btn delete" data-rule="${escapeHtml(r.id)}" title="Forget">×</button></div>`).join('')}</div>` : ''}
+        <div class="mx-rules">${rules.map(r => `<div class="mx-rule"><span>${escapeHtml(r.match)}</span><span class="u-dim">→</span><span>${escapeHtml(r.category)}</span><button type="button" class="icon-btn delete" data-rule="${escapeHtml(r.id)}" title="Forget">${cxIcon('close', 14)}</button></div>`).join('')}</div>` : ''}
     </div>`;
 }
 function bindCategoryManager(root) {
@@ -1060,8 +1060,8 @@ function renderVaultsSection(targetContainer = null) {
             <div class="mx-pig-actions">
                 <button type="button" class="btn btn-sm" data-a="in">+ Add</button>
                 <button type="button" class="btn btn-sm" data-a="out">− Take out</button>
-                <button type="button" class="icon-btn" data-a="edit" title="Edit">✎</button>
-                <button type="button" class="icon-btn delete" data-a="del" title="Delete">×</button>
+                <button type="button" class="icon-btn" data-a="edit" title="Edit">${cxIcon('edit', 14)}</button>
+                <button type="button" class="icon-btn delete" data-a="del" title="Delete">${cxIcon('close', 14)}</button>
             </div>`;
         card.querySelector('[data-a="in"]').onclick = () => openVaultTransferModal(v.id, 'in');
         card.querySelector('[data-a="out"]').onclick = () => openVaultTransferModal(v.id, 'out');
@@ -1152,7 +1152,7 @@ function renderMoneyAtomBills() {
             <div class="mx-head">
                 <span class="section-label">Subscriptions &amp; bills</span>
                 <span class="mx-head-meta">${eur0(monthly)}/month · ${eur0(monthly * 12)}/year</span>
-                <span class="mx-head-actions"><button type="button" class="ghost-btn" data-add title="Add a bill by hand">+</button></span>
+                <span class="mx-head-actions"><button type="button" class="ghost-btn" data-add title="Add a bill by hand">${cxIcon('add', 16)}</button></span>
             </div>
             <div class="mx-bills">
                 ${subs.length ? `<div class="mx-label">Spotted in your movements</div>` : ''}
@@ -1160,14 +1160,14 @@ function renderMoneyAtomBills() {
                     <span class="mx-dot" style="background:${catColor(s.category)}"></span>
                     <div class="mx-bill-text"><div>${escapeHtml(s.name)}</div><small>${s.cadence === 'monthly' ? 'monthly' : s.cadence === 'weekly' ? 'weekly' : 'yearly'} · next ~${escapeHtml(niceDate(s.next))} · ${s.count} payments</small></div>
                     <strong class="u-tnum">${eur(s.typical)}</strong>
-                    <button type="button" class="icon-btn" data-ignore="${escapeHtml(s.key)}" title="Not a subscription">×</button>
+                    <button type="button" class="icon-btn" data-ignore="${escapeHtml(s.key)}" title="Not a subscription">${cxIcon('close', 14)}</button>
                 </div>`).join('')}
                 ${mRecurring.length ? `<div class="mx-label">Added by you</div>` : ''}
                 ${mRecurring.map(r => `<div class="mx-bill">
                     <span class="mx-dot" style="background:var(--text-dim)"></span>
                     <div class="mx-bill-text"><div>${escapeHtml(r.title)}</div><small>every month on the ${escapeHtml(String(r.dayOfMonth))}${r.endDate ? ' · until ' + escapeHtml(niceDate(r.endDate)) : ''}</small></div>
                     <strong class="u-tnum">${eur(r.amount)}</strong>
-                    <button type="button" class="icon-btn delete" data-del="${escapeHtml(r.id)}" title="Delete">×</button>
+                    <button type="button" class="icon-btn delete" data-del="${escapeHtml(r.id)}" title="Delete">${cxIcon('close', 14)}</button>
                 </div>`).join('')}
                 ${!subs.length && !mRecurring.length ? `<div class="mx-empty">${bankEverConnected() ? 'No regular payments spotted yet: they show up after two months of the same charge.' : 'Subscriptions are spotted automatically once the bank is connected. You can also add a bill with +.'}</div>` : ''}
             </div>
@@ -1226,7 +1226,7 @@ function renderMoneyAtomIncubator() {
             <div class="category-title">${escapeHtml(catName)}</div>
             <div class="u-flex u-ai-center u-gap-2">
                 <span class="u-fs-2xs u-dim u-tnum">${sum > 0 ? eur(sum) : ''}</span>
-                <div class="action-btns"><button type="button" class="icon-btn delete" title="Delete list">×</button></div>
+                <div class="action-btns"><button type="button" class="icon-btn delete" title="Delete list">${cxIcon('close', 14)}</button></div>
             </div>`;
         head.querySelector('.delete').onclick = () => deleteWishCategory(catName);
         group.appendChild(head);
@@ -1323,7 +1323,7 @@ function buildWishItemRowDom(w) {
             <div class="u-flex u-gap-1 u-ai-center">
                 <input type="number" step="0.01" class="form-control form-control-sm no-spinners inline-buy-price" style="width:75px;" placeholder="€" value="${costVal}">
                 <button type="button" class="btn btn-primary btn-sm btn-confirm-buy">✓</button>
-                <button type="button" class="btn btn-sm btn-cancel-buy">×</button>
+                <button type="button" class="btn btn-sm btn-cancel-buy" aria-label="Remove">${cxIcon('close', 14)}</button>
             </div>`;
         const price = row.querySelector('.inline-buy-price');
         const confirm = () => { const p = roundCurrency(price.value); if (p <= 0) { price.focus(); return; } buyingInlineWishId = null; executeWishPurchase(w.id, p); };
@@ -1352,8 +1352,8 @@ function buildWishItemRowDom(w) {
             <span class="wish-price-badge" style="font-size:var(--font-xs); color:${hasCost ? 'var(--text-main)' : 'var(--text-dim)'}; font-weight:${hasCost ? 'bold' : 'normal'}; font-variant-numeric:tabular-nums; cursor:pointer;" title="Set the price">${hasCost ? eur(costVal) : '+ €'}</span>
             <div class="m-row-hover-tools">
                 <button type="button" class="icon-btn btn-wish-buy u-green" title="Bought it: log the expense">✓</button>
-                <button type="button" class="icon-btn btn-wish-edit" title="Edit">✎</button>
-                <button type="button" class="icon-btn delete btn-wish-del" title="Delete">×</button>
+                <button type="button" class="icon-btn btn-wish-edit" title="Edit">${cxIcon('edit', 14)}</button>
+                <button type="button" class="icon-btn delete btn-wish-del" title="Delete">${cxIcon('close', 14)}</button>
             </div>
         </div>`;
     row.querySelector('.wish-price-badge').onclick = (e) => { e.stopPropagation(); editingWishId = w.id; renderMoneyAtomIncubator(); };
@@ -1472,7 +1472,7 @@ function renderBankPanel() {
     }
 
     box.innerHTML = `
-        <div class="mx-bp-head"><h2>Bank</h2><button type="button" class="icon-btn" data-bp="close" title="Close">×</button></div>
+        <div class="mx-bp-head"><h2>Bank</h2><button type="button" class="icon-btn" data-bp="close" title="Close">${cxIcon('close', 14)}</button></div>
         ${body}
         <p class="mx-bp-foot">Read only, through PSD2: Cortex sees balances and movements and can never make payments. Your bank password is typed only on isybank's own page.</p>`;
 

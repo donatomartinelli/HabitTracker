@@ -528,9 +528,9 @@
                     ${on && has ? `<div class="sd-here">
                         <span class="sd-here-label dim">here</span>
                         <div class="study-stepper" title="How much of ${esc(t.title)} you study in this window (breaks come on top)">
-                            <button type="button" data-sd-step="-${STEP}" aria-label="${STEP} minutes less" ${mins <= 0 ? 'disabled' : ''}>−</button>
+                            <button type="button" data-sd-step="-${STEP}" aria-label="${STEP} minutes less" ${mins <= 0 ? 'disabled' : ''}>${cxIcon('minus', 16)}</button>
                             <input type="text" inputmode="numeric" class="sd-mins ${mins <= 0 ? 'is-zero' : ''}" value="${esc(dur(mins))}" data-sd-mins aria-label="Time for ${esc(t.title)} in this window">
-                            <button type="button" data-sd-step="${STEP}" aria-label="${STEP} minutes more">+</button>
+                            <button type="button" data-sd-step="${STEP}" aria-label="${STEP} minutes more">${cxIcon('add', 16)}</button>
                         </div>
                     </div>` : '<span class="sd-here is-empty"></span>'}
                 </div>`;
@@ -592,7 +592,7 @@
                 </div>
                 <span class="sd-head-actions">
                     ${D.id ? '<button type="button" class="btn btn-sm sd-delete" data-sd-remove>Delete</button>' : ''}
-                    <button type="button" class="hdr-icon" data-sd-cancel aria-label="Close without saving">×</button>
+                    <button type="button" class="hdr-icon" data-sd-cancel aria-label="Close without saving">${cxIcon('close', 18)}</button>
                 </span>
             </div>
             <div class="sd-body">

@@ -327,7 +327,7 @@
             <div class="modules-panel" role="dialog" aria-modal="true" aria-labelledby="account-title">
                 <div class="modules-head">
                     <span id="account-title" class="section-label">Account and sync</span>
-                    <button type="button" class="hdr-icon" data-close aria-label="Close">×</button>
+                    <button type="button" class="hdr-icon" data-close aria-label="Close">${cxIcon('close', 18)}</button>
                 </div>
                 ${body}
             </div>`;

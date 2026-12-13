@@ -292,6 +292,18 @@ const MACRO_SUBMODULES_MAP = {
 let macroDefaultTrees = safeJsonParse(cortexStore.getItem('tracker_macro_default_trees'), {});
 let isLayoutEditMode = false;      // the panes of a page are loose (js/core/arrange.js)
 
+// How the panes of a page sit. The tablet has its own ('tablet/plan'); until it does, it shows the computer's.
+// The phone shows one view at a time and has none.
+const TREE_OF = typeof MY_KIND !== 'undefined' && MY_KIND === 'tablet' ? 'tablet/' : '';
+const ownTree = (key) => macroDefaultTrees[TREE_OF + key] || macroDefaultTrees[key] || null;
+function setOwnTree(key, tree) {
+    if (tree) macroDefaultTrees[TREE_OF + key] = JSON.parse(JSON.stringify(tree));
+    else delete macroDefaultTrees[TREE_OF + key];
+    if (window.CortexGuest) { CortexGuest.saveTree(TREE_OF + key, tree); return; }
+    saveMacroDefaultTrees();
+    if (typeof markLocalChangeForCloud === 'function') markLocalChangeForCloud();
+}
+
 
 function saveMacroDefaultTrees() {
     if (typeof persistKeysMap === 'function') {
@@ -304,9 +316,7 @@ function saveMacroDefaultTrees() {
 // Restituisce l'albero di default per qualsiasi Macro-Modulo (con fallback automatico finché non unisci le Branch 2-4)
 function getMacroDefaultSubtree(macroKey) {
     if (macroKey === 'today') return makePaneNode('today');     // Overview is a board of cards, not panes
-    if (macroDefaultTrees[macroKey]) {
-        return JSON.parse(JSON.stringify(macroDefaultTrees[macroKey]));
-    }
+    if (ownTree(macroKey)) return JSON.parse(JSON.stringify(ownTree(macroKey)));
     if (macroKey === 'money') {
         // Summary on top; movements on the left; where the money goes and the piggy banks on the right
         return makeSplitNode('col', 0.26,
@@ -385,7 +395,7 @@ function collectLeafPanes(node, out = []) {
 function isMacroContainerKey(modKey) {
     if (modKey === 'money') return true;
     if (modKey === 'today') return false;
-    if (macroDefaultTrees[modKey]) return true;
+    if (ownTree(modKey)) return true;
     if (modKey === 'calendar' && typeof renderCalendarAtomGrid === 'function') return true;
     if (modKey === 'diet' && typeof renderDietAtomToday === 'function') return true;
     if (modKey === 'gym' && typeof renderGymAtomToday === 'function') return true;

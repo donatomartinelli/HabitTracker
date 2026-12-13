@@ -439,6 +439,14 @@ function saveAppleShortcuts() {
     persistKeysMap({ 'cortex_apple_shortcuts': appleShortcuts });
 }
 
+// Cortex in the Claude app (js/core/claude-link.js). Not in the backup file: its key opens your data.
+let claudeLink = safeJsonParse(cortexStore.getItem('cortex_claude_link'), {});
+if (!claudeLink || typeof claudeLink !== 'object' || Array.isArray(claudeLink)) claudeLink = {};
+
+function saveClaudeLink() {
+    persistKeysMap({ 'cortex_claude_link': claudeLink });
+}
+
 // The title a recurring task shows on a given day: the gym says which workout it is
 function taskTitleOn(t, dateStr) {
     if (t && typeof isGymRoutineTask === 'function' && isGymRoutineTask(t) && typeof gymTitleForDate === 'function') {

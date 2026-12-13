@@ -653,7 +653,7 @@ function addHabitTimeWindow(start = '', end = '', days = []) {
                 <label>End</label>
                 <input type="time" class="form-control h-end" value="${end}">
             </div>
-            <button type="button" class="icon-btn delete" onclick="this.parentElement.parentElement.remove()" style="margin-top:var(--space-5);">×</button>
+            <button type="button" class="icon-btn delete" onclick="this.parentElement.parentElement.remove()" style="margin-top:var(--space-5);" aria-label="Remove">${cxIcon('close', 14)}</button>
         </div>
         <div class="days-checkboxes u-flex u-gap-3">${checksHtml}</div>
     `;
@@ -686,7 +686,7 @@ function addRoutineTimeWindow(start = '', end = '', days = []) {
                 <label>End</label>
                 <input type="time" class="form-control rtn-end" value="${end}">
             </div>
-            <button type="button" class="icon-btn delete" onclick="this.parentElement.parentElement.remove()" style="margin-top:var(--space-5);">×</button>
+            <button type="button" class="icon-btn delete" onclick="this.parentElement.parentElement.remove()" style="margin-top:var(--space-5);" aria-label="Remove">${cxIcon('close', 14)}</button>
         </div>
         <div class="days-checkboxes u-flex u-gap-3">${checksHtml}</div>
     `;
@@ -705,7 +705,7 @@ function addRoutineFormSubsection(secTitle = '', stepTitlesArray = [], existingS
     secBox.innerHTML = `
         <div class="u-flex u-jc-between u-ai-center u-gap-2">
             <input type="text" class="form-control form-control-sm rtn-sec-name-inp u-bold" placeholder="Sub-section Name (e.g. Grooming, Casa, Chiusura)..." value="${escapeHtml(secTitle)}">
-            <button type="button" class="icon-btn delete" onclick="this.parentElement.parentElement.remove()" title="Remove Sub-section">×</button>
+            <button type="button" class="icon-btn delete" onclick="this.parentElement.parentElement.remove()" title="Remove Sub-section">${cxIcon('close', 14)}</button>
         </div>
         <div class="rtn-sec-steps-list u-flex u-col u-gap-1"></div>
         <div class="u-flex u-gap-2">
@@ -723,7 +723,7 @@ function addRoutineFormSubsection(secTitle = '', stepTitlesArray = [], existingS
         row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:var(--space-2); padding:var(--space-1) var(--space-2); background:rgba(255,255,255,0.02); border:1px solid var(--border-color);';
         row.innerHTML = `
             <input type="text" class="form-control form-control-sm rtn-step-val-inp u-border-0" value="${escapeHtml(clean)}" style="background:transparent; padding:2px var(--space-1);">
-            <button type="button" class="icon-btn delete" onclick="this.parentElement.remove()">×</button>
+            <button type="button" class="icon-btn delete" onclick="this.parentElement.remove()" aria-label="Remove">${cxIcon('close', 14)}</button>
         `;
         stepsList.appendChild(row);
     };
@@ -1235,7 +1235,7 @@ function renderRoutinesManagerList() {
                 </div>
                 <div class="u-flex u-gap-2">
                     <button type="button" class="btn btn-sm btn-edit-rtn">Edit</button>
-                    <button type="button" class="icon-btn delete btn-del-rtn">×</button>
+                    <button type="button" class="icon-btn delete btn-del-rtn" aria-label="Remove">${cxIcon('close', 14)}</button>
                 </div>
             </div>
         `;
@@ -1289,7 +1289,7 @@ function renderMedsManagerList() {
                     <input type="number" class="form-control form-control-sm no-spinners med-stock-quick u-tc" style="width:65px;" value="${m.stock ?? 0}">
                 </div>
                 <button type="button" class="btn btn-sm btn-edit-med">Edit</button>
-                <button type="button" class="icon-btn delete btn-del-med">×</button>
+                <button type="button" class="icon-btn delete btn-del-med" aria-label="Remove">${cxIcon('close', 14)}</button>
             </div>
         `;
 
@@ -1348,7 +1348,7 @@ function renderGhostLayersManagerList() {
                 </div>
                 <div class="u-flex u-gap-2 u-noshrink">
                     <button type="button" class="btn btn-sm btn-edit-ghost">Edit</button>
-                    <button type="button" class="icon-btn delete btn-del-ghost">×</button>
+                    <button type="button" class="icon-btn delete btn-del-ghost" aria-label="Remove">${cxIcon('close', 14)}</button>
                 </div>
             </div>
         `;
@@ -1463,7 +1463,7 @@ function renderTasks() {
             el: tvRow({
                 info: true, color: e.color || '#b84b4b',
                 time: e.start ? (e.end ? `${e.start}–${e.end}` : e.start) : 'all day',
-                title: e.title, sub: '<span class="tv-kind">event</span>',
+                title: e.title,
                 onClick: (ev) => { if (typeof openEventQuickEditPopover === 'function') openEventQuickEditPopover(e.id, ev.currentTarget); }
             })
         });
@@ -1482,7 +1482,7 @@ function renderTasks() {
                 start: tvMin(tw.start),
                 el: tvRow({
                     color: t.color, time: `${tw.start}–${tw.end}`, title: taskTitleOn(t, date), done,
-                    sub: `<span class="tv-kind">${tvEsc(t.category || '')}</span>`,
+                    sub: t.category && !String(t.title).toLowerCase().includes(String(t.category).toLowerCase()) ? `<span class="tv-kind">${tvEsc(t.category)}</span>` : '',
                     meta: inst > 1 ? `${ticks}/${inst}` : '',
                     check: { checked: done, partial: !done && ticks > 0, onClick: () => toggleTaskSmart(t.id, date) },
                     locked: t.priority === 'optional' && !highDone
@@ -1512,7 +1512,7 @@ function renderTasks() {
             });
             return;
         }
-        let kind = 'planned';
+        let kind = '';
         let title = b.title;
         if (b.isTransport) {
             kind = 'transport';
@@ -1524,17 +1524,17 @@ function renderTasks() {
             const win = window.CortexStudy ? CortexStudy.findWindow(date, b.studyWindowId) : null;
             const ph = b.phase && window.CortexStudy ? CortexStudy.phaseLabel(b.phase) : '';
             kind = `study${win ? ' · ' + tvEsc(win.place) : ''}${ph ? ' · ' + tvEsc(ph) : ''}`;
-        } else if (tpl && tpl.isTodo) kind = 'to-do';
+        }
         timed.push({
             start: tvMin(b.start),
-            el: tvRow({ info: true, color: b.color, time: `${b.start}–${b.end}`, title, sub: `<span class="tv-kind">${kind}</span>` })
+            el: tvRow({ info: true, color: b.color, time: `${b.start}–${b.end}`, title, sub: kind ? `<span class="tv-kind">${kind}</span>` : '' })
         });
     });
     (routinesData || []).forEach(r => {
         if (!r || r.type !== 'timed' || !isRoutineActiveOnDate(r, date)) return;
         (r.timeWindows || []).forEach(tw => {
             if (tw && tw.days && tw.days.includes(dayIdx)) {
-                timed.push({ start: tvMin(tw.start), el: tvRow({ info: true, color: r.color, time: `${tw.start}–${tw.end}`, title: r.title, sub: '<span class="tv-kind">routine</span>' }) });
+                timed.push({ start: tvMin(tw.start), el: tvRow({ info: true, color: r.color, time: `${tw.start}–${tw.end}`, title: r.title }) });
             }
         });
     });

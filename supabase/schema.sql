@@ -98,3 +98,6 @@ grant select on public.calendar_feeds to service_role;
 grant select on public.cortex_state to service_role;
 
 -- The "apple" Edge Function (iPhone Shortcuts) reads the same data by its secret key
+
+-- The "claude" Edge Function (Cortex in the Claude app) also writes it
+grant update on public.cortex_state to service_role;

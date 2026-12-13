@@ -18,6 +18,25 @@
 (function () {
     'use strict';
 
+    // ------------------------------------------------------------------
+    // A GUEST: the phone or the tablet shown on the computer (js/core/device-view.js). The same app in a
+    // frame, with a copy of your data in memory: it signs in nowhere, talks to nobody and saves nothing.
+    // Only how it looks goes back to the computer (js/core/prefs.js, saveLook).
+    // ------------------------------------------------------------------
+    const GUEST = (() => {
+        try {
+            const host = window.parent !== window && window.frameElement && window.parent.CortexDeviceView;
+            return host ? host.guest(window.frameElement) : null;
+        } catch (e) { return null; }
+    })();
+    if (GUEST) {
+        window.CortexGuest = GUEST;
+        try { delete window.__TAURI__; } catch (e) { /* below */ }
+        if (window.__TAURI__) window.__TAURI__ = undefined;
+    }
+    // what reaches outside, or happens on its own, has no place in a guest
+    const NOT_IN_GUEST = ['realtime', 'desktop', 'reminders', 'bank', 'apple-caldav', 'apple-calendar', 'external-bridge', 'iphone-bridge', 'claude-link', 'usage', 'onboarding', 'updates', 'device-view'];
+
     const DB_NAME = 'CortexScalableDB';
     const DB_VERSION = 2;            // v2: aggiunto archivio istantanee giornaliere
     const KV = 'kv_store';
@@ -27,14 +46,15 @@
     // Ordine di caricamento degli script dell'app (prima era nei tag <script> di index.html)
     const APP_SCRIPTS = [
         'js/core/keyguard.js',
+        'js/core/icons.js',
         'js/core/state.js',
+        'js/core/devices.js',
         'js/core/prefs.js',
         'js/core/glass.js',
         'js/core/motion.js',
         'js/core/sync-merge.js',
         'js/core/cloud-sync.js',
         'js/core/cloud-account.js',
-        'js/core/devices.js',
         'js/core/realtime.js',
         'js/core/desktop.js',
         'js/core/reminders.js',
@@ -74,6 +94,7 @@
         'js/modules/today.js',
         'js/modules/review.js',
         'js/core/iphone-bridge.js',
+        'js/core/claude-link.js',
         'js/ai/gemini-agent.js',
         'js/ai/terminal-ui.js',
         'js/ai/palette.js',
@@ -81,12 +102,13 @@
         'js/core/usage.js',
         'js/core/navigator.js',
         'js/core/arrange.js',
+        'js/core/device-view.js',
         'js/core/settings-page.js',
         'js/core/help.js',
         'js/core/onboarding.js',
         'js/core/feedback.js',
         'js/core/updates.js'
-    ];
+    ].filter(src => !GUEST || !NOT_IN_GUEST.includes(src.replace(/^.*\/|\.js$/g, '')));
     window.CORTEX_APP_SCRIPTS = APP_SCRIPTS;
 
     // ------------------------------------------------------------------
@@ -214,6 +236,7 @@
             value = String(value);
             if (mem.get(key) === value) return;
             mem.set(key, value);
+            if (GUEST) return;
             pendingPuts.set(key, value);
             scheduleFlush();
             mirrorToLocalStorage(key, value);
@@ -221,6 +244,7 @@
         removeItem(key) {
             key = String(key);
             mem.delete(key);
+            if (GUEST) return;
             pendingPuts.set(key, null);
             scheduleFlush();
             mirrorToLocalStorage(key, null);
@@ -305,6 +329,7 @@
     // ------------------------------------------------------------------
     // The last few errors stay on this device only: "Send feedback" can attach them if you agree.
     function logError(msg) {
+        if (GUEST) return;
         try {
             const list = JSON.parse(localStorage.getItem('cortex_error_log') || '[]');
             list.unshift({ at: new Date().toISOString(), msg: String(msg).slice(0, 300) });
@@ -355,6 +380,7 @@
     }
 
     async function hydrate() {
+        if (GUEST) { Object.entries(GUEST.data()).forEach(([k, v]) => mem.set(k, v)); return; }
         // 1. Copia da localStorage (dati vecchi o chiavi mai finite in IndexedDB)
         try {
             for (let i = 0; i < localStorage.length; i++) {
@@ -401,7 +427,8 @@
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fire, { once: true });
         else fire();
 
-        setTimeout(takeDailySnapshot, 5000);
+        if (GUEST) setTimeout(() => GUEST.ready(), 0);
+        else setTimeout(takeDailySnapshot, 5000);
     }
 
     start();

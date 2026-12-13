@@ -53,7 +53,7 @@
                         <button type="button" class="btn btn-sm ask-mob-btn" onmousedown="event.preventDefault(); triggerMobileTerminalTab()" ontouchend="event.preventDefault(); triggerMobileTerminalTab()">Tab</button>
                         <button type="button" class="btn btn-sm ask-mob-btn" onmousedown="event.preventDefault(); triggerMobileTerminalStage()" ontouchend="event.preventDefault(); triggerMobileTerminalStage()">+ Stage</button>
                         <button type="button" class="btn btn-primary btn-sm ask-mob-btn" onmousedown="event.preventDefault(); triggerMobileTerminalRun()" ontouchend="event.preventDefault(); triggerMobileTerminalRun()">Run</button>
-                        <button type="button" class="icon-btn ask-mob-close" onmousedown="event.preventDefault(); closeTerminal()" ontouchend="event.preventDefault(); closeTerminal()">×</button>
+                        <button type="button" class="icon-btn ask-mob-close" onmousedown="event.preventDefault(); closeTerminal()" ontouchend="event.preventDefault(); closeTerminal()" aria-label="Close" data-icon="close" data-icon-size="14"></button>
                     </div>
                 </div>
 
@@ -78,12 +78,12 @@
         </div>
 
         <div class="header-right">
-            <button type="button" class="hdr-icon glass-toggle" data-glass-toggle onclick="toggleTransparent()" aria-label="Transparent window" title="Transparent (T)" hidden>Glass</button>
-            <button id="btn-cloud-sync-hdr" class="hdr-icon" onclick="triggerManualCloudSync()" aria-label="Sync now">Sync</button>
-            <button id="btn-settings-app" class="hdr-icon" onclick="openSettingsModal()" aria-label="Settings" title="Settings">Settings</button>
+            <button type="button" class="hdr-icon glass-toggle" data-glass-toggle onclick="toggleTransparent()" aria-label="Transparent window" title="Transparent (T)" data-icon="glass" hidden></button>
+            <button id="btn-cloud-sync-hdr" class="hdr-icon" onclick="triggerManualCloudSync()" aria-label="Sync now" data-sync-state="idle"></button>
+            <button id="btn-settings-app" class="hdr-icon" onclick="openSettingsModal()" aria-label="Settings" title="Settings (,)" data-icon="settings"></button>
             <span class="hdr-win-controls">
-                <button id="btn-minimize-app" class="hdr-icon" aria-label="Minimize" title="Minimize">–</button>
-                <button id="btn-close-app" class="hdr-icon delete" aria-label="Close" title="Close">×</button>
+                <button id="btn-minimize-app" class="hdr-icon" aria-label="Minimize" title="Minimize" data-icon="minus"></button>
+                <button id="btn-close-app" class="hdr-icon delete" aria-label="Close" title="Close" data-icon="close"></button>
             </span>
         </div>
 
@@ -101,10 +101,10 @@
                 <span id="header-focus-title" class="header-focus-title">Task</span>
             </button>
             <div class="header-focus-actions">
-                <button type="button" id="btn-header-focus-pause" class="header-focus-btn" onclick="togglePomodoroPause()">Pause</button>
-                <button type="button" class="header-focus-btn" data-focus-next onclick="skipPomodoroPhase()">Skip</button>
-                <button type="button" class="header-focus-btn hide-narrow" onclick="openFullscreenFocusOverlay()">Full screen</button>
-                <button type="button" class="header-focus-btn danger" onclick="stopPomodoro()" aria-label="Stop focus">×</button>
+                <button type="button" id="btn-header-focus-pause" class="header-focus-btn" data-focus-pause onclick="togglePomodoroPause()"></button>
+                <button type="button" class="header-focus-btn" data-focus-next onclick="skipPomodoroPhase()"></button>
+                <button type="button" class="header-focus-btn hide-narrow" data-icon="full" data-icon-size="16" onclick="openFullscreenFocusOverlay()" aria-label="Full screen" title="Full screen"></button>
+                <button type="button" class="header-focus-btn danger" data-icon="stop" data-icon-size="16" onclick="stopPomodoro()" aria-label="Stop focus" title="Stop"></button>
             </div>
         </div>
     </div>
@@ -114,13 +114,13 @@
         <div data-tauri-drag-region class="hud-pod-topbar">
             <span data-tauri-drag-region id="hud-pod-clock" class="hud-pod-clock">00:00 · day 00</span>
             <div class="hud-pod-win-btns">
-                <button type="button" class="icon-btn win-ctrl-btn glass-toggle" data-glass-toggle onclick="toggleTransparent()" aria-label="Transparent window" title="Transparent (T)" hidden>◐</button>
-                <button type="button" class="icon-btn win-ctrl-btn" data-ghost-btn onclick="window.CortexDesktop && CortexDesktop.setGhost(true)" title="Ghost: only the timer, see-through, clicks pass through (Alt+Shift+G brings it back)" aria-label="Ghost HUD" hidden>◌</button>
-                <button type="button" class="icon-btn win-ctrl-btn" onclick="toggleHudMode(false); setTimeout(() => openSettingsPage('hud'), 80)" title="Choose what the HUD shows" aria-label="HUD settings">⚙</button>
-                <button type="button" class="icon-btn win-ctrl-btn" onclick="openQuickNoteModal()" title="Quick note" aria-label="Quick note">+</button>
-                <button type="button" class="icon-btn win-ctrl-btn" onclick="toggleHudMode(false)" title="Back to the whole app (H)" aria-label="Back to the whole app">⤢</button>
-                <button type="button" class="icon-btn win-ctrl-btn" onclick="if(window.__TAURI__?.window) window.__TAURI__.window.getCurrentWindow().minimize()" aria-label="Minimize">–</button>
-                <button type="button" class="icon-btn delete win-ctrl-btn" onclick="if(window.__TAURI__?.window) window.__TAURI__.window.getCurrentWindow().close(); else window.close();" aria-label="Close">×</button>
+                <button type="button" class="icon-btn win-ctrl-btn glass-toggle" data-glass-toggle onclick="toggleTransparent()" aria-label="Transparent window" title="Transparent (T)" data-icon="glass" data-icon-size="16" hidden></button>
+                <button type="button" class="icon-btn win-ctrl-btn" data-ghost-btn onclick="window.CortexDesktop && CortexDesktop.setGhost(true)" title="Ghost: only the timer, see-through, clicks pass through (Alt+Shift+G brings it back)" aria-label="Ghost HUD" data-icon="ghost" data-icon-size="16" hidden></button>
+                <button type="button" class="icon-btn win-ctrl-btn" onclick="toggleHudMode(false); setTimeout(() => openSettingsPage('hud'), 80)" title="Choose what the HUD shows" aria-label="HUD settings" data-icon="settings" data-icon-size="16"></button>
+                <button type="button" class="icon-btn win-ctrl-btn" onclick="openQuickNoteModal()" title="Quick note" aria-label="Quick note" data-icon="note" data-icon-size="16"></button>
+                <button type="button" class="icon-btn win-ctrl-btn" onclick="toggleHudMode(false)" title="Back to the whole app (H)" aria-label="Back to the whole app" data-icon="full" data-icon-size="16"></button>
+                <button type="button" class="icon-btn win-ctrl-btn" onclick="if(window.__TAURI__?.window) window.__TAURI__.window.getCurrentWindow().minimize()" aria-label="Minimize" data-icon="minus" data-icon-size="16"></button>
+                <button type="button" class="icon-btn delete win-ctrl-btn" onclick="if(window.__TAURI__?.window) window.__TAURI__.window.getCurrentWindow().close(); else window.close();" aria-label="Close" data-icon="close" data-icon-size="16"></button>
             </div>
         </div>
         <div class="hud-pod-search">
@@ -137,13 +137,13 @@
     <div id="mobile-top-nav-strip" class="mobile-top-nav-strip" style="display: none;">
         <div class="mobile-date-quick-row">
             <div style="display: flex; gap: 4px; align-items: center;">
-                <button type="button" class="hdr-icon" onclick="shiftSelectedDate(-1)" aria-label="Previous day">‹</button>
+                <button type="button" class="hdr-icon" onclick="shiftSelectedDate(-1)" aria-label="Previous day" data-icon="left"></button>
                 <button type="button" id="mob-date-Display-btn" class="btn btn-sm btn-primary" onclick="jumpToDate(todayStr)">Today</button>
-                <button type="button" class="hdr-icon" onclick="shiftSelectedDate(1)" aria-label="Next day">›</button>
+                <button type="button" class="hdr-icon" onclick="shiftSelectedDate(1)" aria-label="Next day" data-icon="right"></button>
             </div>
             <div style="display: flex; gap: 4px; align-items: center;">
-                <button type="button" id="mob-undo-btn" class="hdr-icon" onclick="performGlobalUndo()" aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
-                <button type="button" id="mob-redo-btn" class="hdr-icon" onclick="performGlobalRedo()" aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>
+                <button type="button" id="mob-undo-btn" class="hdr-icon" onclick="performGlobalUndo()" aria-label="Undo" title="Undo (Ctrl Z)" data-icon="undo"></button>
+                <button type="button" id="mob-redo-btn" class="hdr-icon" onclick="performGlobalRedo()" aria-label="Redo" title="Redo (Ctrl Y)" data-icon="redo"></button>
             </div>
         </div>
         <div id="mobile-submod-pills" class="mobile-submod-pills" style="display: none;"></div>
@@ -177,8 +177,8 @@
                         <span id="calendar-month-name" style="font-size: var(--font-xs); color: var(--text-dim); margin-left: 6px; ">Month year</span>
                     </div>
                     <div style="display: flex; gap: 6px; align-items: center;">
-                        <button type="button" class="btn btn-sm" onclick="changeMonth(-1)">‹</button>
-                        <button type="button" class="btn btn-sm" onclick="changeMonth(1)">›</button>
+                        <button type="button" class="btn btn-sm" onclick="changeMonth(-1)" aria-label="Previous" data-icon="left" data-icon-size="16"></button>
+                        <button type="button" class="btn btn-sm" onclick="changeMonth(1)" aria-label="Next" data-icon="right" data-icon-size="16"></button>
                     </div>
                 </div>
 
@@ -203,7 +203,7 @@
                     </div>
                     <div style="display: flex; gap: 6px; align-items: center;">
                         <button type="button" class="btn btn-primary btn-sm" onclick="openTimerModal()" title="Start a focus session">▶</button>
-                        <button type="button" class="btn btn-sm" onclick="openTasksSettingsModal()" title="Manage tasks, routines and places">⚙</button>
+                        <button type="button" class="btn btn-sm" onclick="openTasksSettingsModal()" title="Manage tasks, routines and places" data-icon="settings" data-icon-size="16"></button>
                     </div>
                 </div>
 
@@ -211,7 +211,7 @@
                     <div class="tv-col">
                         <section id="scheduled-tasks-col" class="tv-sec">
                             <header class="tv-head"><span class="tv-heading">At a set time</span><span class="tv-count" id="tv-count-sched"></span></header>
-                            <p class="tv-desc">Lessons, events, trains and planned blocks, in order.</p>
+                            
                             <div id="scheduled-tasks-list" class="tv-list"></div>
                         </section>
                         <section id="routines-tasks-col" class="tv-sec">
@@ -222,14 +222,14 @@
                     <div class="tv-col">
                         <section id="flexible-tasks-col" class="tv-sec">
                             <header class="tv-head"><span class="tv-heading">Anytime today</span><span class="tv-count" id="tv-count-flex"></span></header>
-                            <p class="tv-desc">No fixed hour: do them when you can. Study subjects fill up with the time you focus on them.</p>
+                            
                             <div id="flexible-tasks-list" class="tv-list"></div>
                         </section>
                     </div>
                     <div class="tv-col">
                         <section id="todo-tasks-col" class="tv-sec">
                             <header class="tv-head"><span class="tv-heading">To-do</span><span class="tv-count" id="tv-count-todo"></span></header>
-                            <p class="tv-desc">One-off things for this day.</p>
+                            
                             <div id="assigned-todos-list" class="tv-list"></div>
                             <input type="text" id="new-g-todo" class="form-control form-control-sm tv-add" placeholder="+ Add a to-do" onkeydown="addGeneralTask(event)">
                         </section>
@@ -292,12 +292,12 @@
                                 <div style="display: flex; gap: 6px; margin-bottom: 10px;">
                                     <input type="number" id="body-weight-input" class="form-control form-control-sm no-spinners" step="0.1" placeholder="kg" style="width: 85px;">
                                     <input type="text" id="body-note-input" class="form-control form-control-sm" placeholder="Note..." style="flex: 1;" onkeydown="if(event.key==='Enter'){event.preventDefault(); addBodyMetricLog();}">
-                                    <button type="button" class="btn btn-primary btn-sm" onclick="addBodyMetricLog()">+</button>
+                                    <button type="button" class="btn btn-primary btn-sm" onclick="addBodyMetricLog()" aria-label="Add" data-icon="add" data-icon-size="16"></button>
                                 </div>
                                 <div id="body-history-chips" style="display: flex; flex-direction: column; gap: 4px; max-height: 140px; overflow-y: auto;"></div>
                             </div>
                         </div>
-                        <button class="btn btn-sm" onclick="openFoodDbModal()">⚙</button>
+                        <button class="btn btn-sm" onclick="openFoodDbModal()" aria-label="Settings" data-icon="settings" data-icon-size="16"></button>
                     </div>
                 </div>
 
@@ -353,13 +353,13 @@
                     </div>
 
                     <div style="display: flex; align-items: center; gap: 8px;">
-                        <button type="button" id="plan-meals-toggle" class="ghost-btn plan-toggle" aria-pressed="true" title="Show or hide the meals beside the timeline" hidden>Meals</button>
-                        <button type="button" class="ghost-btn" onclick="if (window.CortexStudy) CortexStudy.openEditor(typeof ensurePlanBuilderDateValid === 'function' ? ensurePlanBuilderDateValid() : todayStr)" title="Pick a place and a time: Cortex fills it with study sessions">+ Study window</button>
-                        <label class="notes-toggle">
-                            <input type="checkbox" id="day-plan-mode-checkbox" onchange="toggleDayPlanMode()">
+                        <button type="button" id="plan-meals-toggle" class="ghost-btn plan-toggle" aria-pressed="true" aria-label="Meals beside the timeline" title="Meals beside the timeline" data-icon="diet" data-icon-size="16" hidden></button>
+                        <button type="button" class="ghost-btn" onclick="if (window.CortexStudy) CortexStudy.openEditor(typeof ensurePlanBuilderDateValid === 'function' ? ensurePlanBuilderDateValid() : todayStr)" title="Pick a place and a time: Cortex fills it with study sessions" data-icon="study" data-icon-size="16">Study</button>
+                        <label class="notes-toggle is-icons" title="Look at the day, or change it">
+                            <input type="checkbox" id="day-plan-mode-checkbox" onchange="toggleDayPlanMode()" aria-label="Edit the day">
                             <span class="notes-slider">
-                                <span class="t-label write">View</span>
-                                <span class="t-label browse">Edit</span>
+                                <span class="t-label write" data-icon="eye" data-icon-size="16"></span>
+                                <span class="t-label browse" data-icon="edit" data-icon-size="16"></span>
                             </span>
                         </label>
                     </div>

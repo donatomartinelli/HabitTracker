@@ -1,14 +1,14 @@
 // --- js/core/arrange.js ---
 // ARRANGE: one way of moving things, on every page.
 //
-// Press Arrange (or E, or hold a card on the phone, or just pull a card by its title on the computer):
-// the pieces of the page come loose. Take one anywhere and move it: the others make room while you
+// Press Arrange (or E, or just pull a card by its title): the pieces of the page come loose. Take one anywhere and move it: the others make room while you
 // hold it, a dashed outline shows where it lands. The dock becomes a tray: Add (every view of Cortex,
 // also from other sections), Undo, Reset, Done. Pull a piece onto the tray to take it off the page.
 //   Overview    → a board of cards (js/modules/today.js): drag the side edges for the width, the
 //                 bottom one for the height (as tall as what it holds = automatic)
 //   other pages → the panes that fill the window: drag the gaps between them to size them
 // Every change is saved as you make it. The arithmetic is js/core/cards.js.
+// Only on the computer: the phone and the tablet are arranged from there too (js/core/device-view.js).
 
 (function () {
     'use strict';
@@ -265,8 +265,10 @@
     // ------------------------------------------------------------------
     const onOverview = () => navState.mode === 'section' && navState.section === 'today' && (navState.lastTab.today || 'today') === 'today';
 
+    const allowed = () => Boolean(window.CortexGuest) || !window.CortexDevices || CortexDevices.kind() === 'computer';
+
     function start() {
-        if (mode) return;
+        if (mode || !allowed()) return;
         if (window.CortexStudyDraft && CortexStudyDraft.isActive('today')) return;
         if (isPhone() && !onOverview()) navigateToSection('today', 'today');        // the phone shows one view at a time: only Overview has pieces
         if (typeof closeMoreSheet === 'function') closeMoreSheet();
@@ -284,6 +286,7 @@
         }
         openTray();
         renderSectionTabs();
+        if (window.CortexGuest) CortexGuest.arranging(true);
     }
 
     function stop() {
@@ -305,6 +308,7 @@
             renderQuadrantLayout();
         } else renderTodayModule();
         renderSectionTabs();
+        if (window.CortexGuest) CortexGuest.arranging(false);
     }
     const toggle = () => (mode ? stop() : start());
 
@@ -484,20 +488,15 @@
     document.addEventListener('pointerdown', (e) => {
         if (e.button !== 0 || held || !(e.target instanceof Element)) return;
         if (!mode) {
-            // Overview, as it is every day: pull a card by its title, or hold a finger on it
+            // Overview, as it is every day: pull a card by its title
             const card = e.target.closest('#module-today .td-board > .today-card');
-            if (!card) return;
-            const touch = e.pointerType === 'touch';
-            if (touch ? e.target.closest('input, textarea, select, .td-view') : (!e.target.closest('.today-section-head') || e.target.closest(NOT_A_GRIP))) return;
+            if (!card || !allowed() || e.pointerType === 'touch' || !e.target.closest('.today-section-head') || e.target.closest(NOT_A_GRIP)) return;
             press(e, {
-                wait: 450, slack: touch ? 10 : 6,
+                wait: 0, slack: 6,
                 begin(x, y) {
                     start();
-                    const el = card.isConnected ? card : null;
-                    if (mode !== 'today' || !el) return false;
-                    // on the phone the cards have just folded: bring this one back under the finger
-                    if (isPhone()) board.scroller().scrollTop += board.host().getBoundingClientRect().top + B().at().rects[card.dataset.card].y + 24 - y;
-                    pick(el, card.dataset.card, x, y);
+                    if (mode !== 'today' || !card.isConnected) return false;
+                    pick(card, card.dataset.card, x, y);
                     return true;
                 }
             });
@@ -608,9 +607,12 @@
         tray.setAttribute('role', 'toolbar');
         tray.setAttribute('aria-label', 'Arrange this page');
         tray.innerHTML = `
-            <button type="button" class="dock-item" data-arr-do="add" aria-haspopup="dialog" aria-expanded="false">Add</button>
-            <button type="button" class="dock-item" data-arr-do="undo">Undo</button>
+            <button type="button" class="dock-item" data-arr-do="add" aria-haspopup="dialog" aria-expanded="false">${cxIcon('add')}Add</button>
+            <button type="button" class="dock-item is-icon" data-arr-do="undo" aria-label="Undo" title="Undo (Ctrl Z)">${cxIcon('undo')}</button>
             ${surface().canReset() ? '<button type="button" class="dock-item" data-arr-do="reset">Reset</button>' : ''}
+            ${window.CortexDeviceView && !isPhone() ? `<span class="arr-sep" aria-hidden="true"></span>
+            <button type="button" class="dock-item is-icon" data-arr-do="phone" aria-label="Arrange the phone" title="Arrange the phone">${cxIcon('phone')}</button>
+            <button type="button" class="dock-item is-icon" data-arr-do="tablet" aria-label="Arrange the tablet" title="Arrange the tablet">${cxIcon('tablet')}</button>` : ''}
             <button type="button" class="dock-item is-done" data-arr-do="done">Done</button>
             <span class="arr-bin" aria-hidden="true">Drop here to remove</span>`;
         tray.addEventListener('click', (e) => {
@@ -620,6 +622,7 @@
             if (a === 'add') { if (gallery) closeGallery(); else openGallery(); }
             else if (a === 'undo') undo();
             else if (a === 'reset') { closeGallery(); remember(); surface().reset(); }
+            else if (a === 'phone' || a === 'tablet') CortexDeviceView.open(a);
             else stop();
         });
         document.body.appendChild(tray);
@@ -716,5 +719,5 @@
     }
     try { adoptOldPanes(); } catch (e) { console.error('[CORTEX] old Today panes:', e); }
 
-    window.CortexArrange = { start, stop, toggle, undo, dress, restage, nameOf, on: (what) => (what ? mode === what : Boolean(mode)) };
+    window.CortexArrange = { allowed, start, stop, toggle, undo, dress, restage, nameOf, on: (what) => (what ? mode === what : Boolean(mode)) };
 })();

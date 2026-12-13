@@ -259,8 +259,8 @@ function renderCalendarAtomGrid() {
                 <div class="u-flex u-gap-2 u-ai-center">
                     <button type="button" class="btn btn-sm" onclick="openCalendarConnect()" title="Connect Google, Apple or Outlook calendars">Connect</button>
                     <button type="button" class="btn btn-sm lab-bridge" onclick="syncExternalCalendarsNow(true)" title="Personal bridge (Labs)">Bridge</button>
-                    <button type="button" class="btn btn-sm" onclick="changeMonth(-1)">‹</button>
-                    <button type="button" class="btn btn-sm" onclick="changeMonth(1)">›</button>
+                    <button type="button" class="btn btn-sm" onclick="changeMonth(-1)" aria-label="Previous">${cxIcon('left', 16)}</button>
+                    <button type="button" class="btn btn-sm" onclick="changeMonth(1)" aria-label="Next">${cxIcon('right', 16)}</button>
                 </div>
             </div>
             <div class="month-grid" id="cal-atom-grid-mount"></div>

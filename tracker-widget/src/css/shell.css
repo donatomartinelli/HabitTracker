@@ -345,7 +345,7 @@ body.mobile-view-mode .ask-mob-btn:not(.btn-primary) { display: none !important;
 
 .today-links { display: flex; flex-direction: column; gap: var(--space-1); }
 .today-link {
-    display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: var(--space-3); align-items: center;
+    display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: var(--space-3); align-items: center;
     padding: var(--space-2) var(--space-2); border-left: 2px solid var(--link-color, var(--border-bright)); background: var(--bg-elevated);
 }
 .today-link.is-done { opacity: 0.5; }
@@ -355,7 +355,9 @@ body.mobile-view-mode .ask-mob-btn:not(.btn-primary) { display: none !important;
 .today-link-bar { display: block; height: 2px; background: var(--border-color); margin-top: var(--space-1); }
 .today-link-bar > span { display: block; height: 100%; background: var(--link-color, var(--text-main)); }
 .today-link-actions { display: flex; gap: var(--space-1); align-items: center; }
-body.mobile-view-mode .today-link { grid-template-columns: 1fr; gap: var(--space-1); }
+body.mobile-view-mode .today-link { grid-template-columns: 64px minmax(0, 1fr) auto; gap: var(--space-2); }
+/* words for the screen reader only: the icon says the rest */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 
 /* Desktop HUD pod (H): hide the new shell pieces too */
@@ -535,6 +537,7 @@ body.mobile-view-mode .notes-tree .note-tree-row {
     background: transparent !important;
     gap: var(--space-1) !important;
     min-height: 32px;
+    border-radius: var(--r-1);
 }
 body.mobile-view-mode .notes-tree .note-tree-row.is-active { border-color: var(--text-main) !important; background: var(--text-main) !important; }
 body.mobile-view-mode .notes-tree .note-tree-row.is-active span { color: var(--t-bg1) !important; }

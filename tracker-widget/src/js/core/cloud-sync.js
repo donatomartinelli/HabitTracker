@@ -65,6 +65,7 @@ function hasLocalChangesPending() { return localChangeSeq !== localSyncedSeq; }
 // ============================================================================
 
 function registerAndRefreshServiceWorker() {
+    if (window.CortexGuest) return;
     const isDesktopTauri = Boolean(window.__TAURI__ || window.location.hostname.includes('tauri'));
     // Sviluppo in locale: niente copia offline, altrimenti si vedono i file vecchi dopo ogni modifica
     const isLocalDev = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
@@ -173,28 +174,26 @@ function setCloudSyncHeaderIndicator(state, tooltipMsg = '') {
     const btn = document.getElementById('btn-cloud-sync-hdr');
     if (!btn) return;
 
-    if (!isCloudSyncConfigured()) {
-        btn.textContent = 'Sign in';
-        btn.style.color = 'var(--text-dim)';
-        btn.title = 'Sign in to sync your devices';
-        btn.dataset.syncState = 'off';
-        return;
-    }
+    const show = (icon, text, tip, st) => {
+        btn.innerHTML = icon ? cxIcon(icon) : text;
+        btn.setAttribute('aria-label', text);
+        btn.title = tip;
+        btn.dataset.syncState = st;
+    };
+    btn.hidden = Boolean(window.CortexGuest);
+    if (!isCloudSyncConfigured()) { show('', 'Sign in', 'Sign in to sync your devices', 'off'); return; }
 
     const map = {
-        'idle':    { text: 'Sync',       color: 'var(--text-dim)',     tip: 'Sync ready' },
-        'syncing': { text: 'Syncing',    color: 'var(--text-muted)',  tip: 'Syncing…' },
-        'queued':  { text: 'To sync',    color: 'var(--accent-gold)',  tip: 'Changes waiting to be sent' },
-        'offline': { text: 'Offline',    color: 'var(--text-muted)',   tip: "Offline — changes are saved here and will be sent when you're back online" },
-        'ok':      { text: 'Synced',     color: 'var(--text-dim)', tip: 'Synced' },
-        'error':   { text: 'Sync error', color: 'var(--accent-red)',   tip: 'Sync error' }
+        'idle':    { icon: 'cloud',   text: 'Sync now',   tip: 'Sync ready' },
+        'syncing': { icon: 'sync',    text: 'Syncing',    tip: 'Syncing…' },
+        'queued':  { icon: 'cloudup', text: 'Sync now',   tip: 'Changes waiting to be sent' },
+        'offline': { icon: 'offline', text: 'Offline',    tip: "Offline. Changes are saved here and go out when you're back online" },
+        'ok':      { icon: 'cloudok', text: 'Synced, sync again', tip: 'Synced' },
+        'error':   { icon: 'alert',   text: 'Sync error', tip: 'Sync error' }
     };
     const cfg = map[state] || map['idle'];
-    btn.textContent = cfg.text;
-    btn.style.color = cfg.color;
-    btn.dataset.syncState = state;
     const lastLine = lastSyncOkMs ? `\nLast sync: ${formatAgo(lastSyncOkMs)}` : '';
-    btn.title = (tooltipMsg || cfg.tip) + lastLine + '\n(click to sync now)';
+    show(cfg.icon, cfg.text, (tooltipMsg || cfg.tip) + lastLine, state);
 }
 
 function refreshSyncIndicatorFromState() {
@@ -256,6 +255,7 @@ function buildFullCortexCloudPayload(timestampMs) {
             readingData: typeof readingData !== 'undefined' ? readingData : {},
             appleSync: typeof appleSync !== 'undefined' ? appleSync : {},
             appleShortcuts: typeof appleShortcuts !== 'undefined' ? appleShortcuts : {},
+            claudeLink: typeof claudeLink !== 'undefined' ? claudeLink : {},
             uniData: typeof uniData !== 'undefined' ? uniData : {},
             mathHubState: typeof mathHubState !== 'undefined' ? mathHubState : {},
             mentalMathWeights: typeof mentalMathWeights !== 'undefined' ? mentalMathWeights : {},
@@ -344,6 +344,10 @@ function applyFullCortexCloudPayload(payloadObj) {
         if (d.appleShortcuts && typeof d.appleShortcuts === 'object' && !Array.isArray(d.appleShortcuts)) {
             appleShortcuts = d.appleShortcuts;
             cortexStore.setItem('cortex_apple_shortcuts', JSON.stringify(appleShortcuts));
+        }
+        if (d.claudeLink && typeof d.claudeLink === 'object' && !Array.isArray(d.claudeLink)) {
+            claudeLink = d.claudeLink;
+            cortexStore.setItem('cortex_claude_link', JSON.stringify(claudeLink));
         }
 
         if (d.uniData && typeof d.uniData === 'object') uniData = d.uniData;
@@ -480,7 +484,7 @@ const SYNC_SECTION_LABELS = {
     mBank: 'Bank connection', mCatRules: 'Category rules', mBudgets: 'Budgets',
     savedGymWeights: 'Gym weights', dietData: 'Diet', dietRules: 'Diet rules', foodDb: 'Foods',
     bodyLogs: 'Body weight', gymPlan: 'Gym plan', gymRoutine: 'Gym routine', gymSessions: 'Workouts', uniData: 'University',
-    readingData: 'Reading', appleSync: 'Apple Calendar', appleShortcuts: 'iPhone (Shortcuts)',
+    readingData: 'Reading', appleSync: 'Apple Calendar', appleShortcuts: 'iPhone (Shortcuts)', claudeLink: 'Claude',
     mathHubState: 'Math', workspacePresets: 'Saved views', customAliases: 'Custom commands',
     nlLearning: 'Command bar learning'
 };
@@ -514,7 +518,7 @@ function showSyncConflictsModal() {
         <div class="modal-content u-flex u-col u-gap-3" style="background:var(--bg-sec); border:1px solid var(--border-bright); width:min(640px,100%); max-height:85vh; padding:var(--space-4);">
             <div class="u-flex u-jc-between u-ai-center">
                 <span class="section-label">Sync conflicts</span>
-                <button type="button" class="icon-btn" data-close>×</button>
+                <button type="button" class="icon-btn" data-close aria-label="Close">${cxIcon('close', 14)}</button>
             </div>
             <div class="u-fs-xs u-dim" style="line-height:var(--line-normal);">
                 When the same thing was changed differently on two devices, Cortex keeps the newest version.
@@ -718,7 +722,7 @@ async function syncNow(isManual = false) {
             applyFullCortexCloudPayload({ data: merged });
             const onlyTimer = CortexMerge.same(Object.assign({}, merged, { focusSession: null }), Object.assign({}, local, { focusSession: null }));
             if (!isManual && !onlyTimer && typeof showToast === 'function' && base) {
-                showToast('[SYNC] Updated with changes from your other device');
+                showToast((window.CortexClaude && CortexClaude.news(local, merged)) || '[SYNC] Updated with changes from your other device');
             }
         }
 

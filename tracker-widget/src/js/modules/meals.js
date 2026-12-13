@@ -351,7 +351,7 @@
                         <div id="meal-title" class="study-sheet-title">${esc(isRules ? 'Daily extras' : row.type)}</div>
                         <div class="dim study-sheet-date">${esc(dateLabel)}</div>
                     </div>
-                    <button type="button" class="hdr-icon" data-close aria-label="Close">×</button>
+                    <button type="button" class="hdr-icon" data-close aria-label="Close">${cxIcon('close', 18)}</button>
                 </div>
                 <div class="study-sheet-body">
                     ${isRules ? '' : `
@@ -403,7 +403,7 @@
                         <span class="meal-item-name">${esc(it.name)}${it.planned !== null && it.planned !== undefined && it.g !== it.planned ? `<span class="dim"> · plan ${r0(it.planned)}g</span>` : ''}${it.planned === null ? '<span class="dim"> · extra</span>' : ''}</span>
                         <span class="meal-item-g"><input type="number" min="0" step="5" class="form-control form-control-sm no-spinners" data-g value="${esc(r0(it.g))}">g</span>
                         <span class="meal-item-k">${m ? `${num(m.kcal)} kcal` : '<span class="dim">—</span>'}</span>
-                        ${it.planned === null ? '<button type="button" class="icon-btn delete" data-del aria-label="Remove">×</button>' : '<span></span>'}
+                        ${it.planned === null ? '<button type="button" class="icon-btn delete" data-del aria-label="Remove">' + cxIcon('close', 14) + '</button>' : '<span></span>'}
                     </div>`;
             }).join('') || '<div class="dim study-hint">Nothing planned for this meal.</div>';
             const tot = macrosOfItems(items.filter(i => i.on));
@@ -598,13 +598,13 @@
             const pending = items.some(i => i.name && !foodState(st, i.name));
             const itemsHtml = items.length ? foodChipsHtml(row.id, date, items, st) : '<span class="dim">Nothing planned</span>';
             let status = '';
-            if (st && st.status === 'eaten') status = `<span class="meal-status is-eaten">✓ ${num(eaten.kcal)} kcal</span>`;
-            else if (st && st.status === 'skipped') status = '<span class="meal-status is-skipped">✗ not eaten</span>';
+            if (st && st.status === 'eaten') status = `<span class="meal-status is-eaten">${cxIcon('check', 12)} ${num(eaten.kcal)} kcal</span>`;
+            else if (st && st.status === 'skipped') status = `<span class="meal-status is-skipped">${cxIcon('close', 12)} not eaten</span>`;
             else if (st) status = `<span class="meal-status is-partial">◐ ${num(eaten.kcal)} kcal</span>`;
             if (items.some(i => i.name) && (!st || pending)) {
                 status += `<span class="meal-quick-row">
-                    <button type="button" class="btn btn-sm meal-quick" data-eaten="${esc(row.id)}" title="${st ? 'The rest eaten as planned' : 'Eaten as planned'}">✓ ${st ? 'Rest' : 'Eaten'}</button>
-                    ${!st ? `<button type="button" class="ghost-btn meal-skip" data-skip-meal="${esc(row.id)}" title="Not eaten">✗</button>` : ''}
+                    <button type="button" class="btn btn-sm meal-quick" data-eaten="${esc(row.id)}" title="${st ? 'The rest eaten as planned' : 'Eaten as planned'}" aria-label="${esc(row.type)}: ${st ? 'the rest eaten' : 'eaten'}">${cxIcon('check', 16)}</button>
+                    ${!st ? `<button type="button" class="ghost-btn meal-skip" data-skip-meal="${esc(row.id)}" title="Not eaten">${cxIcon('close', 14)}</button>` : ''}
                 </span>`;
             }
             return `
@@ -627,7 +627,7 @@
                     <span class="meal-name">Daily extras <span class="dim">· ${num(macrosOfItems(parseItems(rulesText)).kcal)} kcal</span></span>
                     <span class="meal-foods"><span class="meal-food dim">${esc(rulesText)}</span></span>
                 </button>
-                <span class="meal-side">${rulesSt ? `<span class="meal-status is-eaten">✓ ${num(macrosOfItems(rulesSt.items || []).kcal)} kcal</span>` : `<button type="button" class="btn btn-sm meal-quick" data-eaten="__rules">✓ Eaten</button>`}</span>
+                <span class="meal-side">${rulesSt ? `<span class="meal-status is-eaten">${cxIcon('check', 12)} ${num(macrosOfItems(rulesSt.items || []).kcal)} kcal</span>` : `<button type="button" class="btn btn-sm meal-quick" data-eaten="__rules" aria-label="Daily extras: eaten" title="Eaten">${cxIcon('check', 16)}</button>`}</span>
             </div>` : '';
 
         root.innerHTML = `
@@ -653,10 +653,10 @@
                             </div>
                         </div>
                         <div class="diet2-meals">${mealsHtml || '<div class="dim study-hint">No meals in your plan yet. Add one with “+ Meal”.</div>'}${extras}</div>
-                        <div class="dim study-hint">Tap a food when you have eaten it (tap again: not eaten). Tap the meal name to change grams, add food or move its time.</div>
+                        <div class="dim study-hint">Tap a food: eaten. Tap the meal: change it.</div>
                     </div>
                     <div class="diet2-col diet2-side">
-                        <div class="today-section-head"><span>Weight</span><button type="button" class="ghost-btn" data-nav-weight>History</button></div>
+                        <div class="today-section-head"><span>Weight</span><button type="button" class="ghost-btn" data-nav-weight aria-label="Weight history" title="History">${cxIcon('review', 16)}</button></div>
                         ${weightCardHtml(true)}
                     </div>
                 </div>
@@ -734,7 +734,7 @@
                                     <td><input type="number" step="0.1" class="foods-in no-spinners" value="${esc(f.c)}" data-k="c"></td>
                                     <td><input type="number" step="0.1" class="foods-in no-spinners" value="${esc(f.f)}" data-k="f"></td>
                                     <td><input type="number" step="1" class="foods-in no-spinners" value="${esc(f.defaultG || 100)}" data-k="defaultG"></td>
-                                    <td><button type="button" class="icon-btn delete" data-del aria-label="Delete ${esc(f.name)}">×</button></td>
+                                    <td><button type="button" class="icon-btn delete" data-del aria-label="Delete ${esc(f.name)}">${cxIcon('close', 14)}</button></td>
                                 </tr>`).join('')}
                         </tbody>
                     </table>
@@ -793,7 +793,7 @@
                     ${hist.map((p, i) => {
                         const prev = hist[i + 1];
                         const d = prev ? p.w - prev.w : null;
-                        return `<div class="weight-hist-row"><span class="dim">${esc(p.date)}</span><b>${p.w.toFixed(1)} kg</b><span class="${d > 0 ? 'is-up' : d < 0 ? 'is-down' : 'dim'}">${d === null ? '' : `${d > 0 ? '+' : ''}${d.toFixed(1)}`}</span><button type="button" class="icon-btn delete" data-wdel="${esc(p.date)}" aria-label="Delete">×</button></div>`;
+                        return `<div class="weight-hist-row"><span class="dim">${esc(p.date)}</span><b>${p.w.toFixed(1)} kg</b><span class="${d > 0 ? 'is-up' : d < 0 ? 'is-down' : 'dim'}">${d === null ? '' : `${d > 0 ? '+' : ''}${d.toFixed(1)}`}</span><button type="button" class="icon-btn delete" data-wdel="${esc(p.date)}" aria-label="Delete">${cxIcon('close', 14)}</button></div>`;
                     }).join('') || '<div class="dim study-hint">No weigh-ins yet.</div>'}
                 </div>
             </div>`;
@@ -819,12 +819,12 @@
             const what = b.summary || 'Nothing planned';
             let side;
             if (!b.status) {
-                side = `<button type="button" class="btn btn-sm" data-meal-eaten="${esc(b.id)}" title="Eaten as planned">✓ Eaten</button>
-                        <button type="button" class="ghost-btn" data-meal-skip="${esc(b.id)}" title="Not eaten">✗</button>`;
+                side = `<button type="button" class="btn btn-sm" data-meal-eaten="${esc(b.id)}" title="Eaten as planned" aria-label="${esc(b.title)}: eaten as planned">${cxIcon('check', 16)}</button>
+                        <button type="button" class="ghost-btn" data-meal-skip="${esc(b.id)}" title="Not eaten" aria-label="${esc(b.title)}: not eaten">${cxIcon('close', 16)}</button>`;
             } else {
                 const label = b.status === 'skipped' ? '✗ not eaten' : `${b.status === 'partial' ? '◐' : '✓'} ${num(b.eatenKcal)} kcal`;
                 side = `<button type="button" class="meal-status is-${esc(b.status)}" data-meal-open="${esc(b.id)}" title="Change what you ate">${label}</button>
-                        <button type="button" class="ghost-btn today-meal-undo" data-meal-clear="${esc(b.id)}" title="Not logged yet" aria-label="Undo ${esc(b.title)}">↺</button>`;
+                        <button type="button" class="ghost-btn today-meal-undo" data-meal-clear="${esc(b.id)}" title="Not logged yet" aria-label="Undo ${esc(b.title)}">${cxIcon('undo', 16)}</button>`;
             }
             return `
                 <div class="today-meal-row ${b.status ? 'is-' + esc(b.status) : ''} ${window.CortexMotion && CortexMotion.isJust('meal', b.id) ? 'is-just' : ''}">

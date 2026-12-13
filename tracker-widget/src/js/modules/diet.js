@@ -225,7 +225,7 @@ function buildDietHeaderControlsDom(suffixId) {
             <div class="u-flex u-gap-2 u-mb-3">
                 <input type="number" id="${wInpId}" class="form-control form-control-sm no-spinners" step="0.1" placeholder="kg" style="width:80px;">
                 <input type="text" id="${nInpId}" class="form-control form-control-sm u-grow" placeholder="Note...">
-                <button type="button" class="btn btn-primary btn-sm btn-log-w">+</button>
+                <button type="button" class="btn btn-primary btn-sm btn-log-w" aria-label="Add">${cxIcon('add', 16)}</button>
             </div>
             <div class="bw-chips-list u-flex u-col u-gap-1 u-scroll-y" style="max-height:130px;"></div>
         </div>

@@ -716,7 +716,7 @@ function renderGymAtomToday() {
                     <span class="u-fs-xs u-dim u-ml-2">${escapeHtml(gymDayLabel(d))}</span>
                 </div>
                 <div class="u-flex u-gap-2 u-ai-center">
-                    <button type="button" class="btn btn-sm" data-gym-settings title="Splits, exercises and weekly schedule">⚙</button>
+                    <button type="button" class="btn btn-sm" data-gym-settings title="Splits, exercises and weekly schedule">${cxIcon('settings', 16)}</button>
                 </div>
             </div>
             <div class="gym-upcoming u-noshrink" data-gym-upcoming></div>
@@ -834,7 +834,7 @@ function renderGymAtomSplit(customContainer = null) {
                 <span class="u-fs-xs u-dim u-ml-2">${escapeHtml(rot.map(id => getSplitDayMusclesInfo(id).letter).join(' → '))}${next ? ` · next ${escapeHtml(gymDayLabel(next.date))}: ${escapeHtml(getSplitDayMusclesInfo(next.split).letter)}` : ''}</span>
             </div>
             <div class="u-flex u-gap-2 u-ai-center">
-                <button type="button" class="btn btn-sm" data-gym-settings>⚙</button>
+                <button type="button" class="btn btn-sm" data-gym-settings aria-label="Settings">${cxIcon('settings', 16)}</button>
             </div>
         </div>
         <div class="u-grow u-gap-4 u-clip" id="gym-split-cards-row" style="display:flex; flex-direction:row; min-height:0;"></div>
@@ -1106,7 +1106,7 @@ function renderGymSettingsSplitTab() {
                 <select class="form-control form-control-sm ex-grp-sel">${groupOptionsHtml}</select>
                 <select class="form-control form-control-sm ex-scheme-sel">${schemeOptionsHtml}</select>
                 <input type="number" class="form-control form-control-sm no-spinners ex-sets-inp" min="0" max="10" value="${ex.sets ?? 3}" title="Weight boxes">
-                <button type="button" class="icon-btn delete ex-del-btn">×</button>
+                <button type="button" class="icon-btn delete ex-del-btn" aria-label="Remove">${cxIcon('close', 14)}</button>
             `;
 
             row.querySelector('.ex-name-inp').onchange = (e) => {
@@ -1248,7 +1248,7 @@ function renderGymSettingsRoutineTab() {
                     <input type="time" class="form-control form-control-sm tw-start-inp" style="width:92px;" value="${tw.start || '19:45'}">
                     <span class="u-dim">-</span>
                     <input type="time" class="form-control form-control-sm tw-end-inp" style="width:92px;" value="${tw.end || '21:15'}">
-                    <button type="button" class="icon-btn delete btn-del-tw">×</button>
+                    <button type="button" class="icon-btn delete btn-del-tw" aria-label="Remove">${cxIcon('close', 14)}</button>
                 </div>
             `;
 

@@ -723,7 +723,7 @@ function addRefTimeWindow(start = '', end = '', days = [], dir = '') {
                     <option value="back" ${dir === 'back' ? 'selected' : ''}>← Return</option>
                 </select>
             </div>
-            <button type="button" class="icon-btn delete" onclick="this.parentElement.parentElement.remove()" style="margin-top:var(--space-5);">×</button>
+            <button type="button" class="icon-btn delete" onclick="this.parentElement.parentElement.remove()" style="margin-top:var(--space-5);" aria-label="Remove">${cxIcon('close', 14)}</button>
         </div>
         <div class="days-checkboxes u-flex u-gap-3">${checksHtml}</div>
     `;

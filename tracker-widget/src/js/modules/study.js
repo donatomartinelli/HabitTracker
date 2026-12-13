@@ -896,8 +896,8 @@
                     <span class="study-band-title">${bandTitle(win, win.start, win.end, windowStudy(date, win.id))}</span>
                     <span class="study-band-actions">
                         ${date === todayStr ? `<button type="button" class="ghost-btn" data-act="start" title="Start the timer for this window">${typeof focusStateIcon === 'function' ? focusStateIcon(false) : '▶'} Start</button>` : ''}
-                        <button type="button" class="ghost-btn" data-act="edit">Edit</button>
-                        <button type="button" class="ghost-btn danger study-band-x" data-act="delete" title="Delete this study window" aria-label="Delete the study window ${esc(win.start)}–${esc(win.end)}">×</button>
+                        <button type="button" class="ghost-btn" data-act="edit" aria-label="Edit" title="Edit">${cxIcon('edit', 14)}</button>
+                        <button type="button" class="ghost-btn danger study-band-x" data-act="delete" title="Delete this study window" aria-label="Delete the study window ${esc(win.start)}–${esc(win.end)}">${cxIcon('close', 14)}</button>
                     </span>
                 </div>`;
             band.querySelector('[data-act="edit"]').addEventListener('click', (ev) => { ev.stopPropagation(); openEditor(date, { id: win.id, host: 'plan' }); });
@@ -1040,11 +1040,11 @@
             const places = placesOn(date).filter(p => date !== todayStr || p.slots.some(sl => toMin(sl.end) > nowMin + 30));
             html += `
                 <div class="study-prompt">
-                    <div class="study-prompt-q">Where and when do you study today?</div>
-                    <div class="study-prompt-sub dim">${fmtDur(leftToStudy)} to study · press a place, then drag on the timeline from start to end.</div>
+                    <div class="study-prompt-q">Where do you study today?</div>
+                    <div class="study-prompt-sub dim">Press a place, then draw the hours on the day.</div>
                     <div class="study-chips">
                         ${places.map(p => `<button type="button" class="study-chip" data-study-new="${esc(p.ref.id)}" style="--chip-color:${esc(p.ref.color || '#888')}">${esc(p.ref.title)}<span class="dim">${esc(openingText(p.slots))}</span></button>`).join('')}
-                        <button type="button" class="study-chip" data-study-new="">Home / elsewhere</button>
+                        <button type="button" class="study-chip" data-study-new="">${cxIcon('today', 16)}Elsewhere</button>
                     </div>
                 </div>`;
             return html;
@@ -1087,8 +1087,8 @@
                             ${date === todayStr && typeof window.isStudyWindowRunning === 'function' && window.isStudyWindowRunning(win.id)
                                 ? '<span class="dim study-running">running</span>'
                                 : (date === todayStr && !finished && nextSes ? `<button type="button" class="btn btn-primary btn-sm" data-study-start="${esc(win.id)}">${playIco} ${live ? 'Start' : `Start at ${esc(nextSes.start)}`}</button>` : '')}
-                            <button type="button" class="ghost-btn" data-study-edit="${esc(win.id)}">Edit</button>
-                            <button type="button" class="ghost-btn danger" data-study-del="${esc(win.id)}" title="Delete this study window" aria-label="Delete the study window ${esc(win.start)}–${esc(win.end)}">×</button>
+                            <button type="button" class="ghost-btn" data-study-edit="${esc(win.id)}" aria-label="Edit" title="Edit">${cxIcon('edit', 14)}</button>
+                            <button type="button" class="ghost-btn danger" data-study-del="${esc(win.id)}" title="Delete this study window" aria-label="Delete the study window ${esc(win.start)}–${esc(win.end)}">${cxIcon('close', 14)}</button>
                         </div>
                     </div>
                     <div class="study-strip">${strip}${nowMark}</div>

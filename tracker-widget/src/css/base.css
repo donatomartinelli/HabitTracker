@@ -225,11 +225,11 @@ a, img { -webkit-user-drag: none; }
 :root[data-font="jetbrains"] { --font-body: "JetBrains Mono", var(--font-system); --font-display: var(--font-body); }
 :root[data-font="space"] { --font-body: "Space Mono", var(--font-system); --font-display: var(--font-body); }
 
-.td-clock, .fv-time, .today-now-time, .today-stat strong, .rv-stat strong, .rv-head h2, .hud-exam-days {
+.fv-time, .today-now-time, .today-stat strong, .rv-stat strong, .rv-head h2, .hud-exam-days {
     font-family: var(--font-display) !important;
 }
 /* VT323 draws small letters: scale it so it matches the body text */
-:root:not([data-font]) :is(.td-clock, .fv-time, .today-now-time, .today-stat strong, .rv-stat strong, .rv-head h2, .hud-exam-days) {
+:root:not([data-font]) :is(.fv-time, .today-now-time, .today-stat strong, .rv-stat strong, .rv-head h2, .hud-exam-days) {
     font-size-adjust: 0.56;
     font-weight: 400 !important;
     letter-spacing: 0.02em;
@@ -442,12 +442,3 @@ option {
     padding: 12px 0;
 }
 /* Font picker: the active choice is highlighted from the root attribute */
-.font-choice { display: flex; flex-wrap: wrap; gap: 6px; }
-:root:not([data-font]) [data-font-choice="vt323"],
-:root[data-font="jetbrains"] [data-font-choice="jetbrains"],
-:root[data-font="space"] [data-font-choice="space"],
-:root[data-font="classic"] [data-font-choice="classic"] {
-    background: var(--text-main);
-    color: var(--t-bg1);
-    border-color: var(--text-main);
-}

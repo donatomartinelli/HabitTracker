@@ -296,7 +296,7 @@
                     <label class="rd-field">to p.<input type="number" inputmode="numeric" class="form-control form-control-sm no-spinners" data-rd-to placeholder="${mark + (parseInt(R().goal.pagesPerDay, 10) || 20)}" min="0" ${b.pages ? `max="${b.pages}"` : ''}></label>
                     <span class="rd-or">or</span>
                     <label class="rd-field">pages<input type="number" inputmode="numeric" class="form-control form-control-sm no-spinners" data-rd-pages placeholder="${parseInt(R().goal.pagesPerDay, 10) || 20}" min="1"></label>
-                    <button type="button" class="btn btn-primary btn-sm" data-rd-save>Save ${esc(nightName(d))}</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-rd-save aria-label="Save ${esc(nightName(d).toLowerCase())}">Save</button>
                 </div>
                 <div class="rd-log-row rd-quick">
                     ${[10, 20, 30, 50].map(n => `<button type="button" class="btn btn-sm" data-rd-quick="${n}">+${n}</button>`).join('')}
@@ -305,7 +305,7 @@
                 </div>
                 ${onDay.length ? `<div class="rd-day-entries">${onDay.map(e => `
                     <span class="rd-entry">${e.none ? 'no reading' : `${esc((book(e.bookId) || {}).title || 'Book')} · p. ${e.from}→${e.to} · <b>${e.pages}</b>`}
-                        <button type="button" class="icon-btn delete" data-rd-del="${esc(e.id)}" data-rd-del-day="${esc(d)}" aria-label="Remove">×</button></span>`).join('')}</div>` : ''}
+                        <button type="button" class="icon-btn delete" data-rd-del="${esc(e.id)}" data-rd-del-day="${esc(d)}" aria-label="Remove">${cxIcon('close', 14)}</button></span>`).join('')}</div>` : ''}
             </div>`;
     }
 
@@ -385,8 +385,8 @@
                 </div>
                 <div class="rd-book-actions">
                     ${kind !== 'done' ? `<button type="button" class="btn btn-sm" data-rd-start="${esc(b.id)}">${kind === 'paused' ? 'Resume' : 'Start'}</button>` : `<button type="button" class="ghost-btn" data-rd-start="${esc(b.id)}">Read again</button>`}
-                    <button type="button" class="ghost-btn" data-rd-edit="${esc(b.id)}">Edit</button>
-                    <button type="button" class="icon-btn delete" data-rd-delete="${esc(b.id)}" aria-label="Delete ${esc(b.title)}">×</button>
+                    <button type="button" class="ghost-btn" data-rd-edit="${esc(b.id)}" aria-label="Edit ${esc(b.title)}" title="Edit">${cxIcon('edit', 14)}</button>
+                    <button type="button" class="icon-btn delete" data-rd-delete="${esc(b.id)}" aria-label="Delete ${esc(b.title)}">${cxIcon('close', 14)}</button>
                 </div>
             </div>`;
     }
@@ -429,9 +429,9 @@
                             ${b.author ? `<div class="dim">${esc(b.author)}</div>` : ''}
                         </div>
                         <div class="rd-now-actions">
-                            <button type="button" class="ghost-btn" data-rd-edit="${esc(b.id)}">Edit</button>
-                            <button type="button" class="ghost-btn" data-rd-pause="${esc(b.id)}">Pause</button>
-                            <button type="button" class="ghost-btn" data-rd-finish="${esc(b.id)}">Finished</button>
+                            <button type="button" class="ghost-btn" data-rd-edit="${esc(b.id)}" aria-label="Edit ${esc(b.title)}" title="Edit">${cxIcon('edit', 14)}</button>
+                            <button type="button" class="ghost-btn" data-rd-pause="${esc(b.id)}" aria-label="Pause ${esc(b.title)}" title="Pause">${cxIcon('pause', 14)}</button>
+                            <button type="button" class="ghost-btn" data-rd-finish="${esc(b.id)}" aria-label="Finished ${esc(b.title)}" title="Finished">${cxIcon('check', 16)}</button>
                         </div>
                     </div>
                     <div class="rd-progress">${bar(pct)}<span class="rd-progress-num">p. <b>${mark}</b>${b.pages ? ` / ${b.pages} · ${pct}%` : ''}</span></div>
@@ -466,7 +466,7 @@
                     </div>
                     <div class="u-flex u-gap-2 u-ai-center">
                         <button type="button" class="btn btn-sm" data-rd-new>+ Book</button>
-                        <button type="button" class="btn btn-sm" data-rd-goal title="Goal and reading time">⚙</button>
+                        <button type="button" class="btn btn-sm" data-rd-goal title="Goal and reading time">${cxIcon('settings', 16)}</button>
                     </div>
                 </div>
                 <div class="rd-scroll u-grow u-scroll-y u-col u-gap-3" style="display:flex; min-height:0;">
@@ -587,15 +587,15 @@
         const ask = `${nightName(d)}: up to page?`;
         return `
             <div class="today-link ${done ? 'is-done' : ''}" data-rd-today>
-                <span class="today-link-kind">Reading</span>
-                <span class="today-link-main">${esc(b.title)}<span class="dim"> · p. ${mark}${b.pages ? '/' + b.pages : ''}${st.streak > 1 ? ` · ${st.streak} nights in a row` : ''}${done ? ` · ${esc(nightName(d).toLowerCase())}: ${pagesD ? pagesD + ' pages ✓' : 'no reading'}` : ` · <b>${esc(ask)}</b>`}</span>
+                <span class="today-link-kind" title="Reading">${cxIcon('book')}<span class="sr-only">Reading</span></span>
+                <span class="today-link-main">${esc(b.title)}<span class="dim"> · p. ${mark}${b.pages ? '/' + b.pages : ''}${st.streak > 1 ? ` · ${st.streak} nights` : ''}${done ? ` · ${esc(nightName(d).toLowerCase())}: ${pagesD ? pagesD + ' pages ✓' : 'no reading'}` : ` · <b>${esc(ask)}</b>`}</span>
                     ${b.pages ? `<span class="today-link-bar"><span style="width:${Math.round((mark / b.pages) * 100)}%"></span></span>` : ''}
                 </span>
                 <span class="today-link-actions">
-                    ${done ? '<button type="button" class="ghost-btn" data-nav="study" data-tab="reading">Open</button>' : `<span class="rd-today-ask">
+                    ${done ? `<button type="button" class="ghost-btn" data-nav="study" data-tab="reading" aria-label="Open Reading" title="Open Reading">${cxIcon('open', 16)}</button>` : `<span class="rd-today-ask">
                             <input type="number" inputmode="numeric" class="form-control form-control-sm no-spinners rd-today-input" data-rd-today-to placeholder="p. ${mark + st.goal}" min="${mark + 1}" aria-label="${esc(ask)}">
-                            <button type="button" class="btn btn-sm" data-rd-today-save>OK</button>
-                            <button type="button" class="ghost-btn" data-rd-today-none title="I didn't read" aria-label="I didn't read">✕</button></span>`}
+                            <button type="button" class="btn btn-sm" data-rd-today-save aria-label="Save" title="Save">${cxIcon('check', 16)}</button>
+                            <button type="button" class="ghost-btn" data-rd-today-none title="I didn't read" aria-label="I didn't read">${cxIcon('close', 16)}</button></span>`}
                 </span>
             </div>`;
     }

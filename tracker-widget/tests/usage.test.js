@@ -163,5 +163,5 @@ test('old days are dropped, the numbers are never synced', () => {
     const read = (f) => fs.readFileSync(new URL(`../src/js/core/${f}`, import.meta.url), 'utf8');
     assert.ok(read('cloud-sync.js').includes('version: SYNC_PAYLOAD_VERSION'), 'the sync payload is built there');
     assert.ok(!read('cloud-sync.js').includes('cortex_usage'));
-    assert.match(read('prefs.js'), /DEVICE_PREF_KEYS = \[[^\]]*'adapt'/, 'and the switch is per device too');
+    assert.match(read('prefs.js'), /LOOK_KEYS = \[[^\]]*'adapt'/, 'and the switch is per device too');
 });

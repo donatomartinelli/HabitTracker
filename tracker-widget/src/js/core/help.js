@@ -28,13 +28,13 @@
             intro: 'Cortex keeps your day, study, money and health in one place, on all your devices. Anything can be done three ways: click it, type it, or say it.',
             groups: [
                 G('How it is organised', [
-                    R('Sections', 'Today, Plan, Notes, Study, Money, Health: in the dock at the bottom. More has the rest: what you usually open at this time, your saved views, Settings and Help. {Alt+1}, {Alt+2}… jump to a section.'),
+                    R('Sections', 'Today, Plan, Notes, Study, Money, Health: the icons of the dock at the bottom. The one you are in says its name. More has the rest: what you usually open at this time, your saved views, Settings and Help. {Alt+1}, {Alt+2}… jump to a section.'),
                     R('Tabs', 'One row for each section (Plan → Day, Week, Calendar). When a tab has more than one view, the menu next to the row holds them.'),
-                    R('Arrange', 'Every page is made of pieces you can move. {E} or Arrange at the top right: take a piece anywhere and move it, the others make room. The dock turns into Add, Undo, Reset and Done; drop a piece on it to take it off the page. {Esc} ends.'),
+                    R('Arrange', 'On the computer, every page is made of pieces you can move. {E} or the button at the top right: take a piece anywhere and move it, the others make room. The dock turns into Add, Undo, Reset and Done; drop a piece on it to take it off the page. {Esc} ends. The phone and the tablet in the dock open theirs.'),
                     R('Tiles', 'A free board: any views side by side, saved with a name and opened from More. {Alt+0} opens it, {V} picks the views.'),
                     R('Modules', 'Switch off what you do not use (Modules in the menu, or Settings → Modules). Nothing is deleted: switched on again, it is all there.'),
                     R('It adapts to you', 'More opens with what you usually open at this time of day. A section you have not opened for three weeks moves under More: open it once and it is back in the dock. On the phone the dock keeps the three sections you use most; you can also choose them in Settings → Appearance. The order never changes; the counts stay on this device. Settings → Modules switches it off.'),
-                    R('The header', 'Sync (it says how it stands; click to sync now), settings, and in the desktop app the glass window, – and ×. The command bar sits in the middle.'),
+                    R('The header', 'The cloud says how the sync stands (click: sync now), the gear opens the settings; in the desktop app also the glass window, minimise and close. The command bar sits in the middle.'),
                     R('The focus strip', 'While a timer runs, a strip under the header: Resume, Skip, Full (full screen), Stop, and a progress line.')
                 ]),
                 G('Doing things', [
@@ -57,7 +57,7 @@
                 G('The command bar', [
                     R('Empty', 'Suggestions for right now (from the time and your day) and your recent commands.'),
                     R('While you type', 'I’ll do this (what it understood) · Commands (completions) · Found in your data · Go to.'),
-                    R('Ask AI', 'Only when nothing matched and a Gemini key is set (Settings → Labs). It always asks before doing anything.'),
+                    R('Ask AI', 'Only when nothing matched and a Gemini key is set (Settings → Commands). It always asks before doing anything.'),
                     R('{Enter}', 'Runs the highlighted line. {Tab} completes it, {↑} {↓} move; {↑} on an empty bar brings back what you typed before.'),
                     R('{Shift+Enter} or `;`', 'Queues commands instead of running them: check the list, then [EXECUTE] or {Enter}; [CLEAR] empties it.'),
                     R('{Esc}', 'Closes the bar (and empties the queue).'),
@@ -221,8 +221,8 @@
                     R('Routines', 'Your checklists (morning, evening…), collapsible.'),
                     R('Numbers', 'Streak, focus hours and money free to spend.'),
                     R('The day', 'Hour by hour: fixed tasks, study sessions, events, and what would fit in the gaps. What has passed folds under Earlier. Meals keep to their own card.'),
-                    R('Arrange this page', 'Pull a card by its title (phone: hold a finger on it) and drop it where you want. Pull its sides to make it wider or narrower, the bottom edge to give it a height. Add brings back the hidden cards, and puts any other view on Today: the month, your notes, your exams…')
-                ], 'Which cards show, the big clock and the strip: Settings → Today.'),
+                    R('Arrange this page', 'On the computer: pull a card by its title and drop it where you want. Pull its sides to make it wider or narrower, the bottom edge to give it a height. Add brings back the hidden cards, and puts any other view on Today: the month, your notes, your exams…')
+                ], 'The strip of the day: Settings → Appearance.'),
                 G('Tasks', [
                     R('The list', 'Every task of the selected day by category, with its progress; {←} {→} change day.'),
                     R('⚙', 'Categories, day phases, routines, medicines and their stock.')
@@ -291,8 +291,8 @@
             groups: [
                 G('Timer', [
                     R('Start', '▶ on a task, on an exam, in a study window, {Alt+Shift+Space}, or type it.', ['focus 50 report', 'focus']),
-                    R('While it runs', 'The strip under the header: Pause, Skip, Full screen, Stop; double-click it for full screen. The moving background rests until you finish.'),
-                    R('Full screen', 'The time, what you are doing and a thin line, nothing that moves. The buttons leave when you stop moving. {Space} pauses, {Esc} goes back.'),
+                    R('While it runs', 'The strip under the header: Pause, Skip, Full screen, Stop; double-click it for full screen.'),
+                    R('Full screen', 'The background breathes slowly behind what you are doing. Tap: the time shows for three seconds. The buttons leave when you stop moving. {Space} pauses, {Esc} goes back.'),
                     R('Overstudy', 'When the time is up and you go on, so does the timer: the planned minutes are already counted and the rest is added when you press Finish, so an hour that became an hour and twenty is logged as that. The block on the timeline grows with you. If you forget it, after three hours it stops by itself with the planned minutes, and one tap counts all of them.'),
                     R('When the time is up', 'A ring of light crosses the screen. Cortex makes no sound. Breaks end by themselves.'),
                     R('Every session counts', 'Stopping keeps the minutes you did; the session leaves its block on today’s timeline and its hours in the Weekly review.')
@@ -408,6 +408,18 @@
             ]
         },
         {
+            id: 'claude', title: 'Claude',
+            intro: 'Cortex inside the Claude app: ask about your data in your own words, or tell Claude what to change.',
+            groups: [
+                G('In the Claude app', [
+                    R('What to ask', 'How tomorrow looks, how much you studied this month and for which exam, what you spent on food, what a note said, how the bench press is going.'),
+                    R('What it can change', 'Add, move and delete events and tasks, tick them, write notes, add expenses, log meals, weight, workouts and study time. It shows here in a second or two.'),
+                    R('Undo', 'Ask Claude to undo. Settings → Claude lists its latest changes.'),
+                    R('Set up', 'Settings → Claude: turn it on, copy the link, add it once in Claude as a custom connector. The same page has a switch for each part it can see. Bank keys never leave the computer.')
+                ])
+            ]
+        },
+        {
             id: 'devices', title: 'Devices and sync',
             intro: 'One Cortex on the computer, the phone and the browser.',
             groups: [
@@ -415,14 +427,15 @@
                     R('Account', 'Sign in with your email, no password: Account in the menu.'),
                     R('Instant', 'A change reaches your other open devices in a second or two; the sync button in the header does it now. Offline, changes wait on the device.'),
                     R('Conflicts', 'When two devices changed the same thing, the newest wins and the other is kept: Settings → Account & sync → Saved conflicts.'),
-                    R('Your devices', 'Where you use Cortex and which are open now; rename them in Settings → Appearance.'),
-                    R('Each device its own', 'Theme, colours, font, layout, background, glass, HUD and reminders are set per device; your data is the same everywhere.'),
+                    R('Your devices', 'Three at most: the phone, the tablet and the computer (its app and its browser are the same one). Settings → Devices says which are open now.'),
+                    R('Each device its own', 'Cards, dock, theme, font and background are set for each device; your data is the same everywhere.'),
+                    R('Phone and tablet from the computer', 'Settings → Devices → Edit (or the phone and the tablet in the Arrange dock): you see it as it is, with your data. Move its cards, change its dock, look and background; the device shows it a moment later.', ['edit phone', 'edit tablet']),
                     R('GitHub Gist', 'An advanced alternative way to sync: Settings → Account & sync.')
                 ]),
                 G('Desktop app', [
                     R('HUD', '{H}: the window shrinks into a small one on top of the others (again: back to the whole app), with search and the cards you choose (Timer / up next, Timeline, Study windows, Tasks, Meals, Routines, Next exam: Settings → HUD); Compact keeps only the timer and search.'),
                     R('Ghost HUD', '{Alt+Shift+G}: only the timer, see-through, clicks go through it.'),
-                    R('Glass', '{T} or Glass in the header: the desktop shows through the window; tint and blur in Settings → Appearance.'),
+                    R('Glass', '{T} or its button in the header: the desktop shows through the window; tint and blur in Settings → Appearance.'),
                     R('Notifications', 'Windows notifications for the reminders, without sound.'),
                     R('Updates', 'The app follows the site by itself: what is new is downloaded in the background and opens with Reload, or the next time you open Cortex. Your data is not touched. Settings → About says which version you have.')
                 ])
@@ -434,17 +447,17 @@
             groups: [
                 G('Sections', [
                     R('General', 'Start screen, day hours (top and bottom of every timeline), your own pages and saved views, this help.'),
-                    R('Appearance', 'Your devices; theme (Terminal or Glass); cards and menus of liquid glass, frosted or solid, how clear, and their corners; what the dock holds; glass window, blur and tint (desktop); course colours quiet, full or none; font; content width; density.'),
-                    R('Today', 'The big clock, the strip of the day, which cards Today shows.'),
+                    R('Devices', 'The phone, the tablet and the computer: which are open, and Edit to change the first two from here.'),
+                    R('Appearance', 'Of this device: what the dock holds; theme (Terminal or Glass); cards and menus of liquid glass, frosted or solid, how clear, and their corners; course colours; font; width; density; the strip of the day; glass window, blur and tint (desktop).'),
                     R('Focus & study', 'How study windows plan, what Cortex learned (Forget), places and timetables, tasks and routines, reminders and notifications.'),
                     R('HUD', 'Compact, the shortcuts from any app (desktop), the HUD’s cards and their order.'),
-                    R('Background', 'What moves behind the app (this device only), around the cards or through them: a vector field, with its particles, colours and how the cursor stirs it, or a lattice, a real function on the integers drawn as a moving 3D surface. It rests while you focus, unless you want it there too. Changing one turns it slowly into the next; Change every… walks through them. What the cards let through is in Appearance.'),
+                    R('Background', 'What moves behind the app on this device, around the cards or through them: a vector field, with its particles, colours and how the cursor stirs it, or a lattice, a real function on the integers drawn as a moving 3D surface. In a full screen focus session it is always there, slower. Changing one turns it slowly into the next; Change every… walks through them. What the cards let through is in Appearance.'),
                     R('Modules', 'What you use: how often you open each module, and whether Cortex adapts to it. Switch modules on or off; Today is always on.'),
-                    R('Account & sync', 'Sign in, sync now, saved conflicts, your devices, calendars (Apple, Google, Outlook), sync through a GitHub Gist.'),
+                    R('Account & sync', 'Sign in, sync now, saved conflicts, calendars (Apple, Google, Outlook), sync through a GitHub Gist.'),
                     R('iPhone', 'Alarm, Reminders and Notes through Apple Shortcuts: switch, link, test and guide.'),
+                    R('Claude', 'Cortex in the Claude app: the link, what Claude can see and change, what it changed.'),
                     R('Data', 'Export everything, restore from a backup, export notes as Markdown, storage on this device.'),
                     R('Commands', 'Your own commands: one word that runs several. The Gemini key, for sentences the bar does not understand and for the summary of a note.'),
-                    R('Labs', 'The calendar and bank email bridge.'),
                     R('About', 'The version you have and its updates (desktop app), send feedback, privacy.')
                 ])
             ]
@@ -599,10 +612,10 @@
             page.innerHTML = `
                 <div class="cx-settings">
                     <header class="cx-head">
-                        <button type="button" class="cx-back" data-back aria-label="Back to the chapters">‹</button>
+                        <button type="button" class="cx-back" data-back aria-label="Back to the chapters">${cxIcon('left', 18)}</button>
                         <h2 class="cx-title"><span class="cx-title-root">Help</span><span class="cx-title-sec"></span></h2>
                         <input type="search" class="cx-input hx-search" data-hx-search placeholder="Search the help…" aria-label="Search the help" autocomplete="off" spellcheck="false">
-                        <button type="button" class="cx-close" data-close aria-label="Close help">×</button>
+                        <button type="button" class="cx-close" data-close aria-label="Close help">${cxIcon('close', 18)}</button>
                     </header>
                     <div class="cx-body">
                         <nav class="cx-nav" aria-label="Help chapters"></nav>

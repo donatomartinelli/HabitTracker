@@ -7,7 +7,7 @@
 //   surface / glassClear → what the cards are made of: liquid glass, frosted glass or solid; how clear the glass is
 //   corners / colours   → square, soft or round; course colours as small marks, as full blocks, or none
 //   dock                → which sections the dock holds (empty: it follows what you use)
-//   todayClock / todayStrip → the big clock and the strip of the day at the top of Today
+//   todayStrip          → the strip of the day at the top of Today
 //   todayCards          → the cards of Today: which ones, where and how big (js/core/cards.js)
 //   studyLenPicks / studySplitMemo → what study windows learn from your choices (session length, split)
 //   backdrop            → the moving background, on/off and its settings (js/modules/backdrop.js)
@@ -16,14 +16,22 @@
 //                         and whether Windows blurs what is behind (acrylic) or it shows sharp
 //   hudCards / hudCompact → what the desktop HUD (H) shows, in which order; compact = timer and search only
 //
-// Two halves: DEVICE_PREF_KEYS (how this device looks: theme, colours, layout, background, glass, HUD)
-// stay on this device ('cortex_prefs_device', never synced), so the phone, the tablet and the computer
-// can each look their own way. The rest (day hours, Today cards, study memory…) syncs with your data.
+// Three parts:
+//   LOOK_KEYS     how Cortex looks here: theme, font, cards, dock, background… The phone, the tablet and the
+//                 computer each have their own, and all three are in the synced data (looks.phone, looks.tablet,
+//                 looks.computer): that is how the computer can change the other two (js/core/device-view.js)
+//   MACHINE_KEYS  what only means something on this machine: glass window, HUD, reminders. Never synced
+//   the rest      day hours, start screen, study memory…: the same everywhere
+// In memory they are one flat object (getPref / setPref). 'cortex_prefs_device' keeps the first two here too.
 // Loaded right after state.js, before the modules that draw timelines.
 
 const PREFS_KEY = 'cortex_prefs';
 const DEVICE_PREFS_KEY = 'cortex_prefs_device';
-const DEVICE_PREF_KEYS = ['theme', 'width', 'density', 'transparent', 'glassLevel', 'glassBlur', 'backdrop', 'hudCards', 'hudCompact', 'notify', 'planMeals', 'planGhosts', 'adapt', 'surface', 'glassClear', 'corners', 'colours', 'dock', 'todayClock', 'todayStrip', 'fieldInFocus'];
+const MACHINE_KEYS = ['transparent', 'glassLevel', 'glassBlur', 'notify', 'hudCards', 'hudCompact'];
+const LOOK_KEYS = ['theme', 'font', 'width', 'density', 'backdrop', 'planMeals', 'planGhosts', 'adapt', 'surface', 'glassClear', 'corners', 'colours', 'dock', 'todayStrip', 'todayCards'];
+const DEVICE_PREF_KEYS = [...MACHINE_KEYS, ...LOOK_KEYS];
+const LOOK_KINDS = ['phone', 'tablet', 'computer'];
+const MY_KIND = window.CortexDevices ? CortexDevices.kind() : 'computer';
 const pickPrefs = (obj, keys) => { const o = {}; keys.forEach(k => { if (obj && obj[k] !== undefined) o[k] = obj[k]; }); return o; };
 const omitPrefs = (obj, keys) => { const o = Object.assign({}, obj || {}); keys.forEach(k => delete o[k]); return o; };
 
@@ -92,7 +100,6 @@ const PREFS_DEFAULTS = {
     corners: 'soft',            // 'square' | 'soft' | 'round'
     colours: 'quiet',           // course and task colours: 'quiet' (small marks) | 'full' (blocks) | 'mono'
     dock: [],                   // the sections in the dock, in order; empty = the ones you use most
-    todayClock: true,
     todayStrip: true,
     todayCards: TODAY_CARD_DEFS.map(c => newCard(c.key)),
     studyLenPicks: {},          // session length (30/45/60) → how many times you picked it (js/modules/study.js)
@@ -104,29 +111,30 @@ const PREFS_DEFAULTS = {
     hudCards: HUD_CARD_DEFS.map(c => ({ key: c.key, on: c.def })),
     hudCompact: false,
     theme: 'terminal',
+    font: 'vt323',              // 'vt323' | 'jetbrains' | 'space' | 'classic'
+    looks: {},                  // { phone, tablet, computer }: the LOOK_KEYS of each
     transparent: false,         // desktop app: glass window
     glassLevel: 0.35,           // how much of the theme's tint stays when transparent (0.1 – 0.9)
     glassBlur: true,            // true = Windows acrylic blurs what is behind; false = it shows sharp through the tint
     adapt: true,                // the dock follows what you use (js/core/usage.js) — per device
-    fieldInFocus: false,        // the moving background stays while a focus session runs — per device
     backdrop: { on: false }     // the moving background (js/modules/backdrop.js fills in the rest)
 };
 
 // Where every timeline starts/ends, in decimal hours. planner.js and tasks.js read it.
 var CORTEX_DAY = { start: 6.5, end: 24 };
 
+const plainObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
+
 let cortexPrefs = (function () {
     const read = (key) => { try { return JSON.parse(cortexStore.getItem(key) || 'null'); } catch (e) { return null; } };
     const synced = read(PREFS_KEY) || {};
-    let device = read(DEVICE_PREFS_KEY);
-    if (!device || typeof device !== 'object') {
-        // first start with per-device looks: keep what this device showed until now
-        device = pickPrefs(synced, DEVICE_PREF_KEYS);
-        // the old default tint looked opaque: the new glass starts lighter (a level you picked stays)
-        if (device.glassLevel === 0.55) delete device.glassLevel;
-        cortexStore.setItem(DEVICE_PREFS_KEY, JSON.stringify(device));
-    }
-    return normalizePrefs(Object.assign({}, PREFS_DEFAULTS, omitPrefs(synced, DEVICE_PREF_KEYS), device));
+    const looks = plainObj(synced.looks) ? synced.looks : {};
+    // what this device kept for itself until now; the cards of Today used to be the same everywhere
+    const here = window.CortexGuest ? {} : read(DEVICE_PREFS_KEY);
+    const device = plainObj(here) ? here : pickPrefs(synced, DEVICE_PREF_KEYS);
+    if (device.todayCards === undefined) device.todayCards = synced.todayCards;
+    if (device.font === undefined && !window.CortexGuest) { try { device.font = localStorage.getItem('cortex_font') || undefined; } catch (e) { /* the default one */ } }
+    return normalizePrefs(Object.assign({}, PREFS_DEFAULTS, omitPrefs(synced, DEVICE_PREF_KEYS), pickPrefs(device, DEVICE_PREF_KEYS), pickPrefs(looks[MY_KIND], LOOK_KEYS)));
 })();
 
 function normalizePrefs(p) {
@@ -173,12 +181,10 @@ function normalizePrefs(p) {
     const gc = Number(out.glassClear);
     out.glassClear = Number.isFinite(gc) ? Math.max(0, Math.min(1, Math.round(gc * 100) / 100)) : PREFS_DEFAULTS.glassClear;
     out.dock = Array.isArray(out.dock) ? out.dock.filter((k, i, a) => typeof k === 'string' && k !== 'today' && a.indexOf(k) === i).slice(0, 4) : [];
-    out.todayClock = out.todayClock !== false;
     out.todayStrip = out.todayStrip !== false;
     const plain = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.assign({}, v) : {});
     out.planMeals = out.planMeals !== false;
     out.adapt = out.adapt !== false;
-    out.fieldInFocus = out.fieldInFocus === true;
     out.planGhosts = typeof out.planGhosts === 'boolean' ? out.planGhosts : null;
     const kinds = ['study', 'transport', 'other'];
     const picked = Array.isArray(out.ghostKinds) ? out.ghostKinds.filter((k, i, a) => kinds.includes(k) && a.indexOf(k) === i) : [];
@@ -186,9 +192,13 @@ function normalizePrefs(p) {
     out.studyLenPicks = plain(out.studyLenPicks);
     out.studySplitMemo = plain(out.studySplitMemo);
     out.backdrop = plain(out.backdrop);
-    // settings that are gone: fixed study rhythms, the accent colour, the side menu, the focus animations
+    if (!['vt323', 'jetbrains', 'space', 'classic'].includes(out.font)) out.font = PREFS_DEFAULTS.font;
+    const looks = plain(out.looks);
+    out.looks = {};
+    LOOK_KINDS.forEach(k => { if (plainObj(looks[k])) out.looks[k] = pickPrefs(looks[k], LOOK_KEYS); });
+    // settings that are gone: fixed study rhythms, the accent colour, the side menu, the focus animations, the big clock
     ['studyRhythm', 'studyOrder', 'studyCustomWork', 'studyCustomBreak', 'studyStylePicks', 'studyLenShift',
-        'accent', 'nav', 'focusAnim', 'focusShowTime', 'focusShowTimeHome', 'focusBackdrop'].forEach(k => delete out[k]);
+        'accent', 'nav', 'focusAnim', 'focusShowTime', 'focusShowTimeHome', 'focusBackdrop', 'todayClock', 'fieldInFocus'].forEach(k => delete out[k]);
     return out;
 }
 
@@ -203,26 +213,57 @@ function setPref(key, value, opts = {}) {
     applyPrefs({ rerender: opts.rerender !== false });
 }
 
-// The synced half (what other devices get) and this device's half
+// What goes into the synced data: everything but this machine's own, with the looks of all three
 const syncedPrefs = () => omitPrefs(cortexPrefs, DEVICE_PREF_KEYS);
 const isDevicePref = (key) => DEVICE_PREF_KEYS.includes(key);
 
-function savePrefs() {
+function storePrefs() {
     const synced = JSON.stringify(syncedPrefs());
-    const changedForOthers = synced !== cortexStore.getItem(PREFS_KEY);
+    const changed = synced !== cortexStore.getItem(PREFS_KEY);
     cortexStore.setItem(PREFS_KEY, synced);
     cortexStore.setItem(DEVICE_PREFS_KEY, JSON.stringify(pickPrefs(cortexPrefs, DEVICE_PREF_KEYS)));
-    // a new theme or background on this device is nobody else's business: no sync for it
-    if (changedForOthers && typeof markLocalChangeForCloud === 'function') markLocalChangeForCloud();
+    return changed;
 }
 
-// Called by cloud sync when another device changed the preferences: only the synced half applies here
-function applySyncedPrefs(obj) {
-    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return;
-    cortexPrefs = normalizePrefs(Object.assign({}, cortexPrefs, omitPrefs(obj, DEVICE_PREF_KEYS)));
-    cortexStore.setItem(PREFS_KEY, JSON.stringify(syncedPrefs()));
-    applyPrefs({ rerender: true });
+function savePrefs() {
+    const was = cortexPrefs.looks[MY_KIND] || {}, now = pickPrefs(cortexPrefs, LOOK_KEYS);
+    cortexPrefs.looks = Object.assign({}, cortexPrefs.looks, { [MY_KIND]: JSON.parse(JSON.stringify(now)) });
+    const changed = storePrefs();
+    // the phone or the tablet shown on the computer: it hands over what you changed, the computer saves it
+    if (window.CortexGuest) {
+        const patch = {};
+        LOOK_KEYS.forEach(k => { if (JSON.stringify(now[k]) !== JSON.stringify(was[k] !== undefined ? was[k] : guestStart[k])) patch[k] = now[k]; });
+        if (Object.keys(patch).length) CortexGuest.saveLook(JSON.parse(JSON.stringify(patch)));
+        return;
+    }
+    if (changed && typeof markLocalChangeForCloud === 'function') markLocalChangeForCloud();
 }
+const guestStart = window.CortexGuest ? JSON.parse(JSON.stringify(pickPrefs(cortexPrefs, LOOK_KEYS))) : null;
+
+// The computer changes how the phone or the tablet looks. Only what you touched is written: the rest
+// stays as that device has it, also when it has not told its own look yet
+function saveLookOf(kind, patch) {
+    if (!LOOK_KINDS.includes(kind) || kind === MY_KIND) return;
+    const looks = cortexPrefs.looks;
+    cortexPrefs.looks = Object.assign({}, looks, { [kind]: Object.assign({}, looks[kind], pickPrefs(patch, LOOK_KEYS)) });
+    if (storePrefs() && typeof markLocalChangeForCloud === 'function') markLocalChangeForCloud();
+}
+
+// Called by cloud sync when another device changed the preferences
+function applySyncedPrefs(obj) {
+    if (!plainObj(obj)) return;
+    const looks = plainObj(obj.looks) ? obj.looks : cortexPrefs.looks;
+    const before = cortexPrefs;
+    cortexPrefs = normalizePrefs(Object.assign({}, cortexPrefs, omitPrefs(obj, DEVICE_PREF_KEYS), { looks }, pickPrefs(looks[MY_KIND], LOOK_KEYS)));
+    storePrefs();
+    applyPrefs({ rerender: true });
+    if (window.CortexBackdrop && JSON.stringify(before.backdrop) !== JSON.stringify(cortexPrefs.backdrop)) CortexBackdrop.apply();
+}
+// After a sync: the others get to know how this one looks (once, and when a new setting appears)
+document.addEventListener('cortex:synced', () => {
+    const mine = cortexPrefs.looks[MY_KIND];
+    if (!mine || LOOK_KEYS.some(k => mine[k] === undefined)) savePrefs();
+});
 
 function hhmmToDec(str, fallback) {
     if (str === '24:00') return 24;
@@ -314,6 +355,9 @@ function applyPrefs(opts = {}) {
         b.setAttribute('aria-pressed', String(glass));
         b.title = glass ? 'Transparent: on (T)' : 'Transparent: off (T)';
     });
+    const font = getPref('font');
+    if (font !== 'vt323') root.dataset.font = font; else delete root.dataset.font;
+    if (!window.CortexGuest) { try { localStorage.setItem('cortex_font', font); } catch (e) { /* index.html reads it before the first paint */ } }
     root.dataset.width = getPref('width');
     root.dataset.density = getPref('density');
     root.dataset.surface = getPref('surface');
@@ -333,7 +377,8 @@ function applyPrefs(opts = {}) {
 window.getPref = getPref;
 window.setPref = setPref;
 window.applySyncedPrefs = applySyncedPrefs;
-window.getCortexPrefs = syncedPrefs;          // what goes into the cloud: never this device's looks
+window.getCortexPrefs = syncedPrefs;          // what goes into the cloud
+window.saveLookOf = saveLookOf;
 window.isDevicePref = isDevicePref;
 window.toggleTransparent = toggleTransparent;
 window.setTheme = setTheme;

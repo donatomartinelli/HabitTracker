@@ -474,8 +474,8 @@ function renderUniAtomRoadmap(customContainer = null) {
                 <span class="u-fs-xs u-dim u-ml-2">${courses.length} courses</span>
             </div>
             <div class="u-flex u-gap-2">
-                <button type="button" class="btn btn-sm" onclick="toggleRoadmapView()">${roadmapViewMode === 'grid' ? 'Show as a list' : 'Show as cards'}</button>
-                <button type="button" class="btn btn-sm ${showRoadmapAddForm ? 'btn-primary' : ''}" id="btn-toggle-roadmap-add">+</button>
+                <button type="button" class="btn btn-sm" onclick="toggleRoadmapView()" aria-label="${roadmapViewMode === 'grid' ? 'Show as a list' : 'Show as cards'}" title="${roadmapViewMode === 'grid' ? 'Show as a list' : 'Show as cards'}">${cxIcon(roadmapViewMode === 'grid' ? 'list' : 'arrange', 16)}</button>
+                <button type="button" class="btn btn-sm ${showRoadmapAddForm ? 'btn-primary' : ''}" id="btn-toggle-roadmap-add" aria-label="Add">${cxIcon('add', 16)}</button>
             </div>
         </div>
 
@@ -562,9 +562,9 @@ function renderUniAtomRoadmap(customContainer = null) {
                         <div class="uni-card-actions">
                             <button type="button" class="btn btn-sm ${preparing ? '' : 'btn-primary'}" data-prep>${preparing ? 'Plan' : 'Prepare'}</button>
                             <span class="u-grow"></span>
-                            <button type="button" class="ghost-btn" data-pass title="Record the grade">Passed ✓</button>
-                            <button type="button" class="icon-btn" data-edit aria-label="Edit ${escapeHtml(course.name)}">✎</button>
-                            <button type="button" class="icon-btn delete" data-del aria-label="Delete ${escapeHtml(course.name)}">×</button>
+                            <button type="button" class="ghost-btn" data-pass aria-label="Passed ${escapeHtml(course.name)}: record the grade" title="Passed: record the grade">${cxIcon('check', 16)}</button>
+                            <button type="button" class="icon-btn" data-edit aria-label="Edit ${escapeHtml(course.name)}">${cxIcon('edit', 14)}</button>
+                            <button type="button" class="icon-btn delete" data-del aria-label="Delete ${escapeHtml(course.name)}">${cxIcon('close', 14)}</button>
                         </div>`;
                     card.querySelector('[data-prep]').onclick = () => openExamPrepSheet(course.id);
                     card.querySelector('[data-pass]').onclick = () => {
@@ -764,7 +764,7 @@ function renderUniAtomAppeals() {
                         <select id="uni-app-kind" class="form-control form-control-sm" style="width:auto;">${Object.entries(EXAM_TEST_KINDS).map(([k, l]) => `<option value="${k}" ${k === 'written' ? 'selected' : ''}>${l}</option>`).join('')}</select>
                         <input type="date" id="uni-app-date" class="form-control form-control-sm" style="width:118px;" value="${todayStr}">
                         <input type="time" id="uni-app-time" class="form-control form-control-sm" style="width:80px;" value="09:00">
-                        <button type="button" id="btn-add-uni-appeal" class="btn btn-primary btn-sm">+</button>
+                        <button type="button" id="btn-add-uni-appeal" class="btn btn-primary btn-sm" aria-label="Add">${cxIcon('add', 16)}</button>
                     </div>
                     <div class="u-col u-gap-2" id="uni-appeals-list" style="display:flex;"></div>
                 </div>
@@ -776,7 +776,7 @@ function renderUniAtomAppeals() {
                         <input type="text" id="uni-tax-title" class="form-control form-control-sm u-grow" style="min-width:95px;" placeholder="Tax name...">
                         <input type="number" id="uni-tax-amount" class="form-control form-control-sm no-spinners" style="width:75px;" step="0.01" placeholder="€">
                         <input type="date" id="uni-tax-date" class="form-control form-control-sm" style="width:118px;" value="${todayStr}">
-                        <button type="button" id="btn-add-uni-tax" class="btn btn-danger btn-sm">+</button>
+                        <button type="button" id="btn-add-uni-tax" class="btn btn-danger btn-sm" aria-label="Add">${cxIcon('add', 16)}</button>
                     </div>
                     <div class="u-col u-gap-2" id="uni-taxes-list" style="display:flex;"></div>
                 </div>
@@ -906,7 +906,7 @@ function renderUniAtomLibretto() {
                     <span class="section-label">Libretto</span>
                     <span class="u-fs-xs u-dim u-ml-2 u-tnum">${stats.totalCfu}/${stats.targetCfu} CFU (${stats.cfuPct}%)</span>
                 </div>
-                <button type="button" class="btn btn-sm ${showLibrettoAddForm ? 'btn-primary' : ''}" id="btn-toggle-lib-add">+</button>
+                <button type="button" class="btn btn-sm ${showLibrettoAddForm ? 'btn-primary' : ''}" id="btn-toggle-lib-add" aria-label="Add">${cxIcon('add', 16)}</button>
             </div>
 
             <!-- METRICHE CARRIERA COMPATTE -->
@@ -1157,7 +1157,7 @@ function openExamPrepSheet(courseId) {
                     <div id="exam-prep-title" class="study-sheet-title">Prepare ${esc(course.name)}</div>
                     <div class="dim study-sheet-date">${esc(course.cfu)} CFU · year ${esc(course.year || 1)}</div>
                 </div>
-                <button type="button" class="hdr-icon" data-close aria-label="Close">×</button>
+                <button type="button" class="hdr-icon" data-close aria-label="Close">${cxIcon('close', 18)}</button>
             </div>
             <div class="study-sheet-body">
                 <section class="study-field">
@@ -1209,7 +1209,7 @@ function openExamPrepSheet(courseId) {
                 <select class="form-control form-control-sm" data-kind>${Object.entries(EXAM_TEST_KINDS).map(([k, l]) => `<option value="${k}" ${x.kind === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
                 <input type="date" class="form-control form-control-sm" data-date value="${esc(x.date)}">
                 <input type="time" class="form-control form-control-sm" data-time value="${esc(x.time)}">
-                <button type="button" class="icon-btn delete" data-del-test aria-label="Remove date">×</button>
+                <button type="button" class="icon-btn delete" data-del-test aria-label="Remove date">${cxIcon('close', 14)}</button>
             </div>`).join('') || '<div class="dim study-hint">No dates yet.</div>';
     };
     const renderDays = () => {
@@ -1225,8 +1225,8 @@ function openExamPrepSheet(courseId) {
             <div class="prep-block" data-i="${i}">
                 <input type="text" class="form-control form-control-sm" data-label value="${esc(b.label)}" placeholder="What (Theory, Exercises, Anki…)">
                 <div class="study-seg study-seg-sm">${Object.entries(loads).map(([k, l]) => `<button type="button" class="${b.load === k ? 'active' : ''}" data-load="${k}" title="${esc(l.hint || '')}">${esc(l.short)}</button>`).join('')}</div>
-                <div class="study-stepper"><button type="button" data-step="-15" aria-label="Less">−</button><span>${fmtPrepDur(b.minutes)}</span><button type="button" data-step="15" aria-label="More">+</button></div>
-                <button type="button" class="icon-btn delete" data-del-block aria-label="Remove block">×</button>
+                <div class="study-stepper"><button type="button" data-step="-15" aria-label="Less">${cxIcon('minus', 16)}</button><span>${fmtPrepDur(b.minutes)}</span><button type="button" data-step="15" aria-label="More">${cxIcon('add', 16)}</button></div>
+                <button type="button" class="icon-btn delete" data-del-block aria-label="Remove block">${cxIcon('close', 14)}</button>
             </div>`).join('');
         update();
     };

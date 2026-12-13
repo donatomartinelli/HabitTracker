@@ -382,7 +382,7 @@ function renderCalendarConnect() {
             <span class="cal-feed-dot" style="background:${esc(f.color)}"></span>
             <span class="cal-feed-name">${esc(f.name)}</span>
             <span class="cal-feed-meta ${f.lastError ? 'u-red' : ''}">${f.lastError ? esc(f.lastError) : `${f.count || 0} events · ${ago(f.lastOk)}`}</span>
-            <button type="button" class="icon-btn delete" data-remove="${esc(f.id)}" aria-label="Remove ${esc(f.name)}">×</button>
+            <button type="button" class="icon-btn delete" data-remove="${esc(f.id)}" aria-label="Remove ${esc(f.name)}">${cxIcon('close', 14)}</button>
         </div>`).join('') : '<div class="account-note">No calendars connected yet.</div>';
 
     let outHtml;
@@ -408,7 +408,7 @@ function renderCalendarConnect() {
         <div class="modules-panel cal-connect-panel" role="dialog" aria-modal="true" aria-labelledby="cal-connect-title">
             <div class="modules-head">
                 <span id="cal-connect-title" class="section-label">Google · Apple · Outlook calendars</span>
-                <button type="button" class="hdr-icon" data-close aria-label="Close">×</button>
+                <button type="button" class="hdr-icon" data-close aria-label="Close">${cxIcon('close', 18)}</button>
             </div>
 
             ${window.CortexApple ? CortexApple.panelHtml() : ''}
@@ -506,6 +506,7 @@ async function addCalendarFeedFromPanel() {
 
 // Refresh at start-up (if stale) and every 30 minutes
 window.addEventListener('DOMContentLoaded', () => {
+    if (window.CortexGuest) return;
     setTimeout(() => {
         const last = parseInt(cortexStore.getItem('cortex_calendar_last_refresh') || '0', 10);
         if (Date.now() - last > CAL_REFRESH_MS) refreshCalendarFeeds();

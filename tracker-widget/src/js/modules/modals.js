@@ -10,20 +10,23 @@ function initModalsHtml() {
     <!-- 2. Pomodoro Timer Overlay -->
     <!-- js/modules/focus-view.js, css/focus.css -->
     <div id="pomodoroOverlay" class="focus-view">
-        <button id="btn-widget-mode" class="btn btn-sm fv-min" onclick="toggleWidgetMode()">Minimise</button>
-        <div class="fv-stage">
+        <button id="btn-widget-mode" class="btn btn-sm is-icon fv-min" data-icon="small" onclick="toggleWidgetMode()" aria-label="Back to Cortex" title="Back to Cortex (Esc)"></button>
+        <div class="fv-stage" title="Tap to see the time">
             <div class="fv-head">
                 <h2 id="pomodoro-task-title">Task Name</h2>
                 <div class="fv-sub" id="fv-sub"></div>
             </div>
-            <div class="fv-time" id="pomodoro-time-text" role="timer">25:00</div>
-            <div class="fv-line" aria-hidden="true"><i id="fv-bar"></i></div>
+            <div class="fv-clock">
+                <div class="fv-time" id="pomodoro-time-text" role="timer">25:00</div>
+                <div class="fv-line" aria-hidden="true"><i id="fv-bar"></i></div>
+                <div class="fv-until" id="fv-until"></div>
+            </div>
         </div>
         <div class="fv-controls" id="focus-controls">
-            <button id="btn-pomodoro-pause" class="btn btn-primary" onclick="togglePomodoroPause()">Pause</button>
-            <button class="btn" data-focus-next onclick="skipPomodoroPhase()">Skip</button>
-            <button class="btn" data-focus-reset onclick="resetPomodoroPhase()">Start again</button>
-            <button class="btn btn-danger" data-focus-stop onclick="stopPomodoro()">Stop</button>
+            <button id="btn-pomodoro-pause" class="btn btn-primary is-icon" onclick="togglePomodoroPause()" data-focus-pause></button>
+            <button class="btn" data-focus-next onclick="skipPomodoroPhase()"></button>
+            <button class="btn is-icon" data-focus-reset data-icon="again" onclick="resetPomodoroPhase()" aria-label="Start again" title="Start again"></button>
+            <button class="btn btn-danger is-icon" data-focus-stop data-icon="stop" onclick="stopPomodoro()" aria-label="Stop" title="Stop"></button>
         </div>
         <div class="fv-foot" id="focus-live-queue"></div>
     </div>
@@ -928,8 +931,8 @@ function renderCustomAliasesSettingsUI() {
                 </div>
                 <div class="u-flex u-gap-2 u-noshrink">
                     <button type="button" class="btn btn-sm btn-run-alias" title="Esegui ora questo alias">Run</button>
-                    <button type="button" class="icon-btn btn-edit-alias" title="Modifica">✎</button>
-                    <button type="button" class="icon-btn delete btn-del-alias" title="Delete">×</button>
+                    <button type="button" class="icon-btn btn-edit-alias" title="Modifica">${cxIcon('edit', 14)}</button>
+                    <button type="button" class="icon-btn delete btn-del-alias" title="Delete">${cxIcon('close', 14)}</button>
                 </div>
             `;
             row.querySelector('.btn-run-alias').onclick = () => {

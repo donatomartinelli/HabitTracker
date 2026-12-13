@@ -123,7 +123,6 @@
 }
 .cx-nav-item:hover { color: var(--text-main); background: var(--bg-elevated); }
 .cx-nav-item.active { color: var(--text-main); border-left-color: var(--accent); background: var(--bg-elevated); }
-.cx-nav-hint { font-size: var(--font-2xs); color: var(--text-dim); margin-left: auto; }
 .cx-nav-chev { display: none; }
 .cx-main { overflow-y: auto; padding: var(--space-4) var(--space-6) var(--space-6); min-width: 0; }
 .cx-main-title { font-size: var(--font-lg); font-weight: normal; text-transform: none; letter-spacing: 0; margin: var(--space-2) 0 var(--space-4); color: var(--text-main); }
@@ -159,6 +158,7 @@
 .cx-btn {
     display: inline-flex;
     align-items: center;
+    gap: 8px;
     background: transparent;
     border: 1px solid var(--border-bright);
     color: var(--text-main);
@@ -260,7 +260,6 @@ body.mobile-view-mode .cx-nav { border-right: none; padding: var(--space-2) 0; }
 body.mobile-view-mode .cx-nav-item { padding: var(--space-3) var(--space-4); font-size: var(--font-md); border-left: none; border-bottom: 1px solid var(--border-faint); }
 body.mobile-view-mode .cx-nav-item.active { background: transparent; }
 body.mobile-view-mode .cx-nav-chev { display: inline; margin-left: auto; color: var(--text-dim); }
-body.mobile-view-mode .cx-nav-hint + .cx-nav-chev { margin-left: var(--space-2); }
 body.mobile-view-mode .cx-main { display: none; padding: var(--space-3) var(--space-3) calc(var(--space-6) + env(safe-area-inset-bottom, 0px)); }
 body.mobile-view-mode .cx-main-title { display: none; }
 body.mobile-view-mode .is-detail .cx-nav { display: none; }
@@ -302,7 +301,7 @@ body.mobile-view-mode .cx-themes:not(.cx-surfaces) { grid-template-columns: repe
 .cx-surface-prev.is-liquid i { background: color-mix(in srgb, var(--t-bg2) 42%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-main) 55%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--text-main) 22%, transparent); backdrop-filter: blur(1px); }
 .cx-surface-prev.is-frosted i { background: color-mix(in srgb, var(--t-bg2) 40%, transparent); backdrop-filter: blur(4px); }
 .cx-picks { display: flex; flex-wrap: wrap; gap: var(--space-1); justify-content: flex-end; }
-.cx-pick { height: 32px; padding: 0 12px; border: 1px solid var(--border-color); border-radius: var(--r-1); background: transparent; color: var(--text-muted); font: inherit; font-size: var(--font-xs); cursor: pointer; }
+.cx-pick { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--border-color); border-radius: var(--r-1); background: transparent; color: var(--text-muted); font: inherit; font-size: var(--font-xs); cursor: pointer; }
 .cx-pick.active { background: var(--text-main); border-color: var(--text-main); color: var(--t-bg1); }
 .cx-pick:disabled { opacity: 0.4; cursor: default; }
 body.mobile-view-mode .cx-picks { justify-content: flex-start; }
@@ -318,20 +317,16 @@ body.mobile-view-mode .cx-order-row .cx-select { display: none; }
 .cx-color { width: 44px; height: 26px; padding: 0; border: 1px solid var(--border-bright); background: none; cursor: pointer; }
 .cx-row-desc code { font: inherit; color: var(--text-muted); }
 
-/* Your devices (Appearance, Account & sync): js/core/devices.js */
+/* Your devices: js/core/devices.js */
 .cx-devices .cx-list { border-top: 0; }
-.cx-dev-count { padding: var(--space-3) var(--space-4) var(--space-2); font-size: var(--font-xs); color: var(--text-muted); }
-.cx-dev-count b { color: var(--text-main); font-size: var(--font-sm); }
+.cx-dev { min-height: 56px; }
+.cx-dev.is-new { opacity: 0.55; }
 .cx-dev-main { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
-.cx-dev-icon { width: 18px; text-align: center; color: var(--text-dim); flex-shrink: 0; }
-.cx-dev.is-open .cx-dev-icon { color: var(--accent); }
+.cx-dev-icon { display: inline-flex; color: var(--text-dim); flex-shrink: 0; }
+.cx-dev.is-open .cx-dev-icon { color: var(--text-main); }
 .cx-dev-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .cx-dev-name { color: var(--text-main); font-size: var(--font-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cx-dev-me { font-size: var(--font-2xs); color: var(--text-dim); border: 1px solid var(--border-color); padding: 0 4px; margin-left: 4px; letter-spacing: var(--tracking-label); }
 .cx-dev-sub { font-size: var(--font-2xs); color: var(--text-dim); display: inline-flex; align-items: center; gap: 6px; }
-.cx-dev-dot { width: 6px; height: 6px; background: var(--accent-green); box-shadow: 0 0 6px var(--accent-green); }
-.cx-dev-live { margin-left: var(--space-2); font-size: var(--font-2xs); color: var(--text-dim); letter-spacing: var(--tracking-label); }
-.cx-dev-live.is-on { color: var(--accent-green); }
 .cx-kbd { display: inline-block; border: 1px solid var(--border-bright); padding: 1px 6px; font-size: var(--font-xs); color: var(--text-main); white-space: nowrap; }
 
 /* Settings → iPhone (js/core/iphone-bridge.js): the two links and the Shortcuts guide */
@@ -343,6 +338,17 @@ body.mobile-view-mode .cx-order-row .cx-select { display: none; }
 .iph-guide ol { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-1); }
 .iph-guide b, .iph-guide code { color: var(--text-main); }
 .iph-guide p { margin: var(--space-2) 0; }
+
+/* Settings → Claude (js/core/claude-link.js): the three steps, what it can see, what it changed */
+.claude-steps { margin: 0; padding: var(--space-3) var(--space-4) var(--space-3) calc(var(--space-4) + 18px); display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--font-sm); line-height: var(--line-normal); color: var(--text-muted); border-bottom: 1px solid var(--border-faint); }
+.claude-steps:last-child { border-bottom: none; }
+.claude-steps b { color: var(--text-main); font-weight: inherit; }
+.claude-area { display: inline-flex; align-items: center; gap: var(--space-2); }
+.claude-area svg { color: var(--text-dim); flex-shrink: 0; }
+.claude-change { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-4); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border-faint); font-size: var(--font-sm); line-height: var(--line-normal); color: var(--text-main); }
+.claude-change:last-child { border-bottom: none; }
+.claude-change span { min-width: 0; overflow-wrap: anywhere; }
+.claude-change time { color: var(--text-dim); font-size: var(--font-2xs); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* Help (js/core/help.js): same frame as Settings; one row per thing, with what you can type */
 .cx-help-overlay .cx-head { flex-wrap: wrap; }

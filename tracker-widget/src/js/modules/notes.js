@@ -283,12 +283,12 @@ function renderNotesAtomWrite(customContainer = null) {
                     <select class="form-control form-control-sm nw-cat-select u-bold u-fs-2xs" style="width:160px;">
                         ${buildFlatTreeOptions()}
                     </select>
-                    <button type="button" class="btn btn-sm" onclick="openQuickNoteModal()">+</button>
-                    <button type="button" class="btn btn-sm" onclick="openManageNotesModal()">⚙</button>
+                    <button type="button" class="btn btn-sm" onclick="openQuickNoteModal()" aria-label="Add">${cxIcon('add', 16)}</button>
+                    <button type="button" class="btn btn-sm" onclick="openManageNotesModal()" aria-label="Settings">${cxIcon('settings', 16)}</button>
                 </div>
             </div>
 
-            <textarea id="note-write-atom-textarea" class="form-control u-grow u-mt-1" style="height:100%; resize:none; line-height:1.55; padding:var(--space-4);" placeholder="Write in [${escapeHtml(targetWriteCat)}] and press Enter (Shift+Enter for new line)... Use #tags or [[Links]] to connect nodes in Graph."></textarea>
+            <textarea id="note-write-atom-textarea" class="form-control u-grow u-mt-1" style="height:100%; resize:none; line-height:1.55; padding:var(--space-4);" placeholder="Write in ${escapeHtml(targetWriteCat)}. Enter saves. #tag  [[link]]"></textarea>
         </div>
     `;
 
@@ -344,8 +344,8 @@ function renderNotesAtomBrowse(customContainer = null) {
                 <div class="u-flex u-gap-2 u-ai-center u-wrap">
                     <input type="text" class="form-control form-control-sm nb-search-inp" style="width:110px;" placeholder="Filter..." value="${escapeHtml(currentBrowseFilterQuery)}">
                     <button type="button" class="btn btn-sm nb-sort-btn">${sortLabels[notesSortMode]}</button>
-                    <button type="button" class="btn btn-sm" onclick="openQuickNoteModal()">+</button>
-                    <button type="button" class="btn btn-sm" onclick="openManageNotesModal()">⚙</button>
+                    <button type="button" class="btn btn-sm" onclick="openQuickNoteModal()" aria-label="Add">${cxIcon('add', 16)}</button>
+                    <button type="button" class="btn btn-sm" onclick="openManageNotesModal()" aria-label="Settings">${cxIcon('settings', 16)}</button>
                 </div>
             </div>
 
@@ -789,7 +789,7 @@ function renderNotesAtomGraph() {
         previewCard.innerHTML = `
             <div class="u-flex u-jc-between u-ai-center u-gap-2">
                 <select id="ng-prev-cat-sel" class="form-control form-control-sm u-grow u-fs-2xs u-bold" style="padding:2px var(--space-2);">${moveOpts}</select>
-                <button type="button" class="icon-btn" id="ng-prev-close">×</button>
+                <button type="button" class="icon-btn" id="ng-prev-close" aria-label="Close">${cxIcon('close', 14)}</button>
             </div>
             <div class="u-fs-xs u-main u-lh u-scroll-y u-py-1" style="max-height:190px; white-space:pre-wrap; word-break:break-word;">${escapeHtml(n.card.body)}</div>
             <div class="u-flex u-gap-2 u-jc-end u-wrap" style="padding-top:var(--space-1);">
@@ -1505,7 +1505,7 @@ async function triggerBatchSummaryGeneration() {
         drawer.innerHTML = `
             <div class="u-flex u-jc-between u-ai-center">
                 <span class="u-fs-xs u-gold u-bold u-upper">✦ Structured Summary &amp; Prompt-Ready Rewrite</span>
-                <button type="button" class="icon-btn" id="btn-close-sum-drawer">×</button>
+                <button type="button" class="icon-btn" id="btn-close-sum-drawer" aria-label="Close">${cxIcon('close', 14)}</button>
             </div>
             <textarea id="sum-drawer-textarea" class="note-inline-editor" style="min-height:140px;"></textarea>
             <div class="u-flex u-jc-end u-gap-2 u-wrap">

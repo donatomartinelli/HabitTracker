@@ -668,7 +668,7 @@ function renderFocusPlaylist() {
                         <input type="number" class="form-control form-control-sm no-spinners u-tc" style="width:48px;" value="${item.duration}" onchange="updatePlaylistDuration(${index}, this.value)"> 
                         <span class="u-fs-xs u-dim">Min</span>
                         <button type="button" class="btn btn-sm" onclick="splitPlaylistTask(${index})">Split</button>
-                        <button type="button" class="icon-btn delete" onclick="removePlaylistIndex(${index})">×</button>
+                        <button type="button" class="icon-btn delete" onclick="removePlaylistIndex(${index})" aria-label="Remove">${cxIcon('close', 14)}</button>
                     </div>
                 </div>
             `;
@@ -678,7 +678,7 @@ function renderFocusPlaylist() {
                     <span class="u-fs-xs u-dim">Break ${span(item.duration)}</span>
                     <input type="number" class="form-control form-control-sm no-spinners u-tc" style="width:48px;" value="${item.duration}" onchange="updatePlaylistDuration(${index}, this.value)">
                     <span class="u-fs-xs u-dim">Min</span>
-                    <button type="button" class="icon-btn delete" onclick="removePlaylistIndex(${index})">×</button>
+                    <button type="button" class="icon-btn delete" onclick="removePlaylistIndex(${index})" aria-label="Remove">${cxIcon('close', 14)}</button>
                 </div>
             `;
         }
@@ -689,15 +689,10 @@ function renderLiveFocusQueue() {
     const queueEl = document.getElementById('focus-live-queue');
     if (!queueEl) return;
 
-    if (focusPlaylist.length <= 1) {
-        const single = focusPlaylist[0];
-        queueEl.innerHTML = single
-            ? `<div class="u-fs-xs u-dim u-tc">Active task ·  <strong class="u-main">${escapeHtml(single.title)} (${single.duration}m)</strong>${single.id && !single.isPartial ? ' — checked off when the timer ends' : ''}</div>`
-            : '';
-        return;
-    }
+    // one thing only: the title already says it
+    if (focusPlaylist.length <= 1) { queueEl.innerHTML = ''; return; }
 
-    let html = `<div class="sub-column-header u-mb-2">Playlist queue (${currentPlaylistIndex + 1}/${focusPlaylist.length})</div><div class="u-flex u-col u-gap-1 u-scroll-y" style="max-height:140px;">`;
+    let html = `<div class="sub-column-header u-mb-2">${currentPlaylistIndex + 1} of ${focusPlaylist.length}</div><div class="u-flex u-col u-gap-1 u-scroll-y" style="max-height:140px;">`;
 
     focusPlaylist.forEach((step, idx) => {
         const isCurrent = idx === currentPlaylistIndex;
@@ -771,6 +766,24 @@ document.getElementById('timerSetupForm').addEventListener('submit', function(e)
 
 // Play / pause drawn the same way everywhere (an emoji pause sign looked nothing like the play triangle)
 const FOCUS_ICON_PLAY = '<svg class="fx-ico" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2.2 1.2 8.8 5 2.2 8.8z" fill="currentColor"/></svg>';
+// The buttons of the timer, wherever they are (full screen, the strip): pause or go on, and what comes next.
+// Skip is only a drawing; past the end the button says what it does
+function paintFocusButtons() {
+    const paused = isPomodoroPaused, over = isOverstudy(), label = focusNextLabel();
+    document.querySelectorAll('[data-focus-pause]').forEach(b => {
+        b.setAttribute('aria-label', paused ? 'Resume' : 'Pause');
+        b.title = paused ? 'Resume' : 'Pause';
+        CortexIcons.swap(b, paused ? 'play' : 'pause');
+    });
+    document.querySelectorAll('[data-focus-next]').forEach(b => {
+        b.classList.toggle('is-icon', !over);
+        b.setAttribute('aria-label', label);
+        b.title = label;
+        b.innerHTML = over ? `${cxIcon(label === 'Finish' ? 'check' : 'next', 16)}<span>${label}</span>` : cxIcon('next');
+    });
+    document.querySelectorAll('[data-focus-reset]').forEach(b => { b.hidden = over; });
+}
+
 const FOCUS_ICON_PAUSE = '<svg class="fx-ico" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2.2 1.4h2.2v7.2H2.2zM5.6 1.4h2.2v7.2H5.6z" fill="currentColor"/></svg>';
 function focusStateIcon(paused) { return paused ? FOCUS_ICON_PAUSE : FOCUS_ICON_PLAY; }
 window.focusStateIcon = focusStateIcon;
@@ -789,11 +802,6 @@ function syncFocusViewState() {
     const inlineWrap = document.getElementById('header-inline-focus');
     const progTrack = document.getElementById('header-focus-progress-track');
     const overlay = document.getElementById('pomodoroOverlay');
-    const btnWidgetMode = document.getElementById('btn-widget-mode');
-
-    if (btnWidgetMode) {
-        btnWidgetMode.textContent = 'Minimise';
-    }
 
     const showStrip = isActive && !isFocusTimerShownElsewhere();
     focusStripShown = showStrip;
@@ -804,7 +812,7 @@ function syncFocusViewState() {
     if (progTrack) progTrack.style.display = showStrip ? 'block' : 'none';
 
     if (overlay) overlay.style.display = isActive && isFullscreenFocusOpen ? 'flex' : 'none';
-    // full screen, and the moving background that rests meanwhile (js/modules/focus-view.js)
+    // full screen and its background (js/modules/focus-view.js)
     if (window.CortexFocusView) CortexFocusView.sync();
 }
 
@@ -884,16 +892,10 @@ function focusTitleWithSubject(p) {
 
 // Titles, colours and buttons of the current phase (header strip + full screen)
 function renderFocusPhaseChrome(phase, opts = {}) {
-    const pauseBtnFull = document.getElementById('btn-pomodoro-pause');
-    if (pauseBtnFull) pauseBtnFull.innerText = isPomodoroPaused ? 'Resume' : 'Pause';
-    const pauseBtnHdr = document.getElementById('btn-header-focus-pause');
-    if (pauseBtnHdr) pauseBtnHdr.textContent = isPomodoroPaused ? 'Resume' : 'Pause';
-
     const activeColor = phase.type === 'task' ? (phase.color || '#ffffff') : '#888888';
     const over = isOverstudy();
     document.body.classList.toggle('focus-over', over);
-    document.querySelectorAll('[data-focus-next]').forEach(b => { b.textContent = focusNextLabel(); });
-    document.querySelectorAll('[data-focus-reset]').forEach(b => { b.hidden = over; });
+    paintFocusButtons();
 
     // Aggiorna Fullscreen Overlay
     const titleEl = document.getElementById('pomodoro-task-title');
@@ -982,11 +984,7 @@ function togglePomodoroPause() {
         phaseEndTimeMs = Date.now() + (timeRemaining * 1000);
     }
 
-    const pauseBtnFull = document.getElementById('btn-pomodoro-pause');
-    if (pauseBtnFull) pauseBtnFull.innerText = isPomodoroPaused ? 'Resume' : 'Pause';
-
-    const pauseBtnHdr = document.getElementById('btn-header-focus-pause');
-    if (pauseBtnHdr) pauseBtnHdr.textContent = isPomodoroPaused ? 'Resume' : 'Pause';
+    paintFocusButtons();
 
     const hdrPill = document.getElementById('header-focus-pill');
     if (hdrPill) hdrPill.classList.toggle('is-paused', isPomodoroPaused);

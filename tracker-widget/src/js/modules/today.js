@@ -1,7 +1,8 @@
 // --- js/modules/today.js ---
 // TODAY: the home screen of Cortex.
-//   At the top → what to do now: the clock, the time you have before the next thing, what fits in it
-//                (js/modules/next.js), the running timer, and the whole day as one strip.
+//   At the top → what to do now: the time you have before the next thing and what fits in it
+//                (js/modules/next.js), or the running timer; beside it three facts (the closest exam,
+//                the focus of today, what is done); under them the whole day as one strip.
 //   Below      → a board of cards: tasks, the day hour by hour, study windows, coming up, meals… and
 //                any view of another section you add.
 // Which cards, where and how wide is yours: pull one by its title, or "Arrange" (js/core/arrange.js).
@@ -156,6 +157,9 @@
     // Render
     // ------------------------------------------------------------------
 
+    // A button that is only a drawing: its name is in the label and shows when you stay on it
+    const iconBtn = (icon, label, onclick, cls = '') => `<button type="button" class="btn btn-sm is-icon ${cls}" onclick="${onclick}" aria-label="${label}" title="${label}">${cxIcon(icon)}</button>`;
+
     function renderNowCard() {
         const running = typeof focusPlaylist !== 'undefined' && focusPlaylist.length > 0 && currentPlaylistIndex < focusPlaylist.length;
         if (running) {
@@ -182,10 +186,11 @@
                     <div class="today-progress"><div style="width:${pct.toFixed(1)}%"></div></div>
                     ${queue}
                     <div class="today-now-actions">
-                        <button type="button" class="btn btn-sm" onclick="togglePomodoroPause(); renderTodayModule();">${isPomodoroPaused ? 'Resume' : 'Pause'}</button>
-                        <button type="button" class="btn btn-sm ${over ? 'btn-primary' : ''}" onclick="skipPomodoroPhase(); renderTodayModule();">${goOn}</button>
-                        <button type="button" class="ghost-btn" onclick="openFullscreenFocusOverlay()">Full screen</button>
-                        ${goOn === 'Finish' ? '' : '<button type="button" class="ghost-btn danger" onclick="stopPomodoro(); renderTodayModule();" aria-label="Stop focus">Stop</button>'}
+                        ${iconBtn(isPomodoroPaused ? 'play' : 'pause', isPomodoroPaused ? 'Resume' : 'Pause', 'togglePomodoroPause(); renderTodayModule();', over ? '' : 'btn-primary')}
+                        ${over ? `<button type="button" class="btn btn-sm btn-primary" onclick="skipPomodoroPhase(); renderTodayModule();">${cxIcon(goOn === 'Finish' ? 'check' : 'next', 16)}${goOn}</button>`
+                            : iconBtn('next', goOn, 'skipPomodoroPhase(); renderTodayModule();')}
+                        ${iconBtn('full', 'Full screen', 'openFullscreenFocusOverlay()')}
+                        ${goOn === 'Finish' ? '' : iconBtn('stop', 'Stop focus', 'stopPomodoro(); renderTodayModule();', 'btn-danger')}
                     </div>
                 </div>`;
         }
@@ -236,47 +241,62 @@
         return CortexNext.look({ blocks: getTimelineBlocks(), now: nowMinutes(), dayEnd: dayBounds().to, todo: openTasks() });
     }
     let moreOpen = false;       // "Something else" is open
-    const startBtn = (o, cls, label) => `<button type="button" class="${cls}" data-go="${esc(o.id)}" data-go-min="${o.minutes}" style="--c:${esc(o.color || '#888888')}">${label}</button>`;
+    const startBtn = (o, cls, label, name = '') => `<button type="button" class="${cls}" data-go="${esc(o.id)}" data-go-min="${o.minutes}" style="--c:${esc(o.color || '#888888')}" ${name ? `aria-label="${esc(name)}"` : ''}>${label}</button>`;
+
+    // Three things worth a glance, each one opens its page: the closest exam, the focus of today, what is done
+    function renderFacts() {
+        const on = (k) => typeof isModuleEnabled !== 'function' || isModuleEnabled(k);
+        const st = getStats(), items = getTodayTasks();
+        const exam = window.CortexLinks && on('uni') ? CortexLinks.getStudyPlan().find(p => p.daysLeft >= 0) : null;
+        const run = typeof window.getRunningFocusProgress === 'function' ? window.getRunningFocusProgress() : null;
+        const focus = Math.floor(st.focusMin + (run && run.type === 'task' ? run.elapsedMin : 0));
+        const fact = (value, label, nav, tab, name) => `<button type="button" class="td-fact" data-nav="${nav}" ${tab ? `data-tab="${tab}"` : ''} aria-label="${esc(name)}"><strong>${value}</strong><span>${esc(label)}</span></button>`;
+        const out = [];
+        if (exam) out.push(fact(exam.daysLeft === 0 ? 'Today' : `${exam.daysLeft}<small>d</small>`, exam.name, 'study', 'uni', `${exam.name}, exam ${exam.daysLeft === 0 ? 'today' : `in ${exam.daysLeft} days`}`));
+        else out.push(fact(`${st.streak}<small>d</small>`, 'streak', 'today', 'review', `Streak, ${st.streak} days`));
+        out.push(fact(focus < 60 ? `${focus}<small>m</small>` : `${Math.floor(focus / 60)}<small>h</small>${focus % 60 ? ` ${pad(focus % 60)}` : ''}`, 'focus today', 'today', 'review', `${fmtDur(focus)} of focus today`));
+        if (items.length) out.push(fact(`${items.filter(i => i.done).length}<small>/${items.length}</small>`, 'done', 'today', 'tasks', `${items.filter(i => i.done).length} of ${items.length} tasks done`));
+        return `<div class="td-facts">${out.join('')}</div>`;
+    }
 
     function renderHero() {
         const running = typeof focusPlaylist !== 'undefined' && focusPlaylist.length > 0 && currentPlaylistIndex < focusPlaylist.length;
         const now = nowMinutes();
-        const d = typeof parseLocalDate === 'function' ? parseLocalDate(todayStr) : new Date();
-        const date = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-        const clock = getPref('todayClock') ? `<div class="td-clock" aria-hidden="true">${fmtMins(now)}</div>` : '';
         const strip = getPref('todayStrip') ? renderStrip(now) : '';
         if (running) {
-            return `<section class="td-hero is-running" aria-label="Running now">
-                <div class="td-date">${esc(date)}${getPref('todayClock') ? `<span>${fmtMins(now)}</span>` : ''}</div>
-                ${renderNowCard()}${strip}</section>`;
+            return `<section class="td-hero is-running" aria-label="Running now"><div class="td-lead"><div class="td-now">${renderNowCard()}</div>${renderFacts()}</div>${strip}</section>`;
         }
         const s = situation();
         const best = s.options[0], rest = s.options.slice(1);
         const window_ = s.current && s.current.kind === 'study' ? s.current : (s.next && s.next.kind === 'study' && s.left <= 15 ? s.next : null);
+        const timer = '<button type="button" class="btn td-alt is-icon" onclick="openTimerModal()" aria-label="Another timer" title="Another timer">' + cxIcon('timer') + '</button>';
         let actions = '';
         if (window_ && window_.windowId) {
-            actions = `<button type="button" class="btn btn-primary td-go" data-now-study="${esc(window_.windowId)}">Start studying</button>
-                <button type="button" class="btn td-alt" onclick="openTimerModal()">Another timer</button>`;
+            actions = `<button type="button" class="btn btn-primary td-go" data-now-study="${esc(window_.windowId)}">${cxIcon('play', 16)}Start studying</button>${timer}`;
         } else if (best) {
-            actions = `${startBtn(best, 'btn btn-primary td-go', `Start ${esc(CortexNext.nameOf(best))}, ${CortexNext.short(best.minutes)}`)}
-                <button type="button" class="btn td-alt" data-else aria-expanded="${moreOpen}">Something else</button>`;
+            actions = `${startBtn(best, 'btn btn-primary td-go', `${cxIcon('play', 16)}<span>${esc(CortexNext.nameOf(best))}</span><em>${CortexNext.short(best.minutes)}</em>`, `Start ${CortexNext.nameOf(best)}, ${CortexNext.short(best.minutes)}`)}
+                <button type="button" class="btn td-alt is-icon" data-else aria-expanded="${moreOpen}" aria-label="Something else" title="Something else">${cxIcon('shuffle')}</button>`;
         } else {
-            actions = '<button type="button" class="btn td-alt" onclick="openTimerModal()">Start a timer</button>';
+            actions = `<button type="button" class="btn td-alt" onclick="openTimerModal()">${cxIcon('timer', 16)}Timer</button>`;
         }
         const others = best && moreOpen ? `
             <div class="td-else">
                 ${rest.map(o => startBtn(o, 'td-chip', `<i></i>${esc(CortexNext.nameOf(o))}<span>${CortexNext.short(o.minutes)}</span>`)).join('')}
-                <button type="button" class="td-chip" onclick="openTimerModal()">Your own timer</button>
-                <button type="button" class="td-chip" data-nav="plan">Plan the day</button>
+                <button type="button" class="td-chip" onclick="openTimerModal()">${cxIcon('timer', 14)}Own timer</button>
+                <button type="button" class="td-chip" data-nav="plan">${cxIcon('plan', 14)}Plan</button>
             </div>` : '';
+        // when something fits the button already says it: the sentence under the title is for the rest
         return `
             <section class="td-hero" data-kind="${s.kind}" aria-label="What to do now">
-                <div class="td-date">${esc(date)}</div>
-                ${clock}
-                <h2 class="td-title">${esc(s.title)}</h2>
-                ${s.line ? `<p class="td-line">${esc(s.line)}</p>` : ''}
-                <div class="td-actions">${actions}</div>
-                ${others}
+                <div class="td-lead">
+                    <div class="td-now">
+                        <h2 class="td-title">${esc(s.title)}</h2>
+                        ${s.line && !best ? `<p class="td-line">${esc(s.line)}</p>` : ''}
+                        <div class="td-actions">${actions}</div>
+                        ${others}
+                    </div>
+                    ${renderFacts()}
+                </div>
                 ${strip}
             </section>`;
     }
@@ -327,7 +347,6 @@
                 if (start) bits.push(start);
                 if (inst > 1) bits.push(`${ticks}/${inst}`);
                 if (!start && mins > 0 && inst === 1) bits.push(fmtDur(mins));
-                if (t.isTodo) bits.push('to-do');
                 meta = esc(bits.join(' · '));
             }
             const canFocus = !done && mins > 0;
@@ -440,7 +459,7 @@
                     <span class="td-free">
                         <span class="td-free-t">${esc(CortexNext.words(mins))} free</span>
                         ${opts.map(o => startBtn(o, 'td-chip', `<i></i>${esc(CortexNext.nameOf(o))}<span>${CortexNext.short(o.minutes)}</span>`)).join('')}
-                        ${here ? '' : '<button type="button" class="td-chip is-quiet" data-nav="plan">Plan it</button>'}
+                        ${here ? '' : `<button type="button" class="td-chip is-quiet is-icon" data-nav="plan" aria-label="Plan it" title="Plan it">${cxIcon('add', 16)}</button>`}
                     </span>
                 </div>`;
         };
@@ -514,12 +533,11 @@
     }
     let earlierOpen = false;
 
-    function renderStats(st) {
+    // (the focus of today and what is done are already at the top of the page)
+    function renderStats(st, withFocus) {
         const focusH = (st.focusMin / 60).toFixed(st.focusMin % 60 ? 1 : 0);
-        const cells = [
-            `<div class="today-stat"><span class="dim">Streak</span><strong>${st.streak}d</strong></div>`,
-            `<div class="today-stat"><span class="dim">Focus</span><strong>${focusH}h</strong></div>`
-        ];
+        const cells = [`<div class="today-stat"><span class="dim">Streak</span><strong>${st.streak}d</strong></div>`];
+        if (withFocus) cells.push(`<div class="today-stat"><span class="dim">Focus</span><strong>${focusH}h</strong></div>`);
         if (st.kcal !== null) cells.push(`<div class="today-stat" data-nav="health" data-tab="diet"><span class="dim">Eaten</span><strong>${Math.round(st.kcal)}<small> kcal</small></strong></div>`);
         if (typeof isModuleEnabled !== 'function' || isModuleEnabled('money')) {
             const money = st.spendable === null ? '—' : `€${Number(st.spendable).toFixed(0)}`;
@@ -562,7 +580,7 @@
                 <div class="td-top"></div>
                 <div class="td-board"></div>
                 <div class="today-empty td-none" hidden>Every card is hidden. Press Arrange to choose what Overview shows.</div>
-                <button type="button" class="ghost-btn td-hint">Arrange this page</button>
+                <button type="button" class="ghost-btn td-hint" ${CortexArrange.allowed() ? '' : 'hidden'}>${cxIcon('arrange', 16)}Arrange</button>
             </div>`;
         td = root.querySelector('.td');
         placed = null;
@@ -587,7 +605,7 @@
         if (!mod) return;
         // the view says its own name: the card says which section it comes from
         const from = typeof findSectionForModule === 'function' ? findSectionForModule(view) : null;
-        write(body, `<div class="today-section-head td-from"><span>${esc(from && from.secKey !== 'today' ? NAV_SECTIONS[from.secKey].label : nameOf('mod:' + view))}</span><button type="button" class="ghost-btn" data-open-view="${esc(view)}" aria-label="Open ${esc(nameOf('mod:' + view))}">Open</button></div><div class="td-view"></div>`);
+        write(body, `<div class="today-section-head td-from"><span>${esc(from && from.secKey !== 'today' ? NAV_SECTIONS[from.secKey].label : nameOf('mod:' + view))}</span><button type="button" class="ghost-btn" data-open-view="${esc(view)}" aria-label="Open ${esc(nameOf('mod:' + view))}" title="Open">${cxIcon('open', 16)}</button></div><div class="td-view"></div>`);
         const host = body.querySelector('.td-view');
         if (mod.parentElement !== host) host.appendChild(mod);
         if (typeof activeSlots !== 'undefined' && !activeSlots.includes(view)) activeSlots.push(view);
@@ -622,6 +640,7 @@
         const draft = keepInput ? keepInput.value : '';
         const hadFocus = keepInput && document.activeElement === keepInput;
 
+        const heroOn = cardList().some(c => c.key === 'now' && c.on);
         const cardHtml = {
             week: () => renderWeekPriorities(),
             study: () => (window.CortexStudy ? CortexStudy.renderTodayCard(todayStr) : ''),
@@ -629,24 +648,23 @@
             tasks: () => `
                 <div class="today-section-head">
                     <span>${isAllDone ? '<span class="today-alldone">All done</span>' : 'Left today'}</span>
-                    <span class="dim">${doneCount} of ${items.length}</span>
+                    ${heroOn ? '' : `<span class="dim">${doneCount} of ${items.length}</span>`}
                 </div>
                 <div class="today-tasks">${renderTaskRows(items)}</div>
-                <input type="text" id="today-add-input" class="today-add" placeholder="Add a to-do for today" autocomplete="off">`,
+                <input type="text" id="today-add-input" class="today-add" placeholder="Add a to-do" autocomplete="off">`,
             meals: () => (window.CortexMeals ? CortexMeals.renderTodayCard(todayStr) : ''),
             routines: () => renderRoutines(),
-            stats: () => renderStats(st),
+            stats: () => renderStats(st, !heroOn),
             timeline: () => `
                 <div class="today-section-head">
                     <span>The day</span>
-                    <button type="button" class="ghost-btn" data-nav="plan">Plan</button>
+                    <button type="button" class="ghost-btn" data-nav="plan" aria-label="Plan the day" title="Plan the day">${cxIcon('plan', 16)}</button>
                 </div>
                 <div class="today-timeline">${renderTimeline()}</div>`
         };
 
         const td = skeleton(root), board = td.querySelector(':scope > .td-board');
         const edit = arranging(), live = isLive(root);
-        const heroOn = cardList().some(c => c.key === 'now' && c.on);
         write(td.querySelector(':scope > .td-top'), `${heroOn ? renderHero() : ''}${renderReviewInvite()}`);
 
         const keep = [];
@@ -870,19 +888,19 @@
     function renderComingUp() {
         if (typeof CortexLinks === 'undefined') return '';
         const rows = [];
-
+        const kind = (icon, what, when = '') => `<span class="today-link-kind" title="${esc(what)}">${cxIcon(icon)}<span class="sr-only">${esc(what)} </span>${esc(when)}</span>`;
         const on = (k) => typeof isModuleEnabled !== 'function' || isModuleEnabled(k);
         // Gym
         const gym = on('gym') ? CortexLinks.getTodayGym() : null;
         if (gym) {
             rows.push(`
                 <div class="today-link ${gym.done ? 'is-done' : ''}">
-                    <span class="today-link-kind">Gym</span>
-                    <span class="today-link-main">${esc(gym.label)}<span class="dim">${gym.time ? ` · ${esc(gym.time.start)}–${esc(gym.time.end)}` : ''} · ${gym.exercises} exercises</span></span>
+                    ${kind('gym', 'Gym', gym.time ? gym.time.start : '')}
+                    <span class="today-link-main">${esc(gym.label)}<span class="dim"> · ${gym.exercises} exercises</span></span>
                     <span class="today-link-actions">
-                        ${gym.done ? '<span class="dim">done ✓</span>' : `
-                            <button type="button" class="ghost-btn" data-nav="health" data-tab="gym">Open</button>
-                            <button type="button" class="btn btn-sm" data-gym-done>Done</button>`}
+                        ${gym.done ? `<span class="dim" aria-label="done">${cxIcon('check')}</span>` : `
+                            <button type="button" class="ghost-btn" data-nav="health" data-tab="gym" aria-label="Open the workout" title="Open the workout">${cxIcon('open', 16)}</button>
+                            <button type="button" class="btn btn-sm" data-gym-done aria-label="Workout done" title="Done">${cxIcon('check', 16)}</button>`}
                     </span>
                 </div>`);
         }
@@ -896,18 +914,18 @@
         // Study (nearest appeals)
         (on('uni') ? CortexLinks.getStudyPlan() : []).slice(0, 3).forEach(p => {
             const pct = p.targetMin ? Math.min(100, Math.round((p.studiedMin / p.targetMin) * 100)) : 0;
-            const when = p.daysLeft === 0 ? 'today' : p.daysLeft === 1 ? 'tomorrow' : `in ${p.daysLeft}d`;
+            const when = p.daysLeft === 0 ? 'today' : `${p.daysLeft}d`;
             const todayLine = p.daysLeft === 0 ? 'Exam today — good luck'
-                : p.todayLeftMin > 0 ? `~${fmtH(p.todayLeftMin)} left today` : 'on track today ✓';
+                : p.todayLeftMin > 0 ? `${fmtH(p.todayLeftMin)} to go today` : 'on track ✓';
             rows.push(`
                 <div class="today-link" style="--link-color:${esc(p.color)}">
-                    <span class="today-link-kind">Exam ${esc(when)}</span>
+                    ${kind('exam', 'Exam', when)}
                     <span class="today-link-main">${esc(p.name)}
-                        <span class="dim"> · ${fmtH(p.studiedMin)} / ${fmtH(p.targetMin)} studied · ${esc(todayLine)}</span>
+                        <span class="dim"> · ${fmtH(p.studiedMin)} of ${fmtH(p.targetMin)} · ${esc(todayLine)}</span>
                         <span class="today-link-bar"><span style="width:${pct}%"></span></span>
                     </span>
                     <span class="today-link-actions">
-                        ${p.daysLeft > 0 ? `<button type="button" class="btn btn-sm" data-study="${esc(p.name)}" data-color="${esc(p.color)}">Study</button>` : ''}
+                        ${p.daysLeft > 0 ? `<button type="button" class="btn btn-sm" data-study="${esc(p.name)}" data-color="${esc(p.color)}" aria-label="Study ${esc(p.name)}" title="Study">${cxIcon('play', 16)}</button>` : ''}
                     </span>
                 </div>`);
         });
@@ -915,12 +933,12 @@
         // Bills
         (on('money') ? CortexLinks.getUpcomingBills() : []).forEach(b => {
             const days = CortexLinks.daysBetween(todayStr, b.due);
-            const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days}d`;
+            const when = days === 0 ? 'today' : `${days}d`;
             rows.push(`
                 <div class="today-link">
-                    <span class="today-link-kind">Bill ${esc(when)}</span>
-                    <span class="today-link-main">${esc(b.title)} · €${b.amount.toFixed(2)}<span class="dim"> · auto-deducted</span></span>
-                    <span class="today-link-actions"><button type="button" class="ghost-btn" data-nav="money">Money</button></span>
+                    ${kind('bank', 'Bill', when)}
+                    <span class="today-link-main">${esc(b.title)} · €${b.amount.toFixed(2)}</span>
+                    <span class="today-link-actions"><button type="button" class="ghost-btn" data-nav="money" aria-label="Open Money" title="Open Money">${cxIcon('open', 16)}</button></span>
                 </div>`);
         });
 

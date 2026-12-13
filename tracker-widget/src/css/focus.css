@@ -1,34 +1,45 @@
 /* ==========================================================================
-   FOCUS MODE, full screen (js/modules/focus-view.js): the time, what you are
-   doing, one thin line. Nothing moves but the numbers.
+   FOCUS MODE, full screen (js/modules/focus-view.js): the moving background,
+   breathing, and what you are doing. A tap shows the time for three seconds.
    --c = the colour of the task.
    ========================================================================== */
-.focus-view { display: none; position: fixed; inset: 0; z-index: 2500; flex-direction: column; align-items: center; justify-content: center; background: var(--t-bg1); color: var(--text-main); text-shadow: none; overflow: hidden; animation: fvIn 260ms ease both; touch-action: manipulation; }
+.focus-view { display: none; position: fixed; inset: 0; z-index: 2500; flex-direction: column; align-items: center; justify-content: center; background: var(--t-bg1); color: var(--text-main); text-shadow: none; overflow: hidden; animation: fvIn 420ms ease both; touch-action: manipulation; }
+/* the middle is a little darker, so the words stand on calm ground */
+.focus-view.on-field { background: radial-gradient(ellipse 60% 46% at 50% 47%, color-mix(in srgb, var(--t-bg1) 62%, transparent), color-mix(in srgb, var(--t-bg1) 34%, transparent) 46%, transparent 78%); }
 @keyframes fvIn { from { opacity: 0; } }
-/* what is under it goes away */
+/* what is under it goes away: only the background stays */
 body.fv-open { --bg-opacity: 1 !important; background-image: none !important; box-shadow: none !important; }
-body.fv-open > *:not(#modals-root):not(#cx-backdrop):not(.action-toast):not(#terminal-toast):not(script):not(style) { animation: fvOut 220ms ease both !important; pointer-events: none !important; }
+body.fv-open > *:not(#modals-root):not(#cx-backdrop):not(.action-toast):not(#terminal-toast):not(script):not(style) { animation: fvOut 320ms ease both !important; pointer-events: none !important; }
 @keyframes fvOut { to { opacity: 0; visibility: hidden; } }
 
-.fv-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; flex: 1; width: 100%; min-height: 0; padding: 72px 24px 0; }
-.fv-head { text-align: center; display: flex; flex-direction: column; gap: 8px; max-width: min(640px, 90vw); order: 2; transition: opacity 600ms ease; }
-.fv-head h2 { font-size: var(--font-lg); font-weight: 600; border: 0; overflow-wrap: anywhere; }
-.fv-sub { font-size: var(--font-sm); color: var(--text-muted); min-height: 1.4em; }
-.fv-time { order: 0; font-size: clamp(112px, 26vw, 264px); line-height: 0.78; font-weight: 400; font-variant-numeric: tabular-nums; }
-.fv-line { order: 1; width: min(560px, 78vw); height: 3px; border-radius: 2px; background: var(--chip-hi); overflow: hidden; }
+/* the title and the time share one place: a tap changes one into the other */
+.fv-stage { display: grid; place-items: center; flex: 1; width: 100%; min-height: 0; padding: 72px 24px 0; cursor: pointer; }
+.fv-stage > * { grid-area: 1 / 1; transition: opacity 500ms ease; }
+.fv-head { text-align: center; display: flex; flex-direction: column; gap: 8px; max-width: min(640px, 90vw); }
+.fv-head h2 { font-size: clamp(24px, 3.4vw, 34px); line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; border: 0; overflow-wrap: anywhere; text-wrap: balance; }
+.fv-sub { font-size: 15px; color: var(--text-muted); min-height: 1.4em; }
+.fv-clock { display: flex; flex-direction: column; align-items: center; gap: 24px; opacity: 0; pointer-events: none; }
+.fv-time { font-size: clamp(88px, 17vw, 168px); line-height: 0.8; font-weight: 400; font-variant-numeric: tabular-nums; }
+.fv-line { width: min(320px, 60vw); height: 3px; border-radius: 2px; background: var(--chip-hi); overflow: hidden; }
 .fv-line i { display: block; height: 100%; width: 0; background: var(--c, var(--text-main)); }
-.focus-view.is-paused .fv-time, .focus-view.is-break .fv-time { color: var(--text-muted); }
+.fv-until { font-size: 15px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.focus-view.is-peek .fv-clock { opacity: 1; }
+.focus-view.is-peek .fv-head { opacity: 0; }
+.focus-view.is-idle:not(.is-peek) .fv-head { opacity: 0.7; }
 :root[data-colours="mono"] .fv-line i { background: var(--text-main); }
 
 .fv-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; padding: 24px 16px; }
 .fv-controls [hidden] { display: none; }
-.focus-view.is-over [data-focus-next] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.focus-view.is-over #btn-pomodoro-pause { background: var(--chip); border-color: color-mix(in srgb, var(--text-main) 16%, transparent); color: var(--text-main); }
+.fv-controls .btn { min-height: 48px; padding: 0 20px; border-radius: var(--r-pill, 16px); }
+.fv-controls .btn.is-icon { width: 52px; padding: 0; }
+.focus-view.on-field .fv-controls .btn:not(.btn-primary) { background: color-mix(in srgb, var(--t-bg2) 86%, transparent); border-color: var(--hair); color: var(--text-main); }
+.focus-view.is-over [data-focus-next] { background: var(--accent) !important; border-color: var(--accent) !important; color: var(--accent-ink) !important; }
+.focus-view.is-over #btn-pomodoro-pause { background: color-mix(in srgb, var(--t-bg2) 86%, transparent); border-color: var(--hair); color: var(--text-main); }
 .fv-foot { width: 100%; max-width: 460px; padding: 0 16px 24px; min-height: 40px; }
 .fv-min { position: absolute; top: 24px; left: 24px; }
 .focus-view :is(.fv-controls, .fv-foot, .fv-min) { transition: opacity 600ms ease; }
-.focus-view.is-idle { cursor: none; }
+.focus-view.is-idle, .focus-view.is-idle .fv-stage { cursor: none; }
 .focus-view.is-idle :is(.fv-controls, .fv-foot, .fv-min) { opacity: 0; pointer-events: none; }
 /* past the end what to do next stays in sight */
 .focus-view.is-idle.is-over .fv-controls { opacity: 1; pointer-events: auto; }
-@media (max-height: 560px) { .fv-time { font-size: clamp(88px, 30vh, 200px); } .fv-stage { gap: 16px; padding-top: 24px; } .fv-foot { display: none; } }
+@media (max-height: 560px) { .fv-time { font-size: clamp(72px, 28vh, 160px); } .fv-stage { padding-top: 24px; } .fv-foot { display: none; } }

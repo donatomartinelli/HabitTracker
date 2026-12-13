@@ -1,9 +1,9 @@
 // --- js/core/settings-page.js ---
-// SETTINGS: one full page instead of the old numbered modal.
+// SETTINGS: one full page. Left the sections (on the phone: a list, then the section with a back button),
+// right one control per row, with a line of explanation only where the name is not enough.
 //
-// Left: sections (on the phone: a list, then the section with a back button).
-// Each row = name + one line of explanation on the left, the control on the right.
-// Sections: General · Appearance · Today · Focus & study · HUD · Modules · Account & sync · Data · Commands · Labs · About
+// The controls of Appearance and Background also change the phone and the tablet from the computer:
+// js/core/device-view.js shows them next to the device (CortexSettings.lookOf), and they act on it instead.
 //
 // Older code still calls openSettingsModal('tab-ai' | 'tab-system' | 'tab-workspace'): those names map to sections here.
 // Some controls keep the element ids that other files update (cloud sync, Gemini keys, bridge, aliases).
@@ -13,27 +13,37 @@
 
     const esc = (s) => (typeof escapeHtml === 'function' ? escapeHtml(String(s ?? '')) : String(s ?? ''));
     const SECTIONS = [
-        { key: 'general',    label: 'General' },
-        { key: 'appearance', label: 'Appearance' },
-        { key: 'today',      label: 'Today' },
-        { key: 'study',      label: 'Focus & study' },
-        { key: 'hud',        label: 'HUD' },
-        { key: 'background', label: 'Background' },
-        { key: 'modules',    label: 'Modules' },
-        { key: 'account',    label: 'Account & sync' },
-        { key: 'iphone',     label: 'iPhone' },
-        { key: 'data',       label: 'Data' },
-        { key: 'commands',   label: 'Commands' },
-        { key: 'labs',       label: 'Labs', lab: true },
-        { key: 'about',      label: 'About' }
+        { key: 'general',    label: 'General',        icon: 'sliders' },
+        { key: 'devices',    label: 'Devices',        icon: 'phone' },
+        { key: 'appearance', label: 'Appearance',     icon: 'look' },
+        { key: 'background', label: 'Background',     icon: 'waves' },
+        { key: 'study',      label: 'Focus & study',  icon: 'flame' },
+        { key: 'modules',    label: 'Modules',        icon: 'modules' },
+        { key: 'hud',        label: 'HUD',            icon: 'hud', computer: true },
+        { key: 'account',    label: 'Account & sync', icon: 'sync' },
+        { key: 'iphone',     label: 'iPhone',         icon: 'bell' },
+        { key: 'claude',     label: 'Claude',         icon: 'claude' },
+        { key: 'commands',   label: 'Commands',       icon: 'command' },
+        { key: 'data',       label: 'Data',           icon: 'data' },
+        { key: 'about',      label: 'About',          icon: 'help' }
     ];
-    const LEGACY_TABS = { 'tab-workspace': 'general', 'tab-ai': 'commands', 'tab-system': 'data' };
+    const LEGACY_TABS = { 'tab-workspace': 'general', 'tab-ai': 'commands', 'tab-system': 'data', today: 'appearance', labs: 'modules' };
+    const sections = () => SECTIONS.filter(x => !x.computer || !isPhone());
 
     let current = 'general';
     let phoneDetail = false;
 
     const isPhone = () => typeof isMobileViewMode !== 'undefined' && isMobileViewMode;
     const isTauri = () => Boolean(window.__TAURI__);
+    const icon = (name, size) => (window.cxIcon ? cxIcon(name, size) : '');
+
+    // Whose look the controls show and change: this device's, or the one in the frame of device-view.js
+    let target = null;                                  // null | { win, kind }
+    const W = () => (target ? target.win : window);
+    const get = (k) => W().getPref(k);
+    const set = (k, v, opts) => W().setPref(k, v, opts);
+    const onPhone = () => (target ? target.kind === 'phone' : isPhone());
+    const using = (t, fn) => { const was = target; target = t; try { return fn(); } finally { target = was; } };
 
     // ------------------------------------------------------------------
     // Building blocks
@@ -79,158 +89,129 @@
     // Sections
     // ------------------------------------------------------------------
     function sectionGeneral() {
-        const start = typeof getPref === 'function' ? getPref('startScreen') : 'last';
-        const secs = (typeof visibleSections === 'function' ? visibleSections() : ['today']).map(k => ({ value: k, label: (NAV_SECTIONS[k] || {}).label || k }));
-        const startSel = `<select class="cx-select" data-pref-select="startScreen">
-            <option value="last" ${start === 'last' ? 'selected' : ''}>Where I left off</option>
-            ${secs.map(s => `<option value="${esc(s.value)}" ${start === s.value ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}
-        </select>`;
+        const start = getPref('startScreen');
+        const opt = (v, label, now) => `<option value="${esc(v)}" ${v === now ? 'selected' : ''}>${esc(label)}</option>`;
         const views = (typeof workspacePresets !== 'undefined' ? workspacePresets : []);
-        const viewsHtml = views.length
-            ? views.map(p => `
-                <div class="cx-list-row">
-                    <span>${esc(p.name)}</span>
-                    <span class="cx-list-actions">
-                        ${button('Open', `data-view-open="${esc(p.id)}"`, 'is-quiet')}
-                        ${button('Delete', `data-view-del="${esc(p.id)}"`, 'is-quiet is-danger')}
-                    </span>
-                </div>`).join('')
-            : '<div class="cx-empty">No saved views. Arrange a page, then save it here.</div>';
+        const mayArrange = window.CortexArrange && CortexArrange.allowed() && !isPhone();
         return `
-            ${group('Start', row('Start screen', 'What Cortex opens when you launch it.', startSel))}
-            ${group('Day hours', `
-                ${row('Day starts at', 'Top of the day and week timelines.', `<select class="cx-select" data-pref-select="dayStart">${timeOptions(240, 600, 30, getPref('dayStart'))}</select>`)}
-                ${row('Day ends at', 'Bottom of the timelines.', `<select class="cx-select" data-pref-select="dayEnd">${timeOptions(1200, 1440, 30, getPref('dayEnd'))}</select>`)}
-            `, 'The day phases (early morning, late morning, afternoon, evening) keep their times and stretch to these limits. The same on all your devices.')}
-            ${isPhone() ? '' : group('Your own pages', `
-                ${row('Arrange this page', 'Grab a card and move it, pull its corner to resize it, add any other view of Cortex. Shortcut: E.', button('Arrange', 'data-act="edit-layout"'))}
-                ${row('Save this arrangement', 'Keep it as a named view, under More in the dock.', `<span class="cx-inline"><input type="text" class="cx-input" id="cx-view-name" placeholder="View name" maxlength="40">${button('Save', 'data-act="save-view"')}</span>`)}
-                <div class="cx-list">${viewsHtml}</div>`)}
-            ${group('Help', row('Everything Cortex does', 'Sections and modules, what you can type, the keys and every setting. Shortcut: ?', button('Open Help', 'data-act="shortcuts"')))}
+            ${group('', `
+                ${row('Start screen', '', `<select class="cx-select" data-pref-select="startScreen">${opt('last', 'Where I left off', start)}${visibleSections().map(k => opt(k, NAV_SECTIONS[k].label, start)).join('')}</select>`)}
+                ${row('Day', 'Where the timelines start and end.', `<span class="cx-inline"><select class="cx-select" data-pref-select="dayStart" aria-label="Day starts at">${timeOptions(240, 600, 30, getPref('dayStart'))}</select>–<select class="cx-select" data-pref-select="dayEnd" aria-label="Day ends at">${timeOptions(1200, 1440, 30, getPref('dayEnd'))}</select></span>`)}
+            `)}
+            ${mayArrange ? group('Your pages', `
+                ${row('Arrange this page', 'Move, resize and add cards. <kbd class="cx-kbd">E</kbd>', button(`${icon('arrange', 16)}Arrange`, 'data-act="edit-layout"'))}
+                ${row('Save it as a view', 'Views are under More.', `<span class="cx-inline"><input type="text" class="cx-input" id="cx-view-name" placeholder="Name" aria-label="Name of the view" maxlength="40">${button('Save', 'data-act="save-view"')}</span>`)}
+                ${views.length ? `<div class="cx-list">${views.map(p => `
+                    <div class="cx-list-row">
+                        <span>${esc(p.name)}</span>
+                        <span class="cx-list-actions">
+                            ${button('Open', `data-view-open="${esc(p.id)}"`, 'is-quiet')}
+                            ${button(icon('trash', 16), `data-view-del="${esc(p.id)}" aria-label="Delete ${esc(p.name)}" title="Delete"`, 'is-quiet is-danger is-icon')}
+                        </span>
+                    </div>`).join('')}</div>` : ''}`) : ''}
+            ${group('', row('Help', 'Everything Cortex does. <kbd class="cx-kbd">?</kbd>', button('Open', 'data-act="shortcuts"')))}
         `;
     }
 
-    function sectionAppearance() {
-        const fontNow = (() => { try { return localStorage.getItem('cortex_font') || 'vt323'; } catch (e) { return 'vt323'; } })();
+    // Phone, tablet, computer (js/core/devices.js). The computer changes how the other two look
+    function sectionDevices() {
+        const A = window.CortexAccount, signed = A && A.isSignedIn();
+        return `
+            ${group('', '<div class="cx-devices" data-devices></div>', CortexDevices.kind() === 'computer'
+                ? 'Edit: you see the phone or the tablet here, and move its cards from the computer.'
+                : 'How this one looks is changed from the computer: Settings → Devices → Edit.')}
+            ${signed ? '' : group('', row('Not signed in', 'Sign in on each device to share your data.', button('Sign in', 'data-act="account"', 'is-primary')))}
+        `;
+    }
+
+    // How a device looks: the same controls for this one and for the one shown by device-view.js
+    function look() {
         const fonts = seg('font', [
             { value: 'vt323', label: 'Terminal', style: "font-family:'VT323',monospace!important;font-size-adjust:.56" },
             { value: 'jetbrains', label: 'JetBrains', style: "font-family:'JetBrains Mono',monospace!important" },
             { value: 'space', label: 'Space', style: "font-family:'Space Mono',monospace!important" },
             { value: 'classic', label: 'System', style: 'font-family:var(--font-system)!important' }
-        ], fontNow);
-        const theme = getPref('theme');
+        ], get('font'));
+        const theme = get('theme'), surface = get('surface'), clear = Math.round(get('glassClear') * 100);
         const themes = `
             <div class="cx-themes" role="radiogroup" aria-label="Theme">
-                ${(typeof THEMES !== 'undefined' ? THEMES : []).map(t => `
+                ${THEMES.map(t => `
                     <button type="button" class="cx-theme ${t.id === theme ? 'active' : ''}" data-theme-pick="${esc(t.id)}" role="radio" aria-checked="${t.id === theme}"
                         style="--tb:${t.bg};--tf:${t.fg};--td:${t.dim}">
                         <span class="cx-theme-prev ${t.glass ? 'is-glass' : ''}"><b>12:04</b><i></i><span>study 45m</span></span>
                         <span class="cx-theme-name">${esc(t.label)}</span>
                     </button>`).join('')}
             </div>`;
-        const surface = getPref('surface');
-        const clear = Math.round(getPref('glassClear') * 100);
         const surfaces = `
             <div class="cx-themes cx-surfaces" role="radiogroup" aria-label="What the cards are made of">
-                ${(typeof SURFACES !== 'undefined' ? SURFACES : []).map(s => `
-                    <button type="button" class="cx-theme ${s.id === surface ? 'active' : ''}" data-surface-pick="${esc(s.id)}" role="radio" aria-checked="${s.id === surface}">
-                        <span class="cx-surface-prev is-${esc(s.id)}" aria-hidden="true"><i></i></span>
-                        <span class="cx-theme-name">${esc(s.label)}</span>
-                        <small>${esc(s.desc)}</small>
+                ${SURFACES.map(x => `
+                    <button type="button" class="cx-theme ${x.id === surface ? 'active' : ''}" data-surface-pick="${esc(x.id)}" role="radio" aria-checked="${x.id === surface}" title="${esc(x.desc)}">
+                        <span class="cx-surface-prev is-${esc(x.id)}" aria-hidden="true"><i></i></span>
+                        <span class="cx-theme-name">${esc(x.label)}</span>
                     </button>`).join('')}
             </div>`;
-        const glassOn = getPref('transparent') === true;
-        const level = Math.round(getPref('glassLevel') * 100);
         return `
-            ${group('Your devices', '<div class="cx-devices" data-devices></div>', 'Your data (tasks, notes, study, timer…) reaches every device in a second or two. How it looks — everything on this page, the background and the HUD — is set on each device on its own.')}
-            ${group('Theme', row('Theme', 'Terminal: black. Glass: deep blue, made for the transparent window.', themes, { stack: true }))}
-            ${group('Cards and menus', `
-                ${row('Made of', 'What cards, menus and the dock are made of, over the moving background.', surfaces, { stack: true })}
-                ${surface === 'solid' ? '' : row('How clear', 'Clearer shows more of the background; towards 0% the text is easier to read.', `<span class="cx-inline"><input type="range" min="0" max="100" step="5" value="${clear}" data-clear class="cx-range" aria-label="How clear the glass is"><span class="cx-range-val" data-clear-val>${clear}%</span></span>`)}
-                ${row('Corners', 'Of cards, buttons and menus.', seg('corners', [{ value: 'square', label: 'Square' }, { value: 'soft', label: 'Soft' }, { value: 'round', label: 'Round' }], getPref('corners')))}
-            `)}
             ${dockGroup()}
-            ${isTauri() ? group('Transparency', `
-                ${row('Transparent window', 'Glass: the desktop shows through, blurred. Switch it any time with T or the Glass button.', toggle('cx-glass', glassOn))}
-                ${row('Blur what is behind', 'On: Windows blurs the desktop under the glass (easier to read). Off: it shows sharp through the tint.', toggle('cx-glass-blur', getPref('glassBlur') !== false))}
-                ${row('How much tint stays', 'Low = more glass, high = easier to read on a busy desktop.', `<span class="cx-inline"><input type="range" min="10" max="90" step="5" value="${level}" data-glass-level class="cx-range"><span class="cx-range-val" data-glass-val>${level}%</span></span>`)}
-            `, 'Off, the window is fully opaque.') : ''}
-            ${group('Colours', `
-                ${row('Course and task colours', 'Quiet: a small mark next to the name. Full: coloured blocks on the timelines. None: black and white.', seg('colours', [{ value: 'quiet', label: 'Quiet' }, { value: 'full', label: 'Full' }, { value: 'mono', label: 'None' }], getPref('colours')))}
+            ${group('Cards and menus', `
+                ${row('Theme', '', themes, { stack: true })}
+                ${row('Made of', '', surfaces, { stack: true })}
+                ${surface === 'solid' ? '' : row('How clear', '', `<span class="cx-inline"><input type="range" min="0" max="100" step="5" value="${clear}" data-clear class="cx-range" aria-label="How clear the glass is"><span class="cx-range-val" data-clear-val>${clear}%</span></span>`)}
+                ${row('Corners', '', seg('corners', [{ value: 'square', label: 'Square' }, { value: 'soft', label: 'Soft' }, { value: 'round', label: 'Round' }], get('corners')))}
+                ${row('Course colours', '', seg('colours', [{ value: 'quiet', label: 'Marks' }, { value: 'full', label: 'Blocks' }, { value: 'mono', label: 'None' }], get('colours')))}
             `)}
             ${group('Text and layout', `
-                ${row('Font', 'Used across the whole app, on this device.', fonts)}
-                ${isPhone() ? '' : row('Content width', 'Centred keeps lines readable on a wide screen; full width uses all of it.', seg('width', [{ value: 'centered', label: 'Centred' }, { value: 'full', label: 'Full width' }], getPref('width')))}
-                ${row('Density', 'Compact fits more rows on screen.', seg('density', [{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }], getPref('density')))}
+                ${row('Font', '', fonts)}
+                ${onPhone() ? '' : row('Width', '', seg('width', [{ value: 'centered', label: 'Centred' }, { value: 'full', label: 'Full' }], get('width')))}
+                ${row('Density', '', seg('density', [{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }], get('density')))}
+                ${row('The day as a strip', 'The line at the top of Overview.', toggle(target ? 'cx-strip-there' : 'cx-today-strip', get('todayStrip'), 'data-pref-toggle="todayStrip"'))}
             `)}
+        `;
+    }
+    function sectionAppearance() {
+        const level = Math.round(getPref('glassLevel') * 100);
+        return `
+            ${look()}
+            ${isTauri() ? group('Window', `
+                ${row('Transparent', 'The desktop shows through. <kbd class="cx-kbd">T</kbd>', toggle('cx-glass', getPref('transparent') === true))}
+                ${row('Blur what is behind', '', toggle('cx-glass-blur', getPref('glassBlur') !== false))}
+                ${row('Tint', 'Low is more glass, high is easier to read.', `<span class="cx-inline"><input type="range" min="10" max="90" step="5" value="${level}" data-glass-level class="cx-range" aria-label="Tint"><span class="cx-range-val" data-glass-val>${level}%</span></span>`)}
+            `) : ''}
+            <p class="cx-group-note">Only for this ${CortexDevices.nameOf(CortexDevices.kind()).toLowerCase()}.</p>
         `;
     }
 
     // What the dock holds
     function dockGroup() {
-        const phone = isPhone();
-        const others = (typeof visibleSections === 'function' ? visibleSections() : []).filter(k => k !== 'today');
-        const own = getPref('dock').filter(k => others.includes(k));
+        const others = W().visibleSections().filter(k => k !== 'today');
+        const own = get('dock').filter(k => others.includes(k));
         const auto = !own.length;
-        const now = typeof dockSections === 'function' ? dockSections().slots : [];
-        const most = phone ? 3 : 4;
+        const now = W().dockSections().slots;
+        const most = onPhone() ? 3 : 4;
         const picks = others.map(k => {
             const on = (auto ? now : own).includes(k);
             const full = !auto && !on && own.length >= most;
-            return `<button type="button" class="cx-pick ${on ? 'active' : ''}" data-dock-pick="${esc(k)}" aria-pressed="${on}" ${full ? 'disabled' : ''}>${esc((NAV_SECTIONS[k] || {}).label || k)}</button>`;
+            return `<button type="button" class="cx-pick ${on ? 'active' : ''}" data-dock-pick="${esc(k)}" aria-pressed="${on}" ${full ? 'disabled' : ''}>${icon(k, 16)}${esc(NAV_SECTIONS[k].label)}</button>`;
         }).join('');
-        return group('Dock', row('What the dock holds', auto
-            ? (phone ? 'The three sections you use most, next to Today. Tap to choose them yourself.' : 'Every section you use. Choose some and the others go under More.')
-            : `The sections you chose (up to ${most}), next to Today. The others are under More.`,
+        return group('Dock', row(auto ? 'The ones you use most' : `Up to ${most}, next to Today`, 'The others are under More.',
             `<div class="cx-picks">${picks}</div>${auto ? '' : button('Follow what I use', 'data-act="dock-auto"', 'is-quiet')}`, { stack: true }));
-    }
-
-    function sectionToday() {
-        const cards = getPref('todayCards');
-        const defs = (typeof TODAY_CARD_DEFS !== 'undefined' ? TODAY_CARD_DEFS : []);
-        const list = cards.filter(c => defs.some(d => d.key === c.key) || c.on).map(c => {
-            const d = defs.find(x => x.key === c.key) || { label: window.CortexArrange ? CortexArrange.nameOf(c.key) : c.key, desc: 'A view you added from another section' };
-            return `
-                <div class="cx-order-row ${c.on ? '' : 'is-off'}" data-card="${esc(c.key)}">
-                    ${toggle(`cx-card-${c.key}`, c.on, `data-card-on="${esc(c.key)}"`)}
-                    <div class="cx-row-text">
-                        <div class="cx-row-name">${esc(d.label)}</div>
-                        <div class="cx-row-desc">${esc(d.desc)}</div>
-                    </div>
-                </div>`;
-        }).join('');
-        return `
-            ${group('Top of Today', `
-                ${row('Big clock', 'The time, large, above what to do now.', toggle('cx-today-clock', getPref('todayClock'), 'data-pref-toggle="todayClock"'))}
-                ${row('The day as a strip', 'One line from morning to evening: what is planned, what is free, where you are.', toggle('cx-today-strip', getPref('todayStrip'), 'data-pref-toggle="todayStrip"'))}
-            `, 'On this device.')}
-            ${group('Cards on Today', `<div class="cx-order">${list}</div>`, 'Which ones show, the same on every device. You move and resize them on the page itself, and there you can add any other view of Cortex as a card.')}
-            <div class="cx-actions">${button('Arrange on the page', 'data-act="arrange-today"', 'is-primary')} ${button('Reset to default', 'data-act="reset-cards"', 'is-quiet')}</div>
-        `;
     }
 
     function sectionStudy() {
         const S = window.CortexStudy;
         const L = S && S.learnedSummary ? S.learnedSummary() : null;
-        const places = (typeof referenceLayers !== 'undefined' ? referenceLayers : []);
         const learned = [];
-        if (L && L.favourite) learned.push(`You pick ${esc(L.favourite.label)} most often (${L.favourite.count} of ${L.picks}).`);
-        if (L && L.pace) learned.push(`You stay on a session about ${L.pace.len} min (last ${L.pace.n} sessions).`);
-        const anything = L && (L.picks || L.splits);
+        if (L && L.favourite) learned.push(`You pick ${esc(L.favourite.label)} most often.`);
+        if (L && L.pace) learned.push(`You stay on a session about ${L.pace.len} min.`);
         return `
-            ${group('Focus mode', row('When the time is up', 'The minutes are counted at once and the timer goes on by itself: what you study past the end (overstudy) counts too, and the study window grows with you. It ends when you press Finish or take the break. If you forget it for three hours, only the planned time stays, and one tap counts it all.', ''))}
-            ${group('Study windows', `
-                ${row('How sessions are planned', 'Press “Study window” and drag on the timeline: the window starts empty. Tick what to study there and give each task its time (15 minutes at a time); if your tasks need more than fits, you choose how much of each goes in. Breaks come on top: 30, 45 or 60-minute sessions with breaks of 5, 10 or 15 minutes, 20 about every two hours.', '')}
-                ${row('What Cortex has learned', learned.length ? learned.join(' ') : 'Nothing yet: it learns from the session lengths you pick and how long your focus sessions really last.', anything ? button('Forget', 'data-act="forget-study"', 'is-quiet') : '')}
-            `, 'Each task is Theory (studio), Practice (esercizi) or Review (Anki); each kind has its own light colour on every exam.')}
-            ${group('Places and schedules', `
-                ${row('Places', places.length ? esc(places.map(p => p.title).join(' · ')) : 'Libraries, home, the train: places with opening hours or timetables (ghost layers).', button('Manage places', 'data-act="places"'))}
-                ${row('Tasks and routines', 'Subjects, habits, routines and medicines.', button('Open', 'data-act="tasks"'))}
-            `)}
-            ${group('Reminders', `
-                ${row('Reminders', 'A study window starts in 5 minutes (and when it starts), a session is done, a break is over. Inside Cortex always; as a notification when you are in another window.', toggle('cx-notify', getPref('notify') !== false))}
+            ${group('', `
+                ${row('Reminders', 'A study window starts, a session is done, a break is over.', toggle('cx-notify', getPref('notify') !== false))}
                 ${notifyRow()}
-            `, 'Set on each device. They come while Cortex is open (on the phone: open or in the background for a short while).')}
+            `, 'Only for this device.')}
+            ${group('Planning', `
+                ${row('Places', 'Libraries, home, the train: with their hours.', button('Open', 'data-act="places"'))}
+                ${row('Tasks and routines', '', button('Open', 'data-act="tasks"'))}
+                ${L && (L.picks || L.splits) ? row('What Cortex has learned', learned.join(' '), button('Forget', 'data-act="forget-study"', 'is-quiet')) : ''}
+            `)}
         `;
     }
 
@@ -239,11 +220,12 @@
         const R = window.CortexReminders;
         if (!R) return '';
         const st = R.state();
-        if (isTauri()) return row('Windows notifications', 'They appear in the corner and in the notification centre.', button('Send a test', 'data-act="notify-test"', 'is-quiet'));
-        if (st === 'unsupported') return row('Notifications', 'This browser cannot show them: reminders stay inside Cortex.', '');
-        if (st === 'denied') return row('Notifications', 'Blocked for this site in the browser settings: allow them there, then come back.', '');
-        if (st === 'granted') return row('Notifications', 'Allowed on this device.', button('Send a test', 'data-act="notify-test"', 'is-quiet'));
-        return row('Notifications', 'Let the browser show reminders when Cortex is in the background.', button('Allow', 'data-act="notify-allow"', 'is-primary'));
+        const test = button('Test', 'data-act="notify-test"', 'is-quiet');
+        if (isTauri()) return row('Windows notifications', '', test);
+        if (st === 'unsupported') return row('Notifications', 'This browser cannot show them.', '');
+        if (st === 'denied') return row('Notifications', 'Blocked in the browser settings of this site.', '');
+        if (st === 'granted') return row('Notifications', 'Also when Cortex is in the background.', test);
+        return row('Notifications', 'Also when Cortex is in the background.', button('Allow', 'data-act="notify-allow"', 'is-primary'));
     }
 
     function sectionHud() {
@@ -266,28 +248,24 @@
                 </div>`;
         }).join('');
         return `
-            ${group('HUD', `
-                ${row('What it is', 'A small window that stays on top of the others (press H in the desktop app). On top: search and commands, like the command bar. Below: the cards you choose here.', '')}
-                ${row('Compact', 'Only the timer (or what comes next) and the search box: the smallest window.', toggle('cx-hud-compact', compact))}
-            `)}
-            ${isTauri() && window.CortexDesktop ? group('Shortcuts from any app', CortexDesktop.shortcuts().map(s =>
-                row(`<kbd class="cx-kbd">${esc(s.keys)}</kbd>`, esc(s.label) + (s.status === 'taken' ? ' <span class="study-warn">Another program already uses it.</span>' : ''), '')).join(''),
-                'They work even when Cortex is minimised or behind other windows.') : ''}
-            ${group('Cards in the HUD', `<div class="cx-order">${list}</div>`, compact ? 'Compact is on: only the timer shows. Switch it off to use these cards.' : 'The same cards as Today, in this order. The window fits them: one column, or two when they would not fit.')}
+            ${group('', row('Compact', 'Only the timer and the search box.', toggle('cx-hud-compact', compact)), 'The HUD is the small window that stays on top: H in the desktop app.')}
+            ${group('Cards', `<div class="cx-order">${list}</div>`)}
+            ${isTauri() && window.CortexDesktop ? group('From any other program', CortexDesktop.shortcuts().map(x =>
+                row(`<kbd class="cx-kbd">${esc(x.keys)}</kbd>`, esc(x.label) + (x.status === 'taken' ? ' <span class="study-warn">Another program already uses it.</span>' : ''), '')).join('')) : ''}
             <div class="cx-actions">${button('Reset to default', 'data-act="reset-hud"', 'is-quiet')}</div>
         `;
     }
 
     // The moving background: on/off, then its settings (js/modules/backdrop.js)
     function sectionBackground() {
-        const B = window.CortexBackdrop;
+        const B = W().CortexBackdrop;
         if (!B) return '';
         const c = B.get();
         const fmt = (it, v) => it.pct ? `${Math.round(v * 100)}%` : (it.step < 1 ? (+v).toFixed(it.step < 0.01 ? 3 : 2) : String(v)) + (it.unit || '');
         const control = (it) => {
             const v = c[it.k];
             if (it.t === 'select') return `<select class="cx-select" data-bd="${it.k}">${it.o.map(o => `<option value="${esc(o)}" ${o === v ? 'selected' : ''}>${esc(B.label ? B.label(o) : o)}</option>`).join('')}</select>`;
-            if (it.t === 'check') return toggle(`cx-bd-${it.k}`, v, `data-bd="${it.k}"`);
+            if (it.t === 'check') return toggle(`cx-bd-${it.k}${target ? '-there' : ''}`, v, `data-bd="${it.k}"`);
             if (it.t === 'color') return `<input type="color" class="cx-color" value="${esc(v)}" data-bd="${it.k}">`;
             if (it.t === 'text') return `<input type="text" class="cx-input is-wide" value="${esc(v)}" data-bd="${it.k}" spellcheck="false">`;
             return `<span class="cx-inline"><input type="range" class="cx-range" min="${it.min}" max="${it.max}" step="${it.step}" value="${esc(v)}" data-bd="${it.k}"><span class="cx-range-val" data-bd-val="${it.k}">${esc(fmt(it, v))}</span></span>`;
@@ -303,9 +281,9 @@
             cur.rows.push(row(esc(it.l), desc, control(it), { stack: it.t === 'text' }));
         });
         return `
-            ${group('Background', row('Moving background', 'A vector field, or a function moving on a lattice, behind the whole app. Your cards turn into veils so it shows through. It stops when the window is hidden.', toggle('cx-bd-on', c.on, 'data-bd="on"')) + (c.on ? row('Also while you focus', 'Off: while a timer runs the background rests, in every page, and comes back when the session ends.', toggle('cx-bd-focus', getPref('fieldInFocus') === true, 'data-pref-toggle="fieldInFocus"')) : ''), c.on ? 'Set on this device only.' : 'Off: nothing runs. Set on this device only.')}
+            ${group(target ? 'Background' : '', row('Moving background', 'Full-screen focus always has it.', toggle(`cx-bd-on${target ? '-there' : ''}`, c.on, 'data-bd="on"')))}
             ${c.on ? groups.filter(g => g.rows.length).map(g => group(esc(g.title), g.rows.join(''))).join('') : ''}
-            ${c.on ? `<div class="cx-actions">${button('Reset the background', 'data-act="reset-backdrop"', 'is-quiet')}</div>` : ''}
+            ${c.on ? `<div class="cx-actions">${button('Reset', 'data-act="reset-backdrop"', 'is-quiet')}</div>` : ''}
         `;
     }
 
@@ -325,19 +303,28 @@
                 <span class="cx-usage-n">${m.opens ? `${m.opens}× · ${time(m.minutes)}` : 'not opened'}</span>
             </div>`).join('')}</div>` : '<div class="cx-empty">Nothing counted yet. It starts now, as you use Cortex.</div>';
         return group('What you use', `
-            ${row('Adapt to what I use', 'More shows what you usually open at this time of day, sections you have not opened for three weeks leave the dock and wait under More, and the dock on the phone keeps the ones you use most. The order of the sections never changes.', toggle('cx-adapt', getPref('adapt')))}
+            ${row('Adapt to what I use', 'The dock keeps what you open most; what you have not opened for three weeks waits under More.', toggle('cx-adapt', getPref('adapt')))}
             ${bars}
-            ${row('Start counting again', 'Forgets these numbers and puts everything back.', button('Forget', 'data-act="forget-usage"', 'is-quiet'))}
-        `, 'The last four weeks on this device. The numbers never leave it.');
+            ${row('Start counting again', '', button('Forget', 'data-act="forget-usage"', 'is-quiet'))}
+        `, 'Four weeks, on this device only.');
     }
 
     function sectionModules() {
         if (typeof OPTIONAL_MODULES === 'undefined') return '';
         const bySection = {};
         OPTIONAL_MODULES.forEach(m => { (bySection[m.section] = bySection[m.section] || []).push(m); });
-        return usageGroup() + Object.entries(bySection).map(([sec, mods]) => group(esc((NAV_SECTIONS[sec] || {}).label || sec),
-            mods.map(m => row(esc(m.label), esc(m.desc), toggle(`cx-mod-${m.key}`, isModuleEnabled(m.key), `data-mod="${m.key}"`))).join('')
-        )).join('') + `<p class="cx-group-note">Today is always on. Switching a module off hides it everywhere; your data stays and comes back when you switch it on.</p>`;
+        const bridge = typeof isLabEnabled === 'function' && isLabEnabled('lab_bridge');
+        return Object.entries(bySection).map(([sec, mods]) => group(esc((NAV_SECTIONS[sec] || {}).label || sec),
+            mods.map(m => row(esc(m.label), '', toggle(`cx-mod-${m.key}`, isModuleEnabled(m.key), `data-mod="${m.key}" title="${esc(m.desc)}"`))).join('')
+        )).join('') + `<p class="cx-group-note">Off hides it on every device. Your data stays.</p>` + usageGroup() + `
+            ${group('Labs', LAB_MODULES.map(m => row(esc(m.label), esc(m.desc), toggle(`cx-mod-${m.key}`, isLabEnabled(m.key), `data-mod="${m.key}"`))).join(''))}
+            ${bridge ? group('Calendar and bank email bridge', `
+                ${row('Status', '', '<span class="cx-status" id="bridge-settings-status">Not set up</span>')}
+                ${row('Apps Script web app URL', '', '<input type="text" id="bridge-webapp-url-inp" class="cx-input is-wide" placeholder="https://script.google.com/…" onchange="saveExternalBridgeConfigFromUI()">', { stack: true })}
+                ${row('Apple iCloud calendar', 'Optional webcal:// link.', '<input type="text" id="bridge-icloud-ics-inp" class="cx-input is-wide" placeholder="webcal://…" onchange="saveExternalBridgeConfigFromUI()">', { stack: true })}
+                ${row('Gmail search for bank emails', '', '<input type="text" id="bridge-bank-query-inp" class="cx-input is-wide" placeholder="from:bank subject:payment" onchange="saveExternalBridgeConfigFromUI()">', { stack: true })}
+                ${row('Run now', '', `<span class="cx-inline">${button('Sync calendars', 'onclick="syncExternalCalendarsNow(true)"', 'is-quiet')}${button('Scan bank emails', 'onclick="scanBankEmailsNow(true)"', 'is-quiet')}</span>`)}
+            `) : ''}`;
     }
 
     function sectionAccount() {
@@ -347,15 +334,14 @@
         const last = typeof lastSyncOkMs !== 'undefined' && lastSyncOkMs && typeof formatAgo === 'function' ? formatAgo(lastSyncOkMs) : 'not yet';
         const gistOn = typeof cloudGithubToken !== 'undefined' && cloudGithubToken;
         return `
-            ${group('Account', signed
-                ? `${row('Signed in', esc(A.userEmail()), button('Manage account', 'data-act="account"'))}
-                   ${row('Sync', `Status: ${esc(status)} · last sync ${esc(last)}`, button('Sync now', 'data-act="sync"'))}
-                   ${row('Saved conflicts', 'When two devices changed the same thing, the newest wins and the other is kept here.', button('Show', 'data-act="conflicts"'))}`
-                : row('Not signed in', 'Sign in with your email to keep Cortex in sync on your laptop, phone and desktop app. No password.', button('Sign in', 'data-act="account"', 'is-primary')))}
-            ${signed ? group('Your devices', '<div class="cx-devices" data-devices></div>', 'Data syncs on all of them; how each one looks is its own (Appearance).') : ''}
-            ${group('Calendars', row('Apple Calendar and others', esc(window.CortexApple && CortexApple.state().on
-                ? `Apple Calendar: on${CortexApple.state().lastSync ? '' : ' (first sync pending)'}${CortexApple.state().lastError ? ' · ' + CortexApple.state().lastError : ''}`
-                : 'Everything timed in Cortex on your iPhone and Watch with its alerts, and changes made there back in Cortex. Google and Outlook by address.'), button('Open', 'data-act="calendars"')))}
+            ${group('', signed
+                ? `${row(esc(A.userEmail()), '', button('Manage', 'data-act="account"'))}
+                   ${row('Sync', `${esc(status === 'ok' ? 'Up to date' : status)} · ${esc(last)}`, button(`${icon('sync', 16)}Sync now`, 'data-act="sync"'))}
+                   ${row('Saved conflicts', 'Two devices changed the same thing: the newest wins, the other is here.', button('Show', 'data-act="conflicts"'))}`
+                : row('Not signed in', 'Your email, no password: Cortex on all your devices.', button('Sign in', 'data-act="account"', 'is-primary')))}
+            ${group('', row('Calendars', esc(window.CortexApple && CortexApple.state().on
+                ? `Apple Calendar is on${CortexApple.state().lastSync ? '' : ' (first sync pending)'}${CortexApple.state().lastError ? ' · ' + CortexApple.state().lastError : ''}`
+                : 'Apple, Google, Outlook.'), button('Open', 'data-act="calendars"')))}
             <details class="cx-details" ${gistOn ? 'open' : ''}>
                 <summary>Advanced: sync through a private GitHub Gist</summary>
                 <div class="cx-group-body">
@@ -373,37 +359,27 @@
         return window.CortexIPhone ? CortexIPhone.sectionHtml({ row, group, button }) : group('iPhone', row('Not available', 'Reload Cortex.', ''));
     }
 
+    // Cortex in the Claude app (js/core/claude-link.js)
+    function sectionClaude() {
+        return window.CortexClaude ? CortexClaude.sectionHtml({ row, group, button, toggle }) : group('Claude', row('Not available', 'Reload Cortex.', ''));
+    }
+
     function sectionData() {
         return `
             ${group('Backup', `
-                ${row('Export everything', 'One JSON file with all your data. Keep it somewhere safe.', button('Export', 'onclick="exportData()"'))}
-                ${row('Restore from a backup', 'Replaces the data on this device with the file. The app reloads.', `<label class="cx-btn">Choose file<input type="file" accept=".json" hidden onchange="importData(event)"></label>`)}
+                ${row('Export everything', 'One file with all your data.', button('Export', 'onclick="exportData()"'))}
+                ${row('Restore from a backup', 'Replaces the data on this device.', `<label class="cx-btn">Choose file<input type="file" accept=".json" hidden onchange="importData(event)"></label>`)}
             `)}
-            ${typeof exportNotesMarkdown === 'function' || typeof window.exportNotesMarkdown === 'function' ? group('Notes', row('Export notes as Markdown', 'A .zip with one folder per notebook, ready for Obsidian or Notion.', button('Export', 'data-act="notes-md"'))) : ''}
-            ${group('This device', row('Storage', 'Your data lives on this device (IndexedDB) and, if you sign in, in your account.', '<span class="cx-status" data-storage>—</span>'))}
+            ${typeof exportNotesMarkdown === 'function' || typeof window.exportNotesMarkdown === 'function' ? group('Notes', row('Export notes as Markdown', 'A .zip for Obsidian or Notion.', button('Export', 'data-act="notes-md"'))) : ''}
+            ${group('This device', row('Storage', 'On this device and in your account.', '<span class="cx-status" data-storage>—</span>'))}
         `;
     }
 
     function sectionCommands() {
         return `
-            ${group('Your commands', '<div id="settings-aliases-container" class="cx-aliases"></div>', 'One word that runs several commands, separated by “;”. Type the word in the command bar.')}
-            ${group('', row('All commands', 'Sentences and exact commands, with examples, in Help.', button('Open Help', 'data-act="help-commands"')))}
-            ${group('AI', row('Gemini API key', 'Optional. For sentences the command bar does not understand by itself, and for the summary and the actions of a note. <span id="gemini-key-status" class="cx-status"></span>', `<span class="cx-inline"><input type="password" id="gemini-api-key-input" class="cx-input" placeholder="AIza…" oninput="handleGeminiKeyInput(this.value)" autocomplete="off">${button('Show', `onclick="const i=document.getElementById('gemini-api-key-input'); i.type=i.type==='password'?'text':'password';"`, 'is-quiet')}</span>`, { stack: true }))}
-        `;
-    }
-
-    function sectionLabs() {
-        const L = typeof LAB_MODULES !== 'undefined' ? LAB_MODULES : [];
-        const bridge = typeof isLabEnabled === 'function' && isLabEnabled('lab_bridge');
-        return `
-            ${group('Experiments', L.map(m => row(esc(m.label), esc(m.desc), toggle(`cx-mod-${m.key}`, isLabEnabled(m.key), `data-mod="${m.key}"`))).join(''), 'Personal integrations. Off unless you use them.')}
-            ${bridge ? group('Calendar and bank email bridge', `
-                ${row('Status', '', '<span class="cx-status" id="bridge-settings-status">Not set up</span>')}
-                ${row('Apps Script web app URL', '', '<input type="text" id="bridge-webapp-url-inp" class="cx-input is-wide" placeholder="https://script.google.com/…" onchange="saveExternalBridgeConfigFromUI()">', { stack: true })}
-                ${row('Apple iCloud calendar', 'Optional webcal:// link.', '<input type="text" id="bridge-icloud-ics-inp" class="cx-input is-wide" placeholder="webcal://…" onchange="saveExternalBridgeConfigFromUI()">', { stack: true })}
-                ${row('Gmail search for bank emails', '', '<input type="text" id="bridge-bank-query-inp" class="cx-input is-wide" placeholder="from:bank subject:payment" onchange="saveExternalBridgeConfigFromUI()">', { stack: true })}
-                ${row('Run now', '', `<span class="cx-inline">${button('Sync calendars', 'onclick="syncExternalCalendarsNow(true)"', 'is-quiet')}${button('Scan bank emails', 'onclick="scanBankEmailsNow(true)"', 'is-quiet')}</span>`)}
-            `) : ''}
+            ${group('Your commands', '<div id="settings-aliases-container" class="cx-aliases"></div>', 'One word that runs several commands, separated by “;”.')}
+            ${group('', row('All commands', '', button('Open Help', 'data-act="help-commands"')))}
+            ${group('AI', row('Gemini API key', 'Optional: for what the command bar does not understand, and for note summaries. <span id="gemini-key-status" class="cx-status"></span>', `<span class="cx-inline"><input type="password" id="gemini-api-key-input" class="cx-input" placeholder="AIza…" oninput="handleGeminiKeyInput(this.value)" autocomplete="off">${button('Show', `onclick="const i=document.getElementById('gemini-api-key-input'); i.type=i.type==='password'?'text':'password';"`, 'is-quiet')}</span>`, { stack: true }))}
         `;
     }
 
@@ -431,9 +407,8 @@
     }
 
     const RENDER = {
-        general: sectionGeneral, appearance: sectionAppearance, today: sectionToday, study: sectionStudy, hud: sectionHud, background: sectionBackground,
-        modules: sectionModules, account: sectionAccount, iphone: sectionIPhone, data: sectionData, commands: sectionCommands,
-        labs: sectionLabs, about: sectionAbout
+        general: sectionGeneral, devices: sectionDevices, appearance: sectionAppearance, study: sectionStudy, hud: sectionHud, background: sectionBackground,
+        modules: sectionModules, account: sectionAccount, iphone: sectionIPhone, claude: sectionClaude, data: sectionData, commands: sectionCommands, about: sectionAbout
     };
 
     // ------------------------------------------------------------------
@@ -470,8 +445,7 @@
     function render() {
         const page = document.getElementById('cx-settings');
         if (!page) return;
-        const labsOn = typeof isLabEnabled === 'function' && isLabEnabled('lab_bridge');
-        const nav = SECTIONS.map(s => `<button type="button" class="cx-nav-item ${s.key === current ? 'active' : ''}" data-sec="${s.key}" ${s.key === current ? 'aria-current="page"' : ''}>${esc(s.label)}${s.lab && !labsOn ? '<span class="cx-nav-hint">off</span>' : ''}<span class="cx-nav-chev" aria-hidden="true">›</span></button>`).join('');
+        const nav = sections().map(s => `<button type="button" class="cx-nav-item ${s.key === current ? 'active' : ''}" data-sec="${s.key}" ${s.key === current ? 'aria-current="page"' : ''}>${icon(s.icon)}${esc(s.label)}<span class="cx-nav-chev" aria-hidden="true">${icon('right', 16)}</span></button>`).join('');
         const scroller = page.querySelector('.cx-main');
         const keepScroll = scroller && page.dataset.current === current ? scroller.scrollTop : 0;
         // another section: its content fades in (a toggle in the same section redraws still)
@@ -489,9 +463,9 @@
         page.innerHTML = `
             <div class="cx-settings">
                 <header class="cx-head">
-                    <button type="button" class="cx-back" data-back aria-label="Back to settings">‹</button>
+                    <button type="button" class="cx-back" data-back aria-label="Back to settings">${icon('left')}</button>
                     <h2 class="cx-title"><span class="cx-title-root">Settings</span><span class="cx-title-sec">${esc(title)}</span></h2>
-                    <button type="button" class="cx-close" data-close aria-label="Close settings">×</button>
+                    <button type="button" class="cx-close" data-close aria-label="Close settings">${icon('close')}</button>
                 </header>
                 <div class="cx-body">
                     <nav class="cx-nav" aria-label="Settings sections">${nav}</nav>
@@ -513,7 +487,7 @@
         if (!f || f === page || !page.contains(f)) return '';
         if (f.id) return '#' + CSS.escape(f.id);
         const attrs = ['data-sec', 'data-value', 'data-pref-select', 'data-bd', 'data-theme-pick', 'data-hud-on', 'data-card-on',
-            'data-mod', 'data-act', 'data-glass-level', 'data-surface-pick', 'data-dock-pick', 'data-hud-move', 'data-dev-rename'];
+            'data-mod', 'data-act', 'data-glass-level', 'data-surface-pick', 'data-dock-pick', 'data-hud-move', 'data-dev-edit'];
         const own = attrs.filter(a => f.hasAttribute(a)).map(a => `[${a}="${CSS.escape(f.getAttribute(a))}"]`).join('');
         if (!own) return '';
         const seg = f.closest('[data-seg]');
@@ -532,7 +506,7 @@
             if (current === 'account' && typeof updateCloudSyncSettingsUI === 'function') updateCloudSyncSettingsUI();
             const devBox = page.querySelector('[data-devices]');
             if (devBox && window.CortexDevices) CortexDevices.fill(devBox);
-            if (current === 'labs' && typeof updateExternalBridgeSettingsUI === 'function') updateExternalBridgeSettingsUI();
+            if (current === 'modules' && typeof updateExternalBridgeSettingsUI === 'function') updateExternalBridgeSettingsUI();
             if (current === 'data' && navigator.storage && navigator.storage.estimate) {
                 navigator.storage.estimate().then(e => {
                     const el = page.querySelector('[data-storage]');
@@ -541,6 +515,79 @@
             }
         } catch (e) { console.error('[settings]', e); }
     }
+
+    // ------------------------------------------------------------------
+    // The controls of a look, on this device or on the one in the frame. True: it was one of them
+    // ------------------------------------------------------------------
+    function lookClick(t) {
+        const segBtn = t.closest('[data-seg] [data-value]');
+        if (segBtn) { set(segBtn.closest('[data-seg]').dataset.seg, segBtn.dataset.value); return true; }
+        const th = t.closest('[data-theme-pick]');
+        if (th) { W().setTheme(th.dataset.themePick); return true; }
+        const sf = t.closest('[data-surface-pick]');
+        if (sf) { set('surface', sf.dataset.surfacePick, { rerender: false }); return true; }
+        const dk = t.closest('[data-dock-pick]');
+        if (dk) {
+            const k = dk.dataset.dockPick;
+            const had = get('dock').length ? get('dock') : (onPhone() ? W().dockSections().slots : []);
+            // kept in the order of the sections, whatever the order you tap them in
+            const next = had.includes(k) ? had.filter(x => x !== k) : had.concat(k).slice(-(onPhone() ? 3 : 4));
+            set('dock', visibleSections().filter(x => next.includes(x)), { rerender: false });
+            W().renderNavChrome();
+            return true;
+        }
+        const act = t.closest('[data-act]');
+        if (act && act.dataset.act === 'dock-auto') { set('dock', [], { rerender: false }); W().renderNavChrome(); return true; }
+        if (act && act.dataset.act === 'reset-backdrop') {
+            set('backdrop', Object.assign({}, CortexBackdrop.DEFAULTS, { on: true }), { rerender: false });
+            W().CortexBackdrop.apply();
+            return true;
+        }
+        return false;
+    }
+    function lookChange(t, redraw) {
+        if (t.matches('[data-pref-toggle]')) { set(t.dataset.prefToggle, t.checked); return true; }
+        if (t.matches('[data-clear]')) { set('glassClear', parseInt(t.value, 10) / 100, { rerender: false }); return true; }
+        if (t.matches('[data-bd]')) {
+            W().CortexBackdrop.set(t.dataset.bd, t.type === 'checkbox' ? t.checked : t.type === 'range' ? parseFloat(t.value) : t.value);
+            // rows that depend on this one (custom field, colours, cursor) show or hide
+            if (t.type !== 'range') redraw();
+            return true;
+        }
+        return false;
+    }
+    // While you drag: you see it at once, it is saved when you let go
+    function lookInput(t, box) {
+        if (t.matches('input[type="range"][data-bd]')) {
+            const B = W().CortexBackdrop;
+            B.set(t.dataset.bd, parseFloat(t.value), { save: false });
+            const it = B.SCHEMA.find(x => x.k === t.dataset.bd);
+            const out = box.querySelector(`[data-bd-val="${t.dataset.bd}"]`);
+            if (out && it) out.textContent = it.pct ? `${Math.round(t.value * 100)}%` : (it.step < 1 ? (+t.value).toFixed(it.step < 0.01 ? 3 : 2) : t.value) + (it.unit || '');
+            return true;
+        }
+        if (t.matches('[data-clear]')) {
+            const v = box.querySelector('[data-clear-val]');
+            if (v) v.textContent = `${t.value}%`;
+            W().document.documentElement.style.setProperty('--clear', String(parseInt(t.value, 10) / 100));
+            return true;
+        }
+        return false;
+    }
+    // The look of another device, drawn in `box` and acting on the Cortex in `there` ({ win, kind })
+    function lookOf(box, there) {
+        const draw = () => using(there, () => {
+            const at = box.scrollTop, focus = focusKey(box);
+            box.innerHTML = look() + sectionBackground();
+            box.scrollTop = at;
+            if (focus) box.querySelector(focus)?.focus({ preventScroll: true });
+        });
+        box.onclick = (e) => { if (using(there, () => lookClick(e.target))) draw(); };
+        box.onchange = (e) => using(there, () => lookChange(e.target, draw));
+        box.oninput = (e) => using(there, () => lookInput(e.target, box));
+        draw();
+    }
+    window.CortexSettings = { lookOf };
 
     function bindPage(page) {
         page.addEventListener('keydown', (e) => {
@@ -553,30 +600,7 @@
             const navBtn = t.closest('.cx-nav-item[data-sec]');
             if (navBtn) { current = navBtn.dataset.sec; phoneDetail = true; render(); page.querySelector('.cx-main').scrollTop = 0; return; }
 
-            const segBtn = t.closest('[data-seg] [data-value]');
-            if (segBtn) {
-                const name = segBtn.closest('[data-seg]').dataset.seg;
-                const v = segBtn.dataset.value;
-                if (name === 'font') { if (typeof applyFontChoice === 'function') applyFontChoice(v); }
-                else setPref(name, v);
-                render();
-                return;
-            }
-            const th = t.closest('[data-theme-pick]');
-            if (th) { if (typeof setTheme === 'function') setTheme(th.dataset.themePick); render(); return; }
-            const sf = t.closest('[data-surface-pick]');
-            if (sf) { setPref('surface', sf.dataset.surfacePick, { rerender: false }); render(); return; }
-            const dk = t.closest('[data-dock-pick]');
-            if (dk) {
-                const k = dk.dataset.dockPick;
-                const had = getPref('dock').length ? getPref('dock') : (isPhone() && typeof dockSections === 'function' ? dockSections().slots : []);
-                // kept in the order of the sections, whatever the order you tap them in
-                const next = had.includes(k) ? had.filter(x => x !== k) : had.concat(k).slice(-(isPhone() ? 3 : 4));
-                setPref('dock', visibleSections().filter(x => next.includes(x)), { rerender: false });
-                if (typeof renderNavChrome === 'function') renderNavChrome();
-                render();
-                return;
-            }
+            if (lookClick(t)) { render(); return; }
             const hm = t.closest('[data-hud-move]');
             if (hm) {
                 const key = hm.closest('[data-hud-card]').dataset.hudCard;
@@ -600,10 +624,6 @@
                 else inp?.focus();
             }
             else if (a === 'shortcuts' || a === 'help-commands') { close(); if (typeof openShortcutsHelp === 'function') openShortcutsHelp(a === 'help-commands' ? 'commands' : null); }
-            else if (a === 'arrange-today') { close(); navigateToSection('today', 'today'); if (window.CortexArrange) CortexArrange.start(); }
-            else if (a === 'dock-auto') { setPref('dock', [], { rerender: false }); if (typeof renderNavChrome === 'function') renderNavChrome(); render(); }
-            else if (a === 'reset-cards') { setPref('todayCards', []); render(); }
-            else if (a === 'reset-backdrop') { setPref('backdrop', Object.assign({}, CortexBackdrop.DEFAULTS, { on: true }), { rerender: false }); CortexBackdrop.apply(); render(); }
             else if (a === 'reset-hud') { setPref('hudCards', HUD_CARD_DEFS.map(c => ({ key: c.key, on: c.def }))); setPref('hudCompact', false); render(); }
             else if (a === 'update-check') CortexUpdates.check();
             else if (a === 'update-reload') CortexUpdates.reload();
@@ -620,42 +640,23 @@
             else if (a === 'notify-allow') { if (window.CortexReminders) CortexReminders.allow().then(render); }
             else if (a === 'notify-test') { if (window.CortexReminders) CortexReminders.test(); }
             else if (a.startsWith('iphone-') && window.CortexIPhone) { CortexIPhone.act(a, act, page, render); }
+            else if (a.startsWith('claude-') && window.CortexClaude) { CortexClaude.act(a, act, page, render); }
         });
         page.addEventListener('change', (e) => {
             const t = e.target;
             if (t.matches('[data-pref-select]')) { setPref(t.dataset.prefSelect, t.value); render(); return; }
             if (t.matches('[data-pref-num]')) { setPref(t.dataset.prefNum, Math.max(0, parseInt(t.value, 10) || 0)); return; }
-            if (t.matches('[data-pref-toggle]')) { setPref(t.dataset.prefToggle, t.checked); if (window.CortexFocusView) CortexFocusView.sync(); return; }
-            if (t.matches('[data-clear]')) { setPref('glassClear', parseInt(t.value, 10) / 100, { rerender: false }); return; }
+            if (lookChange(t, render)) return;
             if (t.id === 'cx-adapt') { setPref('adapt', t.checked, { rerender: false }); if (typeof renderNavChrome === 'function') renderNavChrome(); return; }
+            if (t.matches('[data-claude-area]')) { CortexClaude.setArea(t.dataset.claudeArea, t.checked); return; }
             if (t.id === 'cx-notify') { setPref('notify', t.checked, { rerender: false }); return; }
             if (t.id === 'cx-glass') { if (typeof toggleTransparent === 'function') toggleTransparent(t.checked); return; }
             if (t.id === 'cx-glass-blur') { setPref('glassBlur', t.checked, { rerender: false }); return; }
-            if (t.matches('input[type="range"][data-bd]') && window.CortexBackdrop) {
-                // live while dragging; saved on release (change)
-                CortexBackdrop.set(t.dataset.bd, parseFloat(t.value), { save: false });
-                const it = CortexBackdrop.SCHEMA.find(x => x.k === t.dataset.bd);
-                const out = page.querySelector(`[data-bd-val="${t.dataset.bd}"]`);
-                if (out && it) out.textContent = it.pct ? `${Math.round(t.value * 100)}%` : (it.step < 1 ? (+t.value).toFixed(it.step < 0.01 ? 3 : 2) : t.value) + (it.unit || '');
-                return;
-            }
             if (t.matches('[data-glass-level]')) { setPref('glassLevel', parseInt(t.value, 10) / 100, { rerender: false }); return; }
-            if (t.matches('[data-bd]') && window.CortexBackdrop) {
-                const k = t.dataset.bd;
-                const v = t.type === 'checkbox' ? t.checked : t.type === 'range' ? parseFloat(t.value) : t.value;
-                CortexBackdrop.set(k, v);
-                // rows that depend on this one (custom field, colours, cursor) show or hide
-                if (t.type !== 'range') render();
-                return;
-            }
             if (t.id === 'cx-hud-compact') { setPref('hudCompact', t.checked); render(); return; }
             if (t.matches('[data-hud-on]')) {
                 const cards = getPref('hudCards').map(c => c.key === t.dataset.hudOn ? Object.assign({}, c, { on: t.checked }) : c);
                 setPref('hudCards', cards); render(); return;
-            }
-            if (t.matches('[data-card-on]')) {
-                const cards = getPref('todayCards').map(c => c.key === t.dataset.cardOn ? Object.assign({}, c, { on: t.checked }) : c);
-                setPref('todayCards', cards); render(); return;
             }
             if (t.matches('[data-mod]')) {
                 if (typeof setModuleEnabled === 'function') setModuleEnabled(t.dataset.mod, t.checked);
@@ -664,20 +665,7 @@
         });
         page.addEventListener('input', (e) => {
             const t = e.target;
-            if (t.matches('input[type="range"][data-bd]') && window.CortexBackdrop) {
-                // live while dragging; saved on release (change)
-                CortexBackdrop.set(t.dataset.bd, parseFloat(t.value), { save: false });
-                const it = CortexBackdrop.SCHEMA.find(x => x.k === t.dataset.bd);
-                const out = page.querySelector(`[data-bd-val="${t.dataset.bd}"]`);
-                if (out && it) out.textContent = it.pct ? `${Math.round(t.value * 100)}%` : (it.step < 1 ? (+t.value).toFixed(it.step < 0.01 ? 3 : 2) : t.value) + (it.unit || '');
-                return;
-            }
-            if (t.matches('[data-clear]')) {
-                const v = page.querySelector('[data-clear-val]');
-                if (v) v.textContent = `${t.value}%`;
-                document.documentElement.style.setProperty('--clear', String(parseInt(t.value, 10) / 100));
-                return;
-            }
+            if (lookInput(t, page)) return;
             if (t.matches('[data-glass-level]')) {
                 const v = page.querySelector('[data-glass-val]');
                 if (v) v.textContent = `${t.value}%`;

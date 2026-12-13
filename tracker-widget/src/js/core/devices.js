@@ -1,25 +1,48 @@
 // --- js/core/devices.js ---
-// YOUR DEVICES: where you use Cortex, and which of them are open right now.
+// YOUR DEVICES: the phone, the tablet and the computer. Three places at most, never a history.
 //
-// The list lives in your synced data ('devices': one entry per device, written only by that
-// device: a name, what it is, when it was last used), so it needs nothing on the server.
-// "Open now" comes live from the realtime channel (js/core/realtime.js): a device is open while
-// it is connected there. Settings → Appearance and Account & sync show the list: your data syncs
-// on all of them, the looks stay on each one (js/core/prefs.js).
+// Every browser, installed app or desktop program you open Cortex in is one of the three: the desktop
+// app and a browser on the same computer are "the computer". The list lives in your synced data
+// ('devices', one entry for each kind: what it is, how big its screen is, when it was last used).
+// "Open now" comes live from the realtime channel (js/core/realtime.js).
+// How each one looks is in js/core/prefs.js; the computer can change the other two (device-view.js).
 
-let cortexDevices = {};          // synced: { [deviceId]: { label, kind, lastSeen } }
+const DEVICE_KINDS = ['phone', 'tablet', 'computer'];
+let cortexDevices = {};          // synced: { phone | tablet | computer: { label, w, h, dock, lastSeen } }
 
 (function () {
     'use strict';
 
     const ID_KEY = 'cortex_device_id';
-    const NAME_KEY = 'cortex_device_name';
     const STORE_KEY = 'cortex_devices';
     const SEEN_EVERY_MS = 30 * 60000;      // "last used" is refreshed at most every 30 minutes (each one is a sync)
+    const NAMES = { phone: 'Phone', tablet: 'Tablet', computer: 'Computer' };
     const esc = (s) => (typeof escapeHtml === 'function' ? escapeHtml(String(s ?? '')) : String(s ?? ''));
+    const plain = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
 
-    try { const saved = JSON.parse(cortexStore.getItem(STORE_KEY) || '{}'); if (saved && typeof saved === 'object' && !Array.isArray(saved)) cortexDevices = saved; } catch (e) { /* start empty */ }
+    // Before there was an entry for every browser that had ever opened Cortex: of each kind the last one used stays
+    const kindOf = (key, d) => (DEVICE_KINDS.includes(key) ? key : d.kind === 'desktop' ? 'computer' : DEVICE_KINDS.includes(d.kind) ? d.kind : 'computer');
+    function fold(obj) {
+        const out = {};
+        Object.entries(plain(obj) ? obj : {}).forEach(([key, d]) => {
+            if (!plain(d)) return;
+            const k = kindOf(key, d), was = out[k];
+            if (was && (was.lastSeen || 0) >= (d.lastSeen || 0)) return;
+            out[k] = { label: String(d.label || ''), lastSeen: Number(d.lastSeen) || 0 };
+            if (d.w > 0 && d.h > 0) Object.assign(out[k], { w: d.w, h: d.h });
+            if (Array.isArray(d.dock)) out[k].dock = d.dock;
+        });
+        return out;
+    }
+    const tidy = (obj) => Object.keys(obj).every(k => DEVICE_KINDS.includes(k));
 
+    let messy = false;
+    try {
+        const saved = JSON.parse(cortexStore.getItem(STORE_KEY) || '{}');
+        if (plain(saved)) { messy = !tidy(saved); cortexDevices = fold(saved); }
+    } catch (e) { /* start empty */ }
+
+    // This browser, for the live channel and for what only one computer does (bank, Apple Calendar)
     function deviceId() {
         let id = cortexStore.getItem(ID_KEY);
         if (!id) {
@@ -29,74 +52,49 @@ let cortexDevices = {};          // synced: { [deviceId]: { label, kind, lastSee
         return id;
     }
 
-    // What this device is, from the browser: kind for the icon, a readable name
+    // What this is, from the browser
     function detect() {
+        if (window.CortexGuest) return { kind: CortexGuest.kind, label: '' };
         const ua = navigator.userAgent || '';
         const ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
         const iphone = /iPhone|iPod/.test(ua);
         const android = /Android/.test(ua);
-        const kind = window.__TAURI__ ? 'desktop'
+        const kind = window.__TAURI__ ? 'computer'
             : (ipad || (android && !/Mobile/.test(ua))) ? 'tablet'
             : (iphone || (android && /Mobile/.test(ua))) ? 'phone' : 'computer';
-        const os = /Windows/.test(ua) ? 'Windows' : ipad ? 'iPad' : iphone ? 'iPhone'
-            : android ? (kind === 'tablet' ? 'Android tablet' : 'Android phone')
-            : /Mac OS X/.test(ua) ? 'Mac' : /CrOS/.test(ua) ? 'ChromeOS' : /Linux/.test(ua) ? 'Linux' : 'device';
-        const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox'
-            : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
-        const installed = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
-        const label = window.__TAURI__ ? `Desktop app · ${os}` : `${installed ? 'Installed app' : browser} · ${os}`;
+        const label = /Windows/.test(ua) ? 'Windows' : ipad ? 'iPad' : iphone ? 'iPhone' : android ? 'Android'
+            : /Mac OS X/.test(ua) ? 'Mac' : /CrOS/.test(ua) ? 'ChromeOS' : /Linux/.test(ua) ? 'Linux' : '';
         return { kind, label };
     }
-    const customName = () => (cortexStore.getItem(NAME_KEY) || '').trim();
-    const thisName = () => customName() || detect().label;
     const signedIn = () => Boolean(window.CortexAccount && CortexAccount.isSignedIn());
+    const persist = () => cortexStore.setItem(STORE_KEY, JSON.stringify(cortexDevices));
 
-    function persist() { cortexStore.setItem(STORE_KEY, JSON.stringify(cortexDevices)); }
-
-    // This device's own entry: written when it is new, renamed, or not seen for a while
+    // This device's own entry: written when it is new, when something about it changed, or every half hour
     function touch(force = false) {
-        if (!signedIn()) return;
-        const id = deviceId();
-        const me = cortexDevices[id];
-        const d = detect();
-        const label = thisName().slice(0, 60);
-        if (!force && me && me.label === label && me.kind === d.kind && Date.now() - (me.lastSeen || 0) < SEEN_EVERY_MS) return;
-        cortexDevices = Object.assign({}, cortexDevices, { [id]: { label, kind: d.kind, lastSeen: Date.now() } });
+        if (window.CortexGuest || !signedIn()) return;
+        const { kind, label } = detect();
+        const was = cortexDevices[kind] || {};
+        const me = { label, w: was.w, h: was.h, lastSeen: was.lastSeen || 0 };
+        // the computer shows the other two at their real size (not while the keyboard covers half of it)
+        const typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+        if (kind !== 'computer' && !typing && innerWidth > 0) Object.assign(me, { w: innerWidth, h: innerHeight });
+        if (typeof dockSections === 'function' && kind !== 'computer') me.dock = dockSections().slots;
+        const same = ['label', 'w', 'h', 'dock'].every(k => JSON.stringify(me[k]) === JSON.stringify(was[k]));
+        if (!force && !messy && same && Date.now() - me.lastSeen < SEEN_EVERY_MS) return;
+        me.lastSeen = Date.now();
+        messy = false;
+        cortexDevices = Object.assign({}, cortexDevices, { [kind]: JSON.parse(JSON.stringify(me)) });
         persist();
         if (typeof markLocalChangeForCloud === 'function') markLocalChangeForCloud();
     }
 
     // Cloud sync hands over the merged list (js/core/cloud-sync.js)
     function applySynced(obj) {
-        if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return;
-        cortexDevices = obj;
+        if (!plain(obj)) return;
+        if (!tidy(obj)) { messy = true; setTimeout(() => touch(), 3000); }
+        cortexDevices = fold(obj);
         persist();
         repaint();
-    }
-
-    function forget(id) {
-        if (!cortexDevices[id]) return;
-        const next = Object.assign({}, cortexDevices);
-        delete next[id];
-        cortexDevices = next;
-        persist();
-        if (typeof markLocalChangeForCloud === 'function') markLocalChangeForCloud();
-    }
-
-    const online = () => (window.CortexRealtime ? CortexRealtime.online() : {});   // { deviceId: {label, kind} }
-    const live = () => Boolean(window.CortexRealtime && CortexRealtime.connected());
-
-    // Everything known, open ones first; a device that is open but not in the list yet shows too
-    function rows() {
-        const on = online();
-        const me = deviceId();
-        const all = Object.assign({}, cortexDevices);
-        Object.keys(on).forEach(id => { if (!all[id]) all[id] = { label: on[id].label, kind: on[id].kind, lastSeen: Date.now() }; });
-        if (!all[me]) all[me] = { label: thisName(), kind: detect().kind, lastSeen: Date.now() };
-        return Object.entries(all).map(([id, d]) => ({
-            id, label: id === me ? thisName() : (d.label || 'Device'), kind: d.kind,
-            lastSeen: d.lastSeen || 0, me: id === me, open: id === me || Boolean(on[id])
-        })).sort((a, b) => (b.me - a.me) || (b.open - a.open) || (b.lastSeen - a.lastSeen));
     }
 
     function ago(ms) {
@@ -109,37 +107,31 @@ let cortexDevices = {};          // synced: { [deviceId]: { label, kind, lastSee
         const d = Math.round(h / 24);
         return d === 1 ? 'yesterday' : `${d} days ago`;
     }
-    const ICON = { desktop: '▣', computer: '▭', tablet: '▯', phone: '▮' };
 
-    function summary() {
-        const r = rows();
-        return { total: r.length, open: r.filter(x => x.open).length };
+    function rows() {
+        const me = detect().kind;
+        const on = new Set(Object.values(window.CortexRealtime ? CortexRealtime.online() : {}).map(o => kindOf('', o)));
+        return DEVICE_KINDS.map(kind => {
+            const d = cortexDevices[kind];
+            return { kind, name: NAMES[kind], label: kind === me ? detect().label : d ? d.label : '', me: kind === me, known: kind === me || Boolean(d) || on.has(kind),
+                open: kind === me || on.has(kind), lastSeen: d ? d.lastSeen : 0, w: d && d.w, h: d && d.h };
+        });
     }
 
     // ------------------------------------------------------------------ the list in Settings
     function html() {
-        if (!signedIn()) {
-            return '<div class="cx-empty">Not signed in: this device is on its own. Sign in (Account &amp; sync) to see your other devices and keep them in sync.</div>';
-        }
-        const list = rows();
-        const open = list.filter(x => x.open).length;
-        const head = `<div class="cx-dev-count"><b>${list.length}</b> ${list.length === 1 ? 'device' : 'devices'} · <b>${open}</b> open now
-            <span class="cx-dev-live ${live() ? 'is-on' : ''}">${live() ? 'live sync on' : 'live sync connecting…'}</span></div>`;
-        const body = list.map(d => `
-            <div class="cx-list-row cx-dev ${d.open ? 'is-open' : ''}">
+        const canEdit = detect().kind === 'computer' && window.CortexDeviceView;
+        return `<div class="cx-list">${rows().map(d => `
+            <div class="cx-list-row cx-dev ${d.open ? 'is-open' : ''} ${d.known ? '' : 'is-new'}">
                 <span class="cx-dev-main">
-                    <span class="cx-dev-icon" aria-hidden="true">${ICON[d.kind] || ICON.computer}</span>
+                    <span class="cx-dev-icon">${window.cxIcon ? cxIcon(d.kind, 20) : ''}</span>
                     <span class="cx-dev-text">
-                        <span class="cx-dev-name">${esc(d.label)}${d.me ? ' <span class="cx-dev-me">this device</span>' : ''}</span>
-                        <span class="cx-dev-sub">${d.open ? '<span class="cx-dev-dot" aria-hidden="true"></span>open now' : `last used ${esc(ago(d.lastSeen))}`}</span>
+                        <span class="cx-dev-name">${d.name}</span>
+                        <span class="cx-dev-sub">${[esc(d.label), d.me ? 'this one' : d.open ? 'open now' : d.known ? esc(ago(d.lastSeen)) : 'not used yet'].filter(Boolean).join(' · ')}</span>
                     </span>
                 </span>
-                <span class="cx-list-actions">
-                    ${d.me ? '<button type="button" class="cx-btn is-quiet" data-dev-rename>Rename</button>'
-                           : (d.open ? '' : `<button type="button" class="cx-btn is-quiet" data-dev-forget="${esc(d.id)}" title="Remove it from this list (it comes back if it opens Cortex again)">Forget</button>`)}
-                </span>
-            </div>`).join('');
-        return `${head}<div class="cx-list">${body}</div>`;
+                ${canEdit && !d.me ? `<span class="cx-list-actions"><button type="button" class="cx-btn" data-dev-edit="${d.kind}">Edit</button></span>` : ''}
+            </div>`).join('')}</div>`;
     }
 
     const boxes = new Set();
@@ -154,24 +146,17 @@ let cortexDevices = {};          // synced: { [deviceId]: { label, kind, lastSee
         if (el.dataset.wired) return;
         el.dataset.wired = '1';
         el.addEventListener('click', (e) => {
-            const fg = e.target.closest('[data-dev-forget]');
-            if (fg) { forget(fg.dataset.devForget); repaint(); return; }
-            if (e.target.closest('[data-dev-rename]')) {
-                const name = window.prompt('Name of this device (empty = automatic)', thisName());
-                if (name === null) return;
-                const clean = name.trim().slice(0, 40);
-                if (!clean || clean === detect().label) cortexStore.removeItem(NAME_KEY); else cortexStore.setItem(NAME_KEY, clean);
-                touch(true);
-                if (window.CortexRealtime) CortexRealtime.retrack();
-                repaint();
-            }
+            const ed = e.target.closest('[data-dev-edit]');
+            if (ed) CortexDeviceView.open(ed.dataset.devEdit);
         });
     }
 
     window.CortexDevices = {
-        fill, repaint, touch, applySynced, forget, summary, deviceId,
-        name: thisName, kind: () => detect().kind,
-        registry: () => cortexDevices
+        fill, repaint, touch, applySynced, deviceId, rows,
+        kind: () => detect().kind,
+        name: () => detect().label || NAMES[detect().kind],
+        nameOf: (kind) => NAMES[kind] || '',
+        get: (kind) => cortexDevices[kind] || null
     };
     window.addEventListener('DOMContentLoaded', () => setTimeout(() => touch(), 4000));
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') touch(); });

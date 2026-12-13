@@ -456,6 +456,7 @@ body.mobile-view-mode .today-task > .today-task-nobox { width: 22px; height: 22p
 .meal-side { display: flex; justify-content: flex-end; }
 .meal-status { font-size: var(--font-xs); color: var(--text-dim); white-space: nowrap; }
 .meal-status.is-eaten { color: var(--accent-green); }
+.meal-status:has(svg) { display: inline-flex; align-items: center; gap: var(--space-1); }
 .meal-quick { white-space: nowrap; }
 
 .meal-items { display: flex; flex-direction: column; }

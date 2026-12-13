@@ -107,28 +107,6 @@ function parseEventCommandArgs(restStr) {
     };
 }
 
-// Font choice (per device): vt323 (default) | jetbrains | space | classic
-const FONT_CHOICES = ['vt323', 'jetbrains', 'space', 'classic'];
-function currentFontChoice() {
-    try { const f = localStorage.getItem('cortex_font'); return FONT_CHOICES.includes(f) ? f : 'vt323'; } catch (e) { return 'vt323'; }
-}
-function applyFontChoice(choice) {
-    const f = FONT_CHOICES.includes(choice) ? choice : 'vt323';
-    try { localStorage.setItem('cortex_font', f); } catch (e) { /* ignore */ }
-    if (f === 'vt323') delete document.documentElement.dataset.font;
-    else document.documentElement.dataset.font = f;
-    document.querySelectorAll('[data-font-choice]').forEach(b => {
-        const on = b.dataset.fontChoice === f;
-        b.setAttribute('aria-checked', on ? 'true' : 'false');
-        b.setAttribute('role', 'radio');
-    });
-}
-document.addEventListener('click', (e) => {
-    const b = e.target.closest && e.target.closest('[data-font-choice]');
-    if (b) applyFontChoice(b.dataset.fontChoice);
-});
-window.addEventListener('DOMContentLoaded', () => applyFontChoice(currentFontChoice()));
-
 function resolveDateToken(token) {
     if (!token) return null;
     const clean = token.replace(/^@/, '').toLowerCase();
@@ -165,6 +143,7 @@ function shiftSelectedDate(daysOffset) {
 
 const DSL_COMMAND_SPECS = [
     { verb: 'hud', syntax: 'hud [on|off]', fill: 'hud', desc: 'Toggle Tactical HUD Pod (Shortcut: H)' },
+    { verb: 'edit', syntax: 'edit [phone|tablet]', fill: 'edit phone', desc: 'Change how the phone or the tablet looks, from the computer' },
     { verb: 'uni', syntax: 'uni [roadmap|lectures|appeals|libretto|info]', fill: 'uni', desc: 'Summon University module or switch sub-modules' },
     { verb: 'esame', syntax: 'esame [Nome] [Voto 18-30L] [CFU]', fill: 'esame ', desc: 'Record passed exam in Libretto & archive study tasks' },
     { verb: 'tassa', syntax: 'tassa [Importo] [YYYY-MM-DD] [Nome]', fill: 'tassa ', desc: 'Add University tax (Red Calendar event + Tasse Uni)' },
@@ -207,6 +186,7 @@ function parseHelpCommand(raw) {
 }
 
 // Verifica se una stringa è un comando DSL deterministico valido (altrimenti passa al traduttore AI -> Staging)
+const OTHER_DEVICE = /^(phone|tablet)$/i;      // edit phone: js/core/device-view.js
 function isValidDslCommand(raw) {
     const str = (raw || '').trim();
     if (!str) return false;
@@ -259,6 +239,8 @@ function isValidDslCommand(raw) {
             return !rest;
         case 'hud':
             return !rest || /^(on|off)$/i.test(rest);
+        case 'edit':
+            return OTHER_DEVICE.test(rest);
         case 'gym':
             return !rest || /^done$/i.test(rest);
         case 'plan':
@@ -1226,6 +1208,12 @@ function executeTerminalCommand(raw) {
 
     if (cmd === 'zero') {
         if (typeof setQuadrantCount === 'function') setQuadrantCount(0);
+        return true;
+    }
+
+    if (cmd === 'edit' && OTHER_DEVICE.test(rest)) {
+        if (typeof closeTerminal === 'function') closeTerminal();
+        if (window.CortexDeviceView) CortexDeviceView.open(/tablet/i.test(rest) ? 'tablet' : 'phone');
         return true;
     }
 
