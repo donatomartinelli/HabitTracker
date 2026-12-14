@@ -56,25 +56,17 @@
             });
         });
 
-        // Notes: one result per matching line, best few per category
-        const notes = (typeof notesContent !== 'undefined' ? notesContent : {});
-        Object.keys(notes).forEach(cat => {
-            const text = notes[cat];
-            if (typeof text !== 'string' || !text) return;
-            const catScore = score(cat.split('/').pop(), q);
-            if (catScore) {
-                push(catScore + 5, { kind: 'Notes', title: cat, sub: 'Category', run: () => openNoteCategory(cat, '') });
-            }
-            let hits = 0;
-            text.split('\n').forEach(line => {
-                if (hits >= 2 || !line.trim()) return;
-                const s = score(line, q);
-                if (s) {
-                    hits++;
-                    push(s * 0.9, { kind: 'Note', title: snippet(line, q), sub: cat, run: () => openNoteCategory(cat, query) });
-                }
+        // Notes: the folders, then the notes with the words in them (js/core/notes-store.js)
+        if (typeof CortexNotes !== 'undefined') {
+            (noteCategories || []).forEach(cat => {
+                const s = score(cat.split('/').pop(), q);
+                if (s) push(s + 5, { kind: 'Notes', title: cat, sub: 'Folder', run: () => openNoteCategory(cat) });
             });
-        });
+            const ix = CortexNotes.index(notesContent);
+            CortexNotes.search(ix, query).slice(0, 12).forEach(({ note: n, where }) => {
+                push(Math.max(score(n.title, q) + 3, where ? score(where, q) * 0.9 : 0) || 1, { kind: 'Note', title: CortexNotesUi.titleOf(n), sub: where || n.folder, run: () => openNote(n.id) });
+            });
+        }
 
         // Events
         (typeof specificEvents !== 'undefined' ? specificEvents : []).forEach(e => {
@@ -151,12 +143,10 @@
         return results.slice(0, limit);
     }
 
-    // Opens the notes section on a category, optionally pre-filtered
+    // Opens the notes on a folder, or looking for something
     function openNoteCategory(cat, filter) {
-        if (typeof activeNoteCategory !== 'undefined') activeNoteCategory = cat;
-        if (typeof currentBrowseFilterQuery !== 'undefined') currentBrowseFilterQuery = filter || '';
-        if (typeof navigateToSection === 'function') navigateToSection('notes');
-        if (typeof renderNoteCategories === 'function') renderNoteCategories();
+        CortexNotesUi.show();
+        if (filter) CortexNotesUi.find(filter); else CortexNotesUi.view(`f:${cat}`);
     }
 
     window.cortexSearch = searchAll;

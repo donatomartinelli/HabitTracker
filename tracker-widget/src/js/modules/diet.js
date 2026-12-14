@@ -395,8 +395,7 @@ function renderDietAtomWeek() {
         <div class="module-body-padded u-grow u-flex u-col u-gap-3 u-scroll-y">
             <div class="section-header-row u-mb-0" id="diet-week-hdr">
                 <div>
-                    <span class="section-label">Diet Matrix</span>
-                    <span class="u-fs-xs u-dim u-ml-2">Weekly</span>
+                    <span class="section-label">The week</span>
                 </div>
             </div>
             <div class="u-w-full" id="diet-week-table-mount"></div>

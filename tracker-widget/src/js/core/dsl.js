@@ -666,7 +666,7 @@ function getCommandPreview(raw) {
             return `[EVENT ${ev.date}${tSlot}] "${ev.title}" (Color: ${ev.color})`;
         }
         case 'note':
-            return `[NOTES] Append note: ${rest}`;
+            return `New note: ${rest}`;
         case 'focus':
         case 'pomo': {
             const numMatch = rest.match(/^(\d+)\s+(.+)$/);
@@ -1470,11 +1470,8 @@ function executeTerminalCommand(raw) {
             }
         }
 
-        if (!notesContent[targetCat]) notesContent[targetCat] = "";
-        notesContent[targetCat] += (notesContent[targetCat] === "" ? "" : "\n\n") + noteBody;
-        saveData();
-        if (typeof renderNoteCategories === 'function') renderNoteCategories();
-        if (typeof showToast === 'function') showToast(`[NOTE] Saved in "${targetCat}"`);
+        const saved = addNote(noteBody, targetCat);
+        if (saved && typeof window.cortexActionToast === 'function') window.cortexActionToast(`Saved in ${targetCat}`, () => openNote(saved.id), 'Open');
         return true;
     }
 

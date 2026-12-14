@@ -27,7 +27,11 @@
     <link rel="stylesheet" href="css/settings.css">
     <link rel="stylesheet" href="css/focus.css">
     <link rel="stylesheet" href="css/skin.css">
+    <link rel="stylesheet" href="css/command.css">
     <link rel="stylesheet" href="css/today.css">
+    <link rel="stylesheet" href="css/calendar.css">
+    <link rel="stylesheet" href="css/uni.css">
+    <link rel="stylesheet" href="css/notes.css">
     <link rel="stylesheet" href="css/arrange.css">
 
 </head>
@@ -36,49 +40,17 @@
     <div data-tauri-drag-region class="tauri-drag-bar"></div>
     
     <!-- HEADER GLOBALE MINIMALISTA -->
-    <header class="app-header">
+    <!-- One row: the time, where you are (js/core/navigator.js), the buttons. Its empty part drags the window -->
+    <header class="app-header" data-tauri-drag-region>
         <div class="header-left">
             <h1 id="global-clock">00:00 · day 00</h1>
-
         </div>
 
-        <!-- CONTENITORE BARRA DSL NELL'HEADER -->
-        <div id="header-ask-slot" class="header-ask-slot">
-            <button type="button" id="mobile-cmd-trigger-btn" class="btn btn-sm mobile-cmd-trigger-btn" onclick="openTerminal()">Command</button>
-
-            <div id="ask-bar-container" class="ask-bar-container" onclick="if(!isAskBarExpanded) openTerminal()">
-                <div class="ask-input-row">
-                    <input type="text" id="terminal-input" class="ask-bar-input" placeholder="Command..." autocomplete="off">
-                    <div class="ask-mobile-quick-btns">
-                        <button type="button" class="btn btn-sm ask-mob-btn" onmousedown="event.preventDefault(); triggerMobileTerminalTab()" ontouchend="event.preventDefault(); triggerMobileTerminalTab()">Tab</button>
-                        <button type="button" class="btn btn-sm ask-mob-btn" onmousedown="event.preventDefault(); triggerMobileTerminalStage()" ontouchend="event.preventDefault(); triggerMobileTerminalStage()">+ Stage</button>
-                        <button type="button" class="btn btn-primary btn-sm ask-mob-btn" onmousedown="event.preventDefault(); triggerMobileTerminalRun()" ontouchend="event.preventDefault(); triggerMobileTerminalRun()">Run</button>
-                        <button type="button" class="icon-btn ask-mob-close" onmousedown="event.preventDefault(); closeTerminal()" ontouchend="event.preventDefault(); closeTerminal()" aria-label="Close" data-icon="close" data-icon-size="14"></button>
-                    </div>
-                </div>
-
-                <div id="terminal-live-preview" class="terminal-live-preview" style="display: none;"></div>
-                <div id="terminal-suggestions" class="terminal-suggestions-list" style="display: none;"></div>
-                <div id="terminal-ai-answer" class="ask-ai-answer" style="display: none;"></div>
-
-                <div id="terminal-staging" class="terminal-staging-box">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: var(--font-xs); color: var(--text-dim); font-weight: bold;">Staged Queue</span>
-                    </div>
-                    <div id="staging-cmd-list" class="staging-cmd-list"></div>
-                    <div class="staging-actions-bar">
-                        <span></span>
-                        <div style="display: flex; gap: 8px;">
-                            <button type="button" class="btn btn-danger btn-sm" onclick="cancelStaging()">Clear</button>
-                            <button type="button" class="btn btn-primary btn-sm" onclick="confirmStagingCommands()">Execute</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <div id="section-tabs" class="section-tabs" data-tauri-drag-region hidden></div>
 
         <div class="header-right">
             <button type="button" class="hdr-icon glass-toggle" data-glass-toggle onclick="toggleTransparent()" aria-label="Transparent window" title="Transparent (T)" data-icon="glass" hidden></button>
+            <button type="button" id="btn-arrange-hdr" class="hdr-icon hdr-arrange" aria-label="Arrange this page" title="Arrange this page (E)" data-icon="arrange" hidden></button>
             <button id="btn-cloud-sync-hdr" class="hdr-icon" onclick="triggerManualCloudSync()" aria-label="Sync now" data-sync-state="idle"></button>
             <button id="btn-settings-app" class="hdr-icon" onclick="openSettingsModal()" aria-label="Settings" title="Settings (,)" data-icon="settings"></button>
             <span class="hdr-win-controls">
@@ -131,7 +103,28 @@
         <div id="hud-pod-body" class="hud-pod-body"></div>
     </div>
 
+    <!-- THE COMMAND BAR: it grows out of its button in the dock (js/ai/terminal-ui.js). What you type is at the bottom, the answers rise above it -->
     <div id="terminalOverlay" class="ask-backdrop-overlay" onclick="if(event.target === this) closeTerminal()"></div>
+    <div id="ask-bar-container" class="ask-bar-container" role="dialog" aria-label="Command bar">
+        <div class="ask-input-row">
+            <span class="ask-lead" data-icon="command" data-icon-size="20" aria-hidden="true"></span>
+            <input type="text" id="terminal-input" class="ask-bar-input" placeholder="Type a command, a sentence, or search…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+            <span class="ask-keys" aria-hidden="true"><kbd>Tab</kbd> completes</span>
+            <button type="button" class="btn btn-primary btn-sm ask-run" onmousedown="event.preventDefault()" onclick="runTerminalInput()">Run</button>
+            <button type="button" class="hdr-icon ask-close" onmousedown="event.preventDefault()" onclick="closeTerminal()" aria-label="Close" data-icon="close"></button>
+        </div>
+        <div id="terminal-live-preview" class="terminal-live-preview" style="display: none;"></div>
+        <div id="terminal-suggestions" class="terminal-suggestions-list" role="listbox" style="display: none;"></div>
+        <div id="terminal-ai-answer" class="ask-ai-answer" style="display: none;"></div>
+        <div id="terminal-staging" class="terminal-staging-box">
+            <span class="staging-title">Waiting to run</span>
+            <div id="staging-cmd-list" class="staging-cmd-list"></div>
+            <div class="staging-actions-bar">
+                <button type="button" class="btn btn-sm" onclick="cancelStaging()">Clear</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="confirmStagingCommands()">Run them</button>
+            </div>
+        </div>
+    </div>
 
     <!-- BARRA CONTROLLI RAPIDI & SOTTO-MODULI PER MODALITÀ MOBILE / TOUCH -->
     <div id="mobile-top-nav-strip" class="mobile-top-nav-strip" style="display: none;">
@@ -148,9 +141,6 @@
         </div>
         <div id="mobile-submod-pills" class="mobile-submod-pills" style="display: none;"></div>
     </div>
-
-    <!-- NAVIGAZIONE: le schede della sezione — js/core/navigator.js -->
-    <div id="section-tabs" class="section-tabs" hidden></div>
 
     <!-- CONTENITORE TILING DINAMICO -->
     <div id="app-content-wrapper" class="layout"></div>
@@ -169,27 +159,7 @@
         <div id="module-review" class="module-container"></div>
 
         <!-- 1. CALENDAR & SOTTO-MODULI (cal_grid, cal_agenda) -->
-        <div id="module-calendar" class="module-container">
-            <div class="module-body-padded" style="flex: 1; display: flex; flex-direction: column; gap: 14px; overflow-y: auto;">
-                <div class="section-header-row" style="margin-bottom: 0;">
-                    <div>
-                        <span class="section-label">Calendar</span>
-                        <span id="calendar-month-name" style="font-size: var(--font-xs); color: var(--text-dim); margin-left: 6px; ">Month year</span>
-                    </div>
-                    <div style="display: flex; gap: 6px; align-items: center;">
-                        <button type="button" class="btn btn-sm" onclick="changeMonth(-1)" aria-label="Previous" data-icon="left" data-icon-size="16"></button>
-                        <button type="button" class="btn btn-sm" onclick="changeMonth(1)" aria-label="Next" data-icon="right" data-icon-size="16"></button>
-                    </div>
-                </div>
-
-                <div class="month-grid" id="calendar-grid"></div>
-
-                <div style="margin-top: 8px; border-top: 1px solid var(--border-color); padding-top: 12px; flex: 1; min-height: 0; overflow-y: auto;">
-                    <div class="sub-column-header" id="calendar-selected-day-label">Events</div>
-                    <div id="calendar-day-summary" style="display: flex; flex-direction: column; gap: 6px;"></div>
-                </div>
-            </div>
-        </div>
+        <div id="module-calendar" class="module-container"></div>
         <div id="module-cal-grid" class="module-container"></div>
         <div id="module-cal-agenda" class="module-container"></div>
 
@@ -238,10 +208,11 @@
             </div>
         </div>
 
-        <!-- 3. NOTES & I SUOI 3 SOTTO-MODULI ATOMICI (notes_write, notes_browse, notes_graph) -->
+        <!-- 3. NOTES: the notes, the questions, the graph, a blank sheet (js/modules/notes*.js) -->
         <div id="module-notes" class="module-container"></div>
         <div id="module-notes-write" class="module-container"></div>
         <div id="module-notes-browse" class="module-container"></div>
+        <div id="module-notes-ask" class="module-container"></div>
         <div id="module-notes-graph" class="module-container"></div>
 
         <!-- 4. WEEKLY PLANNER -->
@@ -335,9 +306,6 @@
         <div id="module-uni-lectures" class="module-container"></div>
         <div id="module-uni-appeals" class="module-container"></div>
         <div id="module-uni-libretto" class="module-container"></div>
-
-        <!-- 11. MATH-HUB -->
-        <div id="module-math" class="module-container"></div>
 
         <!-- 12. READING (js/modules/reading.js) -->
         <div id="module-reading" class="module-container"></div>

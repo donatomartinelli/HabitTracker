@@ -257,10 +257,6 @@ function buildFullCortexCloudPayload(timestampMs) {
             appleShortcuts: typeof appleShortcuts !== 'undefined' ? appleShortcuts : {},
             claudeLink: typeof claudeLink !== 'undefined' ? claudeLink : {},
             uniData: typeof uniData !== 'undefined' ? uniData : {},
-            mathHubState: typeof mathHubState !== 'undefined' ? mathHubState : {},
-            mentalMathWeights: typeof mentalMathWeights !== 'undefined' ? mentalMathWeights : {},
-            mentalMathHistory: typeof mentalMathHistory !== 'undefined' ? mentalMathHistory : {},
-            mentalMathConfig: typeof mentalMathConfig !== 'undefined' ? mentalMathConfig : {},
             workspacePresets: typeof workspacePresets !== 'undefined' ? workspacePresets : [],
             customAliases: typeof customAliases !== 'undefined' ? customAliases : {},
             nlLearning: typeof nlLearning !== 'undefined' ? nlLearning : {},
@@ -351,10 +347,6 @@ function applyFullCortexCloudPayload(payloadObj) {
         }
 
         if (d.uniData && typeof d.uniData === 'object') uniData = d.uniData;
-        if (d.mathHubState && typeof d.mathHubState === 'object' && Object.keys(d.mathHubState).length) mathHubState = d.mathHubState;
-        if (d.mentalMathWeights && typeof d.mentalMathWeights === 'object') mentalMathWeights = d.mentalMathWeights;
-        if (d.mentalMathHistory && typeof d.mentalMathHistory === 'object') mentalMathHistory = d.mentalMathHistory;
-        if (d.mentalMathConfig && typeof d.mentalMathConfig === 'object' && Object.keys(d.mentalMathConfig).length) mentalMathConfig = d.mentalMathConfig;
         if (Array.isArray(d.workspacePresets)) workspacePresets = d.workspacePresets;
         if (d.customAliases && typeof d.customAliases === 'object') customAliases = d.customAliases;
         if (d.nlLearning && typeof d.nlLearning === 'object' && !Array.isArray(d.nlLearning)) {
@@ -485,7 +477,7 @@ const SYNC_SECTION_LABELS = {
     savedGymWeights: 'Gym weights', dietData: 'Diet', dietRules: 'Diet rules', foodDb: 'Foods',
     bodyLogs: 'Body weight', gymPlan: 'Gym plan', gymRoutine: 'Gym routine', gymSessions: 'Workouts', uniData: 'University',
     readingData: 'Reading', appleSync: 'Apple Calendar', appleShortcuts: 'iPhone (Shortcuts)', claudeLink: 'Claude',
-    mathHubState: 'Math', workspacePresets: 'Saved views', customAliases: 'Custom commands',
+    workspacePresets: 'Saved views', customAliases: 'Custom commands',
     nlLearning: 'Command bar learning'
 };
 function humanSyncPath(path) {

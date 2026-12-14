@@ -1,16 +1,15 @@
 // --- js/ai/terminal-ui.js ---
-// Controller Command Palette DSL + Automatic AI Natural Language Fallback + Pulsanti Touch Rapidi Mobile
+// THE COMMAND BAR, its frame: opening and closing it, the queue of commands waiting to run, the AI fallback.
+// What it lists and the keys you press in it are in js/ai/palette.js, which loads after this file and
+// provides updateLivePreviewAndSuggestions() and hideSuggestionsAndPreview().
+//
+// It has no place of its own on the page: it is the last button of the dock. Pressed (or Ctrl+K) the button
+// stretches into the field and the answers rise above it; closing, everything goes back into the button.
 
 let toastTimeout;
-let commandHistory = [];
-let historyIndex = -1;
-
 let isStagingActive = false;
 let isAskBarExpanded = false;
 let stagedCommands = [];
-
-let activeSuggestions = [];
-let selectedSuggestionIdx = 0;
 
 function showToast(msg) {
     const toast = document.getElementById('terminal-toast');
@@ -24,52 +23,112 @@ function showToast(msg) {
     toastTimeout = setTimeout(() => { toast.classList.remove('show'); }, 3200);
 }
 
+const askBar = () => document.getElementById('ask-bar-container');
+let barMoves = [];          // the animations of the bar that are running
+
+// The shape of the dock's button, seen from inside the bar: where the bar starts and ends
+function buttonInsideBar(bar) {
+    const p = bar.getBoundingClientRect();
+    const btn = document.querySelector('#mobile-bottom-nav [data-cmd]');
+    let b = btn && btn.getBoundingClientRect();
+    if (!b || !b.width) b = { left: p.left + p.width / 2 - 24, right: p.left + p.width / 2 + 24, top: p.bottom - 54, bottom: p.bottom - 6, width: 48, height: 48 };
+    const px = (n) => `${Math.max(0, Math.round(n))}px`;
+    return {
+        clip: `inset(${px(b.top - p.top)} ${px(p.right - b.right)} ${px(p.bottom - b.bottom)} ${px(b.left - p.left)} round ${px(b.height / 2)})`,
+        half: `inset(${px((b.top - p.top) * 0.5)} 0px 0px 0px round 24px)`,
+        x: b.left + b.width / 2
+    };
+}
+const barStill = (bar) => !bar || !bar.animate || (window.CortexMotion && CortexMotion.reduced());
+
+function growBar() {
+    const bar = askBar();
+    if (barStill(bar)) return;
+    const from = buttonInsideBar(bar), r = parseFloat(getComputedStyle(bar).borderTopLeftRadius) || 0;
+    const lead = bar.querySelector('.ask-lead'), at = lead.getBoundingClientRect();
+    const out = 'cubic-bezier(0.2, 0.9, 0.25, 1)';
+    barMoves = [
+        // the last step lets the shadow out, which the clip would cut
+        bar.animate([
+            { clipPath: from.clip },
+            { clipPath: from.half, offset: 0.42 },
+            { clipPath: `inset(0px 0px 0px 0px round ${r}px)`, offset: 0.84 },
+            { clipPath: `inset(-90px -90px -90px -90px round ${r + 90}px)` }
+        ], { duration: 380, easing: out }),
+        lead.animate([{ transform: `translateX(${from.x - at.left - at.width / 2}px)` }, { transform: 'none' }], { duration: 320, easing: out }),
+        ...[...bar.querySelectorAll('.ask-bar-input, .ask-keys, .ask-run, .ask-close')].map(el => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 110, fill: 'backwards' })),
+        ...[...bar.children].slice(1).map(el => el.animate([{ opacity: 0, transform: 'translateY(22px)' }, { opacity: 1, transform: 'none' }], { duration: 280, delay: 70, easing: out, fill: 'backwards' }))
+    ];
+}
+
+function shrinkBar(done) {
+    const bar = askBar();
+    barMoves.forEach(a => a.cancel());
+    barMoves = [];
+    if (barStill(bar)) { done(); return; }
+    const to = buttonInsideBar(bar), r = parseFloat(getComputedStyle(bar).borderTopLeftRadius) || 0;
+    const a = bar.animate([
+        { clipPath: `inset(0px 0px 0px 0px round ${r}px)`, opacity: 1 },
+        { clipPath: to.half, opacity: 1, offset: 0.5 },
+        { clipPath: to.clip, opacity: 0.2 }
+    ], { duration: 230, easing: 'cubic-bezier(0.5, 0, 0.7, 0.4)' });
+    barMoves = [a];
+    // a window that is not being painted never gets to the end of an animation: the clock does
+    let over = false;
+    const end = () => { if (!over) { over = true; done(); } };
+    a.onfinish = end;
+    a.oncancel = end;
+    setTimeout(end, 320);
+}
+
+// The phone's keyboard covers the bottom of the page: the bar stands on top of it
+function liftBar() {
+    const bar = askBar(), vv = window.visualViewport;
+    if (!bar || !vv) return;
+    const covered = isAskBarExpanded ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+    bar.style.bottom = covered > 80 ? `${Math.round(covered + 8)}px` : '';
+    bar.style.maxHeight = covered > 80 ? `${Math.round(vv.height - 24)}px` : '';
+}
+if (window.visualViewport) ['resize', 'scroll'].forEach(ev => window.visualViewport.addEventListener(ev, () => { if (isAskBarExpanded) liftBar(); }));
+
 function openTerminal() {
+    const bar = askBar(), input = document.getElementById('terminal-input');
+    if (!bar || !input) return;
     if (typeof setHudTemporaryExpansion === 'function') setHudTemporaryExpansion(true);
+    const closed = !isAskBarExpanded;
     isAskBarExpanded = true;
+    barMoves.forEach(a => a.cancel());
+    barMoves = [];
+    bar.classList.remove('closing');
+    bar.classList.add('expanded');
+    document.getElementById('terminalOverlay')?.classList.add('show');
+    input.disabled = false;
+    input.placeholder = document.body.classList.contains('mobile-view-mode') ? 'Type or search…' : 'Type a command, a sentence, or search…';
+    input.focus({ preventScroll: true });
+    updateLivePreviewAndSuggestions();
+    if (closed) growBar();          // measured while the dock is still where it is
     document.body.classList.add('terminal-open');
-
-    const container = document.getElementById('ask-bar-container');
-    const backdrop = document.getElementById('terminalOverlay');
-    const input = document.getElementById('terminal-input');
-
-    if (container) container.classList.add('expanded');
-    if (backdrop) backdrop.classList.add('show');
-
-    if (input) {
-        input.disabled = false;
-        input.focus();
-        requestAnimationFrame(() => {
-            input.focus();
-            updateLivePreviewAndSuggestions();
-        });
-    }
-    historyIndex = commandHistory.length;
+    liftBar();
 }
 
 function closeTerminal() {
-    cancelStaging();
-    hideSuggestionsAndPreview();
-
+    const bar = askBar(), input = document.getElementById('terminal-input');
+    const wasOpen = isAskBarExpanded;
     isAskBarExpanded = false;
     document.body.classList.remove('terminal-open');
-
-    const container = document.getElementById('ask-bar-container');
-    const backdrop = document.getElementById('terminalOverlay');
-    const input = document.getElementById('terminal-input');
-    const answerBox = document.getElementById('terminal-ai-answer');
-
-    if (container) container.classList.remove('expanded');
-    if (backdrop) backdrop.classList.remove('show');
-    if (input) {
-        input.disabled = false;
-        input.value = '';
-        input.blur();
-    }
-    if (answerBox) {
-        answerBox.style.display = 'none';
-        answerBox.innerHTML = '';
-    }
+    document.getElementById('terminalOverlay')?.classList.remove('show');
+    if (input) { input.disabled = false; input.blur(); }
+    const empty = () => {
+        if (isAskBarExpanded) return;       // opened again meanwhile
+        bar?.classList.remove('expanded', 'closing');
+        if (input) input.value = '';
+        cancelStaging();
+        hideSuggestionsAndPreview();
+        const answer = document.getElementById('terminal-ai-answer');
+        if (answer) { answer.style.display = 'none'; answer.innerHTML = ''; }
+        liftBar();
+    };
+    if (wasOpen && bar) { bar.classList.add('closing'); shrinkBar(empty); } else empty();
 
     if (typeof setHudTemporaryExpansion === 'function') {
         const anyModalOpen = Array.from(document.querySelectorAll('.modal-overlay')).some(m => m.style.display === 'flex');
@@ -77,125 +136,15 @@ function closeTerminal() {
     }
 }
 
-function triggerMobileTerminalTab() {
-    if (activeSuggestions.length > 0) {
-        applySuggestionAtIndex(selectedSuggestionIdx);
-    }
-}
-
-function triggerMobileTerminalStage() {
-    const termInput = document.getElementById('terminal-input');
-    if (!termInput) return;
-    const rawVal = termInput.value.trim();
-    if (!rawVal) return;
-
-    const matchedAliasMacro = (typeof customAliases !== 'undefined' && customAliases[rawVal.toLowerCase()])
-        ? customAliases[rawVal.toLowerCase()]
-        : null;
-
-    if (matchedAliasMacro) {
-        const aliasParts = matchedAliasMacro.split(';').map(s => s.trim()).filter(Boolean);
-        pushCommandsToStaging(aliasParts);
-    } else {
-        const parts = rawVal.split(';').map(s => s.trim()).filter(Boolean);
-        pushCommandsToStaging(parts);
-    }
-    termInput.value = '';
-    hideSuggestionsAndPreview();
-    termInput.focus();
-}
-
-function triggerMobileTerminalRun() {
-    const termInput = document.getElementById('terminal-input');
-    if (!termInput) return;
-    const enterEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
-    termInput.dispatchEvent(enterEv);
+// The Run button of the phone does what Enter does
+function runTerminalInput() {
+    document.getElementById('terminal-input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
 }
 
 // ? and "help" open the Help page (js/core/help.js)
 function openShortcutsHelp(chapterId, query) {
     closeTerminal();
     if (window.CortexHelp) window.CortexHelp.open(chapterId, query);
-}
-
-function hideSuggestionsAndPreview() {
-    const prevEl = document.getElementById('terminal-live-preview');
-    const suggEl = document.getElementById('terminal-suggestions');
-    if (prevEl) prevEl.style.display = 'none';
-    if (suggEl) {
-        suggEl.style.display = 'none';
-        suggEl.innerHTML = '';
-    }
-    activeSuggestions = [];
-    selectedSuggestionIdx = 0;
-}
-
-function updateLivePreviewAndSuggestions() {
-    const input = document.getElementById('terminal-input');
-    const prevEl = document.getElementById('terminal-live-preview');
-    const suggEl = document.getElementById('terminal-suggestions');
-    if (!input || !prevEl || !suggEl) return;
-
-    const rawVal = input.value;
-    const trimmed = rawVal.trim();
-
-    if (!isAskBarExpanded || !trimmed) {
-        hideSuggestionsAndPreview();
-        return;
-    }
-
-    const isDsl = typeof isValidDslCommand === 'function' && isValidDslCommand(trimmed);
-    const previewStr = typeof getCommandPreview === 'function' ? getCommandPreview(trimmed) : trimmed;
-
-    prevEl.style.display = 'flex';
-    prevEl.innerHTML = `
-        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:${isDsl ? 'var(--text-muted)' : 'var(--accent-gold)'};">${escapeHtml(previewStr)}</span>
-        <span class="u-dim u-fs-2xs u-noshrink">${isDsl ? 'Enter runs it · Shift+Enter keeps it for later' : 'Enter asks the AI'}</span>
-    `;
-
-    activeSuggestions = typeof getContextualSuggestions === 'function' ? getContextualSuggestions(rawVal) : [];
-    if (activeSuggestions.length === 0) {
-        suggEl.style.display = 'none';
-        suggEl.innerHTML = '';
-        selectedSuggestionIdx = 0;
-        return;
-    }
-
-    if (selectedSuggestionIdx >= activeSuggestions.length) {
-        selectedSuggestionIdx = 0;
-    }
-
-    suggEl.style.display = 'flex';
-    suggEl.innerHTML = '';
-
-    activeSuggestions.forEach((item, idx) => {
-        const row = document.createElement('div');
-        row.className = `suggestion-item ${idx === selectedSuggestionIdx ? 'active' : ''}`;
-        row.innerHTML = `
-            <span class="suggestion-cmd">${escapeHtml(item.display)}</span>
-            <span class="suggestion-desc">${escapeHtml(item.desc)}</span>
-        `;
-        const selectHandler = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            applySuggestionAtIndex(idx);
-        };
-        row.onmousedown = selectHandler;
-        row.onclick = selectHandler;
-        suggEl.appendChild(row);
-    });
-}
-
-function applySuggestionAtIndex(idx) {
-    if (idx < 0 || idx >= activeSuggestions.length) return;
-    const item = activeSuggestions[idx];
-    const input = document.getElementById('terminal-input');
-    if (!input || !item) return;
-
-    input.value = item.fillValue;
-    input.focus();
-    selectedSuggestionIdx = 0;
-    updateLivePreviewAndSuggestions();
 }
 
 function pushCommandsToStaging(cmdsArray) {
@@ -360,191 +309,6 @@ async function handleNaturalLanguageAiFallback(rawText, termInput) {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-    const termInput = document.getElementById('terminal-input');
-
-    if (termInput) {
-        termInput.addEventListener('focus', () => {
-            if (!isAskBarExpanded) openTerminal();
-        });
-
-        termInput.addEventListener('input', () => {
-            const answerBox = document.getElementById('terminal-ai-answer');
-            if (answerBox && answerBox.style.display === 'block' && termInput.value.trim() !== '') {
-                answerBox.style.display = 'none';
-            }
-            selectedSuggestionIdx = 0;
-            updateLivePreviewAndSuggestions();
-        });
-
-        termInput.addEventListener('keydown', async (e) => {
-            if (e.key === 'Tab') {
-                if (activeSuggestions.length > 0) {
-                    e.preventDefault();
-                    applySuggestionAtIndex(selectedSuggestionIdx);
-                }
-                return;
-            }
-
-            if (e.key === 'ArrowDown') {
-                if (activeSuggestions.length > 0) {
-                    e.preventDefault();
-                    selectedSuggestionIdx = (selectedSuggestionIdx + 1) % activeSuggestions.length;
-                    updateLivePreviewAndSuggestions();
-                    return;
-                }
-                if (historyIndex < commandHistory.length - 1) {
-                    e.preventDefault();
-                    historyIndex++;
-                    termInput.value = commandHistory[historyIndex];
-                    updateLivePreviewAndSuggestions();
-                } else {
-                    historyIndex = commandHistory.length;
-                    termInput.value = '';
-                    updateLivePreviewAndSuggestions();
-                }
-                return;
-            }
-
-            if (e.key === 'ArrowUp' && e.shiftKey) {
-                e.preventDefault();
-                const currentRaw = termInput.value;
-                const parts = currentRaw.split('+');
-                const lastToken = parts[parts.length - 1].trim();
-
-                let resolvedMod = null;
-                if (activeSuggestions.length > 0 && activeSuggestions[selectedSuggestionIdx] && activeSuggestions[selectedSuggestionIdx].moduleKey) {
-                    resolvedMod = activeSuggestions[selectedSuggestionIdx].moduleKey;
-                } else if (typeof resolveModuleKeyFromText === 'function') {
-                    resolvedMod = resolveModuleKeyFromText(lastToken);
-                }
-
-                if (resolvedMod) {
-                    const prevMods = parts.slice(0, -1).map(s => s.trim()).filter(Boolean);
-                    if (!prevMods.includes(resolvedMod)) prevMods.push(resolvedMod);
-                    termInput.value = prevMods.join(' + ') + ' + ';
-                    selectedSuggestionIdx = 0;
-                    updateLivePreviewAndSuggestions();
-                }
-                return;
-            }
-
-            if (e.key === 'ArrowUp') {
-                if (activeSuggestions.length > 0) {
-                    e.preventDefault();
-                    selectedSuggestionIdx = (selectedSuggestionIdx - 1 + activeSuggestions.length) % activeSuggestions.length;
-                    updateLivePreviewAndSuggestions();
-                    return;
-                }
-                if (commandHistory.length > 0 && historyIndex > 0) {
-                    e.preventDefault();
-                    historyIndex--;
-                    termInput.value = commandHistory[historyIndex];
-                    updateLivePreviewAndSuggestions();
-                }
-                return;
-            }
-
-            if (e.key === 'Escape') {
-                e.preventDefault();
-                if (isStagingActive) {
-                    cancelStaging();
-                    return;
-                }
-                closeTerminal();
-                return;
-            }
-
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                let rawVal = termInput.value.trim();
-
-                // INTEGRAZIONE DIRETTA AUTOCOMPLETAMENTO E ESECUZIONE
-                // Se c'è un suggerimento valido e l'utente preme invio, lo accetta e lo esegue immediatamente.
-                if (activeSuggestions && activeSuggestions.length > 0 && selectedSuggestionIdx >= 0) {
-                    const item = activeSuggestions[selectedSuggestionIdx];
-                    if (item && item.fillValue) {
-                        const fill = item.fillValue.trim();
-                        if (rawVal.toLowerCase() !== fill.toLowerCase()) {
-                            rawVal = fill; 
-                            termInput.value = rawVal; // Aggiorna visivamente il campo un istante prima dell'esecuzione
-                        }
-                    }
-                }
-
-                if (!rawVal) {
-                    if (isStagingActive) confirmStagingCommands();
-                    return;
-                }
-
-                commandHistory.push(rawVal);
-                historyIndex = commandHistory.length;
-
-                const matchedAliasMacro = (typeof customAliases !== 'undefined' && customAliases[rawVal.toLowerCase()])
-                    ? customAliases[rawVal.toLowerCase()]
-                    : null;
-
-                if (e.shiftKey && matchedAliasMacro) {
-                    const aliasParts = matchedAliasMacro.split(';').map(s => s.trim()).filter(Boolean);
-                    pushCommandsToStaging(aliasParts);
-                    termInput.value = '';
-                    hideSuggestionsAndPreview();
-                    return;
-                }
-
-                if (e.shiftKey || rawVal.includes(';')) {
-                    const parts = rawVal.split(';').map(s => s.trim()).filter(Boolean);
-                    pushCommandsToStaging(parts);
-                    termInput.value = '';
-                    hideSuggestionsAndPreview();
-                    return;
-                }
-
-                const isDirectDsl = typeof isValidDslCommand === 'function' && isValidDslCommand(rawVal);
-
-                if (!isDirectDsl) {
-                    await handleNaturalLanguageAiFallback(rawVal, termInput);
-                    return;
-                }
-
-                if (isStagingActive) {
-                    pushCommandsToStaging([rawVal]);
-                    termInput.value = '';
-                    hideSuggestionsAndPreview();
-                    confirmStagingCommands();
-                    return;
-                }
-
-                const isInspection = typeof isInspectionOnlyCommand === 'function' && isInspectionOnlyCommand(rawVal);
-                const firstWord = rawVal.split(/\s+/)[0].toLowerCase();
-                const modalCommands = ['?', 'help', 'aiuto', 'guida', 'ledger', 'stats', 'food', 'macros', 'vault', 'settings', 'cfg'];
-
-                const ok = typeof executeTerminalCommand === 'function' ? executeTerminalCommand(rawVal) : false;
-                
-                const answerBox = document.getElementById('terminal-ai-answer');
-                const hasInspectionCardOpen = isInspection || (answerBox && answerBox.style.display === 'block');
-                const anyModalNowOpen = Array.from(document.querySelectorAll('.modal-overlay')).some(m => m.style.display === 'flex');
-
-                if (ok) {
-                    if (hasInspectionCardOpen) {
-                        termInput.select();
-                        hideSuggestionsAndPreview();
-                    } else if (!modalCommands.includes(firstWord) && !anyModalNowOpen) {
-                        closeTerminal();
-                    } else if (anyModalNowOpen) {
-                        isAskBarExpanded = false;
-                        const container = document.getElementById('ask-bar-container');
-                        const backdrop = document.getElementById('terminalOverlay');
-                        if (container) container.classList.remove('expanded');
-                        if (backdrop) backdrop.classList.remove('show');
-                        termInput.value = '';
-                        termInput.blur();
-                        hideSuggestionsAndPreview();
-                    }
-                }
-            }
-        });
-    }
-
     // --- FIX DEFINITIVO CONTROLLI FINESTRA TAURI (Supporto universale V1 e V2) ---
     const btnMinimize = document.getElementById('btn-minimize-app');
     if (btnMinimize) {

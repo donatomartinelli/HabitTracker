@@ -18,7 +18,6 @@
 
     let items = [];        // flat list of selectable items, in display order
     let selected = 0;
-    let recallIndex = -1;  // for ↑ on an empty input
 
     // ------------------------------------------------------------------
     // History (this device only)
@@ -103,13 +102,10 @@
             if (input) input.select();
             render();
         } else if (anyModal) {
-            // A modal opened (settings, food db…): hide the palette but don't steal focus
-            isAskBarExpanded = false;
-            document.body.classList.remove('terminal-open');
-            document.getElementById('ask-bar-container')?.classList.remove('expanded');
-            document.getElementById('terminalOverlay')?.classList.remove('show');
-            if (input) { input.value = ''; input.blur(); }
-            hide();
+            // A modal opened (settings, food db…): leave it the focus
+            const at = document.activeElement;
+            closeTerminal();
+            if (at && at !== input && at.isConnected) at.focus({ preventScroll: true });
         } else {
             closeTerminal();
         }
@@ -345,7 +341,6 @@
         if (list) { list.style.display = 'none'; list.innerHTML = ''; }
         if (prev) prev.style.display = 'none';
         items = [];
-        activeSuggestions = [];
     }
 
     function render() {
@@ -360,43 +355,44 @@
         items = [];
         list.innerHTML = '';
         list.classList.add('palette-list');
-        groups.forEach(g => {
-            if (!g.items.length) return;
-            const head = document.createElement('div');
-            head.className = 'palette-group';
-            head.textContent = g.title;
-            list.appendChild(head);
-            g.items.forEach(it => {
+        // The field is at the bottom: the best answer sits right above it, the others climb from there
+        const sets = groups.filter(g => g.items.length).map(g => {
+            const set = document.createElement('div');
+            set.className = 'palette-set';
+            set.innerHTML = `<div class="palette-group">${esc(g.title)}</div>`;
+            const rows = g.items.map(it => {
                 const idx = items.length;
                 items.push(it);
                 const row = document.createElement('div');
-                row.className = `suggestion-item palette-item ${idx === selected ? 'active' : ''} ${it.recent ? 'is-recent' : ''}`;
+                row.className = `suggestion-item palette-item ${it.recent ? 'is-recent' : ''}`;
+                row.dataset.i = idx;
                 row.setAttribute('role', 'option');
                 row.innerHTML = `<span class="suggestion-cmd">${esc(it.label)}</span><span class="suggestion-desc">${esc(it.hint || '')}</span>`;
                 const choose = (e) => { e.preventDefault(); e.stopPropagation(); selected = idx; activate(false); };
                 row.onmousedown = choose;
-                row.onmousemove = () => { if (selected !== idx) { selected = idx; paintSelection(); } };
-                list.appendChild(row);
+                row.onmousemove = () => { if (selected !== idx) { selected = idx; paintSelection(false); } };
+                return row;
             });
+            set.append(...rows.reverse());
+            return set;
         });
-        const foot = document.createElement('div');
-        foot.className = 'palette-foot';
-        foot.textContent = '↑↓ move · Enter run · Tab complete · Shift+Enter queue · Esc close';
-        list.appendChild(foot);
-        list.style.display = items.length ? 'flex' : 'none';
+        list.append(...sets.reverse());
+        list.style.display = items.length ? 'block' : 'none';
         if (selected >= items.length) selected = 0;
         paintSelection();
-        // Expose to the legacy mobile [TAB] button
-        activeSuggestions = items.map(i => ({ fillValue: i.fill ?? i.cmd ?? '' }));
-        selectedSuggestionIdx = selected;
     }
 
-    function paintSelection() {
-        const rows = document.querySelectorAll('#terminal-suggestions .palette-item');
-        rows.forEach((r, i) => r.classList.toggle('active', i === selected));
-        const cur = rows[selected];
-        if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
-        selectedSuggestionIdx = selected;
+    function paintSelection(scroll = true) {
+        const list = document.getElementById('terminal-suggestions');
+        let cur = null;
+        list.querySelectorAll('.palette-item').forEach(r => {
+            const on = Number(r.dataset.i) === selected;
+            r.classList.toggle('active', on);
+            r.setAttribute('aria-selected', String(on));
+            if (on) cur = r;
+        });
+        if (!cur || !scroll) return;
+        if (selected === 0) list.scrollTop = list.scrollHeight; else cur.scrollIntoView({ block: 'nearest' });
     }
 
     function completeSelected() {
@@ -447,41 +443,22 @@
     // Wiring: replace the old input listeners with the palette's
     // ------------------------------------------------------------------
     function wire() {
-        const old = document.getElementById('terminal-input');
-        if (!old || old.dataset.palette === '1') return;
-        const input = old.cloneNode(true); // drops the old listeners
+        const input = document.getElementById('terminal-input');
+        if (!input || input.dataset.palette === '1') return;
         input.dataset.palette = '1';
-        input.placeholder = 'Type a command, a sentence, or search…';
-        old.replaceWith(input);
 
         input.addEventListener('focus', () => { if (!isAskBarExpanded) openTerminal(); });
         input.addEventListener('input', () => {
             const answer = document.getElementById('terminal-ai-answer');
             if (answer && answer.style.display === 'block' && input.value.trim()) answer.style.display = 'none';
             selected = 0;
-            recallIndex = -1;
             render();
         });
         input.addEventListener('keydown', (e) => {
-            if (e.key === 'ArrowDown') {
+            // the list climbs from the field: up goes away from it, down comes back
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
                 e.preventDefault();
-                if (items.length) { selected = (selected + 1) % items.length; paintSelection(); }
-                return;
-            }
-            if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                // Empty input: walk back through history
-                if (!input.value.trim() || recallIndex >= 0) {
-                    const hist = loadHistory();
-                    if (hist.length) {
-                        recallIndex = Math.min(hist.length - 1, recallIndex + 1);
-                        input.value = hist[recallIndex].cmd;
-                        selected = 0;
-                        render();
-                        return;
-                    }
-                }
-                if (items.length) { selected = (selected - 1 + items.length) % items.length; paintSelection(); }
+                if (items.length) { selected = (selected + (e.key === 'ArrowUp' ? 1 : items.length - 1)) % items.length; paintSelection(); }
                 return;
             }
             if (e.key === 'Tab') {
@@ -511,10 +488,9 @@
         });
     }
 
-    // Override the legacy functions other code calls
-    window.updateLivePreviewAndSuggestions = updateLivePreviewAndSuggestions = render;
-    window.hideSuggestionsAndPreview = hideSuggestionsAndPreview = hide;
-    window.applySuggestionAtIndex = applySuggestionAtIndex = (idx) => { selected = idx; completeSelected(); };
+    // js/ai/terminal-ui.js draws and empties the list through these
+    window.updateLivePreviewAndSuggestions = render;
+    window.hideSuggestionsAndPreview = hide;
     window.cortexRunCommand = runCommand;
     // The HUD's search box shows the same results as this palette (js/core/workspace.js)
     window.cortexPaletteBuild = build;

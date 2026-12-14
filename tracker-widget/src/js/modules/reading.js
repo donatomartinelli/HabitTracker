@@ -469,14 +469,10 @@
                         <button type="button" class="btn btn-sm" data-rd-goal title="Goal and reading time">${cxIcon('settings', 16)}</button>
                     </div>
                 </div>
-                <div class="rd-scroll u-grow u-scroll-y u-col u-gap-3" style="display:flex; min-height:0;">
+                <div class="rd-scroll u-grow u-scroll-y" style="min-height:0;">
                     ${showGoal ? goalFormHtml() : ''}
-                    ${nowHtml}
-                    <div class="rd-goal">${goalTxt}</div>
-                    ${chartHtml()}
-                    ${listHtml('Next up', q, 'queue')}
-                    ${listHtml('Paused', p, 'paused')}
-                    ${listHtml('Finished', f, 'done')}
+                    <div class="rd-main">${nowHtml}<div class="rd-goal">${goalTxt}</div>${chartHtml()}</div>
+                    <div class="rd-shelf">${listHtml('Next up', q, 'queue')}${listHtml('Paused', p, 'paused')}${listHtml('Finished', f, 'done')}</div>
                 </div>
             </div>`;
         bind(root, b);

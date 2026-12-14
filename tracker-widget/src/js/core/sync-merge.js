@@ -72,6 +72,11 @@
             return mergeSetArrays(Array.isArray(base) ? base : null, local, remote);
         }
 
+        // Una cartella di note è un testo solo: si uniscono le note una per una (js/core/notes-store.js)
+        if (path[0] === 'notesContent' && path.length === 2 && typeof local === 'string' && typeof remote === 'string' && root.CortexNotes) {
+            return root.CortexNotes.merge(base, local, remote, ctx.localWins, (note, kept, discarded) => ctx.conflicts.push({ path: `${path.join('.')} · ${note}`, kept, discarded }));
+        }
+
         // Valori semplici (testi, numeri) o tipi diversi: vince il più recente
         const winner = ctx.localWins ? local : remote;
         const loser = ctx.localWins ? remote : local;

@@ -466,25 +466,17 @@ function initModalsHtml() {
 
     <!-- 7. Settings: now a full page, see js/core/settings-page.js -->
 
-    <!-- 8. Manage Note Categories Modal -->
+    <!-- 8. Notes in and out -->
     <div id="manageNotesModal" class="modal-overlay" onclick="if(event.target === this) closeModals()">
         <div class="modal-content" style="width:420px;">
-            <h2>Manage Folders</h2>
-            <div id="notes-manager-list" class="manager-list"></div>
-            <div class="quick-add-task new-calendar-add">
-                <span>+</span>
-                <input type="text" placeholder="Add new root folder and press Enter..." onkeypress="quickAddNoteCategory(event)">
-            </div>
-            <div class="notes-md-box">
-                <div class="sub-column-header">Markdown · Notion · Obsidian</div>
-                <p class="notes-md-hint">Export every folder as Markdown files, or bring notes in from Notion (Export → Markdown &amp; CSV), Obsidian or any .md / .txt file.</p>
-                <div class="notes-md-actions">
-                    <button type="button" class="btn btn-sm" onclick="exportNotesMarkdown()">Export .zip</button>
-                    <button type="button" class="btn btn-sm" onclick="pickNotesToImport()">Import files</button>
-                </div>
+            <h2>Import and export</h2>
+            <p class="notes-md-hint">Export makes one Markdown file for each note, in its folders: open them in Obsidian and the links work. Import takes a zipped Obsidian vault, a Notion export (Markdown &amp; CSV), or any .md and .txt file.</p>
+            <div class="notes-md-actions">
+                <button type="button" class="btn" onclick="exportNotesMarkdown()">Export .zip</button>
+                <button type="button" class="btn" onclick="pickNotesToImport()">Import files</button>
             </div>
             <div class="modal-actions">
-                <button class="btn btn-primary" onclick="closeModals(); renderNoteCategories();">Close</button>
+                <button class="btn btn-primary" onclick="closeModals()">Done</button>
             </div>
         </div>
     </div>
@@ -1192,50 +1184,6 @@ function renderQuickSwitcherContent(filterStr = '') {
 
     modSection.appendChild(modGrid);
     body.appendChild(modSection);
-}
-
-function populateCentralModalCategorySelects(initialFullCat) {
-    const parentSel = document.getElementById('ncm-parent-cat');
-    if (!parentSel) return;
-
-    parentSel.innerHTML = '';
-    
-    if (typeof noteCategories !== 'undefined') {
-        noteCategories.sort().forEach(cat => {
-            const opt = document.createElement('option');
-            opt.value = cat;
-            const depth = (cat.match(/\//g) || []).length;
-            const indent = ' '.repeat(depth * 3); // Spazi non-breaking nel DOM textContent
-            opt.textContent = `${indent}${cat.split(' / ').pop()}`;
-            if (cat === initialFullCat) opt.selected = true;
-            parentSel.appendChild(opt);
-        });
-    }
-
-    const newOpt = document.createElement('option');
-    newOpt.value = '__NEW__';
-    newOpt.textContent = '+ New Folder...';
-    parentSel.appendChild(newOpt);
-
-    parentSel.onchange = () => {
-        if (parentSel.value === '__NEW__') {
-            const entered = prompt('Create new folder path (e.g. Work / Meetings):');
-            if (entered && entered.trim()) {
-                let clean = entered.trim();
-                clean = clean.split('/').map(x => x.trim()).filter(Boolean).join(' / ');
-                if (typeof noteCategories !== 'undefined' && !noteCategories.includes(clean)) {
-                    noteCategories.push(clean);
-                }
-                populateCentralModalCategorySelects(clean);
-            } else {
-                populateCentralModalCategorySelects(initialFullCat);
-            }
-        }
-    };
-}
-
-function getCentralModalSelectedFullCategory() {
-    return document.getElementById('ncm-parent-cat')?.value || 'General';
 }
 
 function selectColor(element, inputId) {

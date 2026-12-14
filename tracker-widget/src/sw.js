@@ -9,7 +9,7 @@
 // IMPORTANTE: quando aggiungi un nuovo file JS/CSS all'app, aggiungilo anche qui
 // e aumenta il numero di CACHE_NAME.
 
-const CACHE_NAME = 'cortex-os-cache-v46';
+const CACHE_NAME = 'cortex-os-cache-v47';
 
 const CORE_ASSETS = [
     './',
@@ -17,7 +17,6 @@ const CORE_ASSETS = [
     './manifest.json',
     './assets/icon-180.png',
     './assets/icon-512.png',
-    './problems.json',
     './css/fonts.css',
     './fonts/jetbrains-mono-latin-480c06.woff2',
     './fonts/jetbrains-mono-latin-ext-ba1653.woff2',
@@ -36,7 +35,11 @@ const CORE_ASSETS = [
     './css/settings.css',
     './css/focus.css',
     './css/skin.css',
+    './css/command.css',
     './css/today.css',
+    './css/calendar.css',
+    './css/uni.css',
+    './css/notes.css',
     './css/arrange.css',
     './js/core/boot.js',
     './js/core/keyguard.js',
@@ -45,6 +48,7 @@ const CORE_ASSETS = [
     './js/core/prefs.js',
     './js/core/glass.js',
     './js/core/motion.js',
+    './js/core/notes-store.js',
     './js/core/sync-merge.js',
     './js/core/cloud-sync.js',
     './js/core/cloud-account.js',
@@ -65,7 +69,11 @@ const CORE_ASSETS = [
     './js/modules/modals.js',
     './js/modules/calendar.js',
     './js/modules/tasks.js',
+    './js/modules/notes-md.js',
     './js/modules/notes.js',
+    './js/modules/notes-writing.js',
+    './js/modules/notes-graph.js',
+    './js/modules/notes-ai.js',
     './js/modules/notes-markdown.js',
     './js/modules/calendar-sync.js',
     './js/modules/planner.js',
@@ -82,7 +90,7 @@ const CORE_ASSETS = [
     './js/modules/money-engine.js',
     './js/modules/money.js',
     './js/modules/uni.js',
-    './js/modules/math.js',
+    './js/modules/uni-view.js',
     './js/modules/links.js',
     './js/modules/reading.js',
     './js/modules/next.js',
@@ -104,7 +112,7 @@ const CORE_ASSETS = [
     './js/ai/gemini-agent.js',
     './js/ai/terminal-ui.js',
     './js/ai/palette.js',
-    // Libreria formule (Math-Hub)
+    // Formulas in the notes
     'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css',
     'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js',
     'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js'

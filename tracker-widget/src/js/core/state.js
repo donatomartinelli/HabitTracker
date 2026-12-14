@@ -486,15 +486,6 @@ let activeSlots = ['tasks', 'planner'];
 let activeLeft = 'tasks';
 let activeRight = 'planner';
 
-// Math-Hub & Mental Math Native State
-let mathHubState = safeJsonParse(cortexStore.getItem('tracker_math_state'), {
-    topicRecords: {}, dailyHistory: {}, activeProblemId: null, activeMode: 'NUOVO', activeCourse: null, globalEmaMastery: 0.5
-});
-let mentalMathWeights = safeJsonParse(cortexStore.getItem('tracker_math_weights'), {});
-let mentalMathHistory = safeJsonParse(cortexStore.getItem('tracker_math_history'), {});
-let mentalMathConfig = safeJsonParse(cortexStore.getItem('tracker_math_config'), { digits: '2', mult: '11', multType: 'literal' });
-let cachedMathProblems = []; // Popolato al volo via fetch
-
 // ============================================================================
 // FUNZIONI DI SALVATAGGIO VERSO IL MOTORE SCALABILE
 // ============================================================================
@@ -517,11 +508,7 @@ function saveData() {
         'tracker_daily_priorities': dailyPriorities,
         'tracker_routines': routinesData,
         'tracker_routine_logs': routineLogs,
-        'tracker_study_plans': studyPlans,
-        'tracker_math_state': mathHubState,
-        'tracker_math_weights': mentalMathWeights,
-        'tracker_math_history': mentalMathHistory,
-        'tracker_math_config': mentalMathConfig
+        'tracker_study_plans': studyPlans
     });
 }
 
@@ -885,7 +872,7 @@ function recordUndoHistoryBeforeSave() {
 
 function refreshActivePanesInPlace() {
     const prevScrolls = [];
-    document.querySelectorAll('.planner-scroll-area, #plan-mod-timeline-scroll, .notes-browse-container').forEach(el => {
+    document.querySelectorAll('.planner-scroll-area, #plan-mod-timeline-scroll').forEach(el => {
         prevScrolls.push({ el, top: el.scrollTop });
     });
 

@@ -583,8 +583,6 @@ body:not(.mobile-view-mode) .balance-cards-row { justify-content: flex-start !im
 /* Day planner on a computer: blocks were 1,200px long bars */
 body:not(.mobile-view-mode) #plan-mod-day-canvas .block-absolute.block-task,
 body:not(.mobile-view-mode) #plan-mod-day-canvas .block-absolute.block-event { max-width: 760px; }
-/* Tasks on a computer: checkboxes next to the names, not 600px away */
-body:not(.mobile-view-mode) #today-tasks { max-width: 1100px; }
 /* Today numbers: as many cards as there are, no hole and no orphan on a second row */
 .today-stats { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
 /* Two places open at the same hour: names on opposite sides */
@@ -688,27 +686,6 @@ body.mobile-view-mode .tv-row > .check-box { width: 22px; height: 22px; }
 .ghost-kind-head { display: flex; justify-content: space-between; align-items: center; font-size: var(--font-2xs); letter-spacing: var(--tracking-label); color: var(--text-muted); padding: var(--space-3) 0 var(--space-1); border-bottom: 1px solid var(--border-color); margin-bottom: var(--space-2); }
 .planner-col-absolute .block-ref.kind-transport { background-image: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ref-color, #777) 22%, transparent) 0 1px, transparent 1px 6px); }
 
-/* --- University: course cards and the Prepare sheet --- */
-.uni-card {
-    border: 1px solid var(--border-color);
-    border-left: 3px solid var(--course-color, #fff);
-    padding: var(--space-3);
-    background: rgba(255, 255, 255, 0.02);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    min-height: 120px;
-}
-.uni-card.is-preparing { border-color: var(--border-bright); border-left-color: var(--course-color, #fff); }
-.uni-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
-.uni-card-name { color: var(--text-main); font-size: var(--font-md); font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.uni-card-sub { font-size: var(--font-xs); color: var(--text-dim); margin-top: 2px; }
-.uni-card-hours { font-size: var(--font-xs); border: 1px solid var(--border-color); padding: 1px var(--space-2); color: var(--text-main); font-variant-numeric: tabular-nums; flex-shrink: 0; }
-.uni-card-next { font-size: var(--font-xs); color: var(--text-muted); }
-.uni-card-next.is-close { color: var(--accent-gold); }
-.uni-card-plan { font-size: var(--font-xs); color: var(--text-muted); line-height: var(--line-normal); }
-.uni-prep-badge { font-size: var(--font-2xs); color: var(--accent-ink); background: var(--accent); padding: 0 var(--space-1); margin-right: var(--space-1); }
-.uni-card-actions { display: flex; align-items: center; gap: var(--space-2); margin-top: auto; }
 .prep-tests, .prep-blocks { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-2); }
 .prep-test { display: grid; grid-template-columns: minmax(110px, 160px) 150px 110px 24px; gap: var(--space-2); align-items: center; }
 .prep-block { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 24px; gap: var(--space-2); align-items: center; }
@@ -722,12 +699,6 @@ body.mobile-view-mode .tv-row > .check-box { width: 22px; height: 22px; }
     .prep-block { grid-template-columns: minmax(0, 1fr) auto 24px; }
     .prep-block .study-seg { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
 }
-
-/* --- Customize a tab --- */
-.section-compose { margin-left: auto; background: transparent; border: 1px solid var(--border-color); color: var(--text-muted); font: inherit; font-size: var(--font-xs); padding: 2px var(--space-2); cursor: pointer; flex-shrink: 0; }
-.section-compose:hover { color: var(--text-main); border-color: var(--border-bright); }
-.section-subtabs + .section-compose { margin-left: var(--space-2); }
-.section-compose.active { background: var(--text-main); color: var(--t-bg1, #000); border-color: var(--text-main); }
 
 
 /* ------------------------------------------------------------------

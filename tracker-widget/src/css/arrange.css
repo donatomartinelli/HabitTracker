@@ -29,7 +29,6 @@
 /* the name takes the place of the title under it */
 .arr-cover::before { content: ''; position: absolute; inset: 1px 1px auto; height: 60px; border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; background: linear-gradient(color-mix(in srgb, var(--t-bg2) 96%, transparent) 40px, transparent); pointer-events: none; }
 .arr-cover.is-fixed::before { display: none; }
-body.arranging .section-compose { visibility: hidden; }
 
 /* the edges you can pull: a small bar that shows when you are near */
 .arr-edge { position: absolute; touch-action: none; }

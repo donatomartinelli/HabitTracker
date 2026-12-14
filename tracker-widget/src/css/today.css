@@ -3,7 +3,7 @@
    below, a board of cards, yours to arrange (js/core/arrange.js, css/arrange.css). */
 
 .quadrant-cell:has(#module-today, #module-review), :root[data-backdrop] .quadrant-cell:has(#module-today, #module-review) { background: transparent; box-shadow: none; backdrop-filter: none; border-radius: 0; }
-.td { width: 100%; max-width: var(--content-max, 1240px); margin: 0 auto; padding: 4px 0 24px; font-size: var(--font-sm); }
+.td { width: 100%; max-width: var(--content-max, 1760px); margin: 0 auto; padding: 4px 0 24px; font-size: var(--font-sm); }
 
 /* ------------------------------------------------------------------ what to do now, and three facts beside it */
 .td-hero { position: relative; isolation: isolate; padding: 20px 20px 28px; }
@@ -71,11 +71,11 @@
 .td-board > .is-fixed { display: flex; flex-direction: column; }
 .td-board > .is-fixed > .td-card-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 /* a view of another section */
-.td-view { container-type: inline-size; position: relative; }
+.td-view { --dock-space: 8px; container-type: inline-size; position: relative; }
 .is-fixed > .td-card-body:has(> .td-view) { display: flex; flex-direction: column; overflow: visible; }
 .is-fixed .td-view { flex: 1; min-height: 0; margin: 0 -20px -20px; border-radius: 0 0 var(--r-2) var(--r-2); overflow: hidden; }
 .td-view .module-body-padded { padding: 8px 20px 16px !important; }
-body.has-dock .td-view :is(.module-body-padded, .nb-cards-mount, .mx-pane) { padding-bottom: 16px !important; }
+body.has-dock .td-view :is(.module-body-padded, .mx-pane) { padding-bottom: 16px !important; }
 .td .today-section-head.td-from { border-bottom: none; padding-bottom: 0; color: var(--text-muted); }
 .td .today-section-head.td-from > span:first-child { font-weight: 400; }
 /* its own panels lie flat in the card */

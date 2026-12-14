@@ -14,7 +14,7 @@ const NAV_SECTIONS = {
     today:  { label: 'Today',  tabs: [{ key: 'today', label: 'Overview' }, { key: 'tasks', label: 'Tasks' }, { key: 'review', label: 'Weekly review' }] },
     plan:   { label: 'Plan',   tabs: [{ key: 'plan', label: 'Day' }, { key: 'planner', label: 'Week' }, { key: 'calendar', label: 'Calendar' }] },
     notes:  { label: 'Notes',  tabs: [{ key: 'notes', label: 'Notes' }] },
-    study:  { label: 'Study',  tabs: [{ key: 'uni', label: 'University' }, { key: 'math', label: 'Math' }, { key: 'reading', label: 'Reading' }] },
+    study:  { label: 'Study',  tabs: [{ key: 'uni', label: 'University' }, { key: 'reading', label: 'Reading' }] },
     money:  { label: 'Money',  tabs: [{ key: 'money', label: 'Money' }] },
     health: { label: 'Health', tabs: [{ key: 'gym', label: 'Gym' }, { key: 'diet', label: 'Diet' }] }
 };
@@ -32,6 +32,8 @@ let navState = (function () {
 })();
 if (!navState.lastSub) navState.lastSub = {};
 
+// Cards for Today or for a layout of yours, not pages to go to
+const CARD_ONLY_VIEWS = ['notes_write'];
 // Sub-modules of a "container" module (e.g. University → Roadmap, Lectures...)
 function getSubmodulesOf(tabKey) {
     const subs = (typeof MACRO_SUBMODULES_MAP !== 'undefined' && MACRO_SUBMODULES_MAP[tabKey]) || [];
@@ -53,7 +55,6 @@ const OPTIONAL_MODULES = [
     { key: 'calendar', section: 'plan', label: 'Calendar', desc: 'Month grid and events' },
     { key: 'notes', section: 'notes', label: 'Notes', desc: 'Folders, quick capture, links between notes' },
     { key: 'uni', section: 'study', label: 'University', desc: 'Exams, credits, exam dates, study pace' },
-    { key: 'math', section: 'study', label: 'Math practice', desc: 'Problem sets and mental math drills' },
     { key: 'reading', section: 'study', label: 'Reading', desc: 'The book you are reading, pages per night, reading goals' },
     { key: 'money', section: 'money', label: 'Money', desc: 'Your bank balance and movements, piggy banks, spending analysis, subscriptions' },
     { key: 'gym', section: 'health', label: 'Gym', desc: 'Workout splits and progressive weights' },
@@ -226,7 +227,7 @@ function navigateToSub(subKey) {
     const tab = navState.lastTab[navState.section];
     if (!tab) return;
     if (window.CortexArrange) CortexArrange.stop();
-    const views = ['all', ...getSubmodulesOf(tab)];
+    const views = ['all', ...getSubmodulesOf(tab).filter(k => !CARD_ONLY_VIEWS.includes(k))];
     const dir = views.indexOf(subKey) - views.indexOf(navState.lastSub[tab] || 'all');
     navState.lastSub[tab] = subKey;
     saveNavState();
@@ -419,11 +420,23 @@ function onPress(el, fn) {
     });
 }
 
-const ARRANGE_WORDS = () => (window.CortexArrange && CortexArrange.on() ? '>Done' : `aria-label="Arrange this page" title="Arrange this page (E)">${cxIcon('arrange', 16)}`);
+// Arrange is a button of the header, left of Sync; while the page is loose it is the way out
+function renderArrangeButton() {
+    const btn = document.getElementById('btn-arrange-hdr');
+    if (!btn) return;
+    const on = Boolean(window.CortexArrange && CortexArrange.on());
+    btn.hidden = !window.CortexArrange || !CortexArrange.allowed() || isPhoneNow();
+    btn.classList.toggle('is-on', on);
+    btn.innerHTML = cxIcon(on ? 'check' : 'arrange', 18);
+    btn.setAttribute('aria-label', on ? 'Done arranging' : 'Arrange this page');
+    btn.title = on ? 'Done (E)' : 'Arrange this page (E)';
+    if (!btn.onclick) btn.onclick = () => CortexArrange.toggle();
+}
 
 function renderSectionTabs() {
     const bar = document.getElementById('section-tabs');
     if (!bar) return;
+    renderArrangeButton();
 
     if (navState.mode === 'tiles') {
         const presets = (typeof workspacePresets !== 'undefined' ? workspacePresets : []);
@@ -432,24 +445,19 @@ function renderSectionTabs() {
             <span class="section-tabs-title">Tiles</span>
             <div class="section-tabs-list">
                 ${presets.map(p => `<button type="button" class="section-tab" data-preset="${esc(p.id)}">${esc(p.name)}</button>`).join('')}
-            </div>
-            <button type="button" class="section-compose ${window.CortexArrange && CortexArrange.on() ? 'active' : ''}" data-edit-layout ${ARRANGE_WORDS()}</button>`;
+            </div>`;
         bar.hidden = false;
         bar.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
             if (typeof applyWorkspacePreset === 'function') applyWorkspacePreset(b.dataset.preset);
         }));
-        bar.querySelector('[data-edit-layout]')?.addEventListener('click', () => {
-            if (window.CortexArrange) CortexArrange.toggle();
-        });
         return;
     }
 
     const sec = NAV_SECTIONS[navState.section];
     const secTabs = visibleTabs(navState.section);
     const activeTab = sec && secTabs.length ? (navState.lastTab[navState.section] || secTabs[0].key) : null;
-    const subs = activeTab ? getSubmodulesOf(activeTab) : [];
-    const composable = activeTab && !(typeof isMobileViewMode !== 'undefined' && isMobileViewMode);
-    if (!sec || (secTabs.length < 2 && subs.length < 2 && !composable)) {
+    const subs = activeTab ? getSubmodulesOf(activeTab).filter(k => !CARD_ONLY_VIEWS.includes(k)) : [];
+    if (!sec || (secTabs.length < 2 && subs.length < 2)) {
         bar.hidden = true;
         bar.innerHTML = '';
         return;
@@ -472,16 +480,13 @@ function renderSectionTabs() {
     const inFold = view && folded.includes(view);
     const chev = cxIcon('down', 14);
     const tabBtn = (on, attr, label) => `<button type="button" role="tab" class="section-tab ${on ? 'active' : ''}" aria-selected="${on}" ${attr}>${label}</button>`;
-    const arranging = Boolean(window.CortexArrange && CortexArrange.on());
     bar.hidden = false;
     bar.innerHTML = `
         <div class="section-tabs-list" role="tablist" aria-label="${sec.label}">
             ${tabsAreViews ? shown.map(v => tabBtn(v === view, `data-sub="${v.key}"`, v.label)).join('') : secTabs.length > 1 ? secTabs.map(t => tabBtn(t.key === activeTab, `data-tab="${t.key}"`, t.label)).join('') : ''}
             ${tabsAreViews && folded.length ? `<button type="button" class="section-tab ${inFold ? 'active' : ''}" data-views aria-haspopup="menu" aria-expanded="false">${inFold ? view.label : 'More'} ${chev}</button>` : ''}
         </div>
-        ${!tabsAreViews && folded.length ? `<button type="button" class="section-view" data-views aria-haspopup="menu" aria-expanded="false" title="The views of ${escapeHtml((secTabs.find(t => t.key === activeTab) || sec).label)}">${view ? view.label : 'Views'} ${chev}</button>` : ''}
-        ${!window.CortexArrange || !CortexArrange.allowed() || phone ? '' : `<button type="button" class="section-compose ${arranging ? 'active' : ''}" data-edit-layout ${ARRANGE_WORDS()}</button>`}`;
-    bar.querySelector('[data-edit-layout]')?.addEventListener('click', () => CortexArrange.toggle());
+        ${!tabsAreViews && folded.length ? `<button type="button" class="section-view" data-views aria-haspopup="menu" aria-expanded="false" title="The views of ${escapeHtml((secTabs.find(t => t.key === activeTab) || sec).label)}">${view ? view.label : 'Views'} ${chev}</button>` : ''}`;
     bar.querySelectorAll('[data-tab]').forEach(b => onPress(b, () => navigateToSection(navState.section, b.dataset.tab)));
     const openView = (k) => { if (phone && typeof mountMobileSingleModule === 'function') { mountMobileSingleModule(k, false); renderSectionTabs(); } else navigateToSub(k); };
     bar.querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click', () => openView(b.dataset.sub)));
@@ -746,12 +751,21 @@ window.addEventListener('DOMContentLoaded', () => {
 
     // The old manual switch is gone: layout follows the window width
     cortexStore.removeItem('cortex_force_mobile');
+    startFromNewLayouts();
     applyResponsiveMode(true);
 
-    let resizeTimer = null;
+    let resizeTimer = null, tall = isTallScreen();
     window.addEventListener('resize', () => {
         clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(() => applyResponsiveMode(false), 150);
+        resizeTimer = setTimeout(() => {
+            applyResponsiveMode(false);
+            // a tablet turned: the pages with no arrangement of their own go from side by side to one above the other
+            // (a keyboard coming up makes the screen look wide: not while you type)
+            if (isTallScreen() === tall || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return;
+            tall = !tall;
+            const tab = navState.lastTab[navState.section];
+            if (navState.mode === 'section' && !isMobileViewMode && isMacroContainerKey(tab) && !ownTree(tab) && !(window.CortexArrange && CortexArrange.on())) mountModuleForNav(tab);
+        }, 150);
     });
 
     document.addEventListener('keydown', (e) => {

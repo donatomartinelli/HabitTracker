@@ -181,7 +181,7 @@ html, body {
 }
 input, textarea, select, [contenteditable="true"], [contenteditable=""] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 @media (hover: hover) and (pointer: fine) {
-    .note-card-body, .iph-note, .nm-preview, pre, code { -webkit-user-select: text; user-select: text; }
+    .md, .iph-note, .nm-preview, pre, code { -webkit-user-select: text; user-select: text; }
 }
 a, img { -webkit-user-drag: none; }
 ::selection { background: color-mix(in srgb, var(--accent, var(--text-main)) 32%, transparent); color: inherit; }

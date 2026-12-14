@@ -12,8 +12,8 @@
 
 /* --- HEADER PRINCIPALE MINIMALISTA --- */
 .app-header {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    display: flex;
+    gap: 8px;
     align-items: center;
     height: 56px;
     padding: 0 20px;
@@ -26,11 +26,6 @@
     border-bottom: 1px solid var(--border-color);
 }
 
-/* Eleva l'header sopra il backdrop scuro quando la Command Bar è aperta */
-body.terminal-open .app-header,
-.app-header:has(.ask-bar-container.expanded) {
-    z-index: 2650 !important;
-}
 
 .header-left {
     display: flex;
@@ -186,175 +181,6 @@ body.terminal-open .app-header,
     background: rgba(255, 255, 255, 0.06);
 }
 
-/* --- BARRA DSL CON MORPHING DALL'HEADER --- */
-.header-ask-slot {
-    width: 380px;
-    height: 36px;
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.mobile-cmd-trigger-btn {
-    display: none;
-}
-
-.ask-mobile-quick-btns {
-    display: none;
-    align-items: center;
-    gap: 4px;
-    margin-left: 6px;
-}
-
-.ask-bar-container {
-    width: 380px;
-    background: var(--bg-sec);
-    border: 1px solid var(--border-bright);
-    transition: transform var(--dur-move) var(--ease-out),
-                width var(--dur-move) var(--ease-out),
-                border-color var(--dur-base) var(--ease-out),
-                box-shadow var(--dur-move) var(--ease-out);
-    z-index: 2200;
-    display: flex;
-    flex-direction: column;
-}
-
-.ask-bar-container:hover {
-    border-color: var(--text-main);
-}
-
-/* Stato espanso: scende al centro-alto e si allarga sopra il backdrop */
-.ask-bar-container.expanded {
-    position: fixed;
-    top: 10px;
-    left: 50%;
-    width: 640px;
-    max-width: 92vw;
-    transform: translate(-50%, 12vh);
-    border-color: var(--text-main);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.96);
-    z-index: 2700 !important;
-    pointer-events: auto !important;
-}
-
-.ask-input-row {
-    display: flex;
-    align-items: center;
-    height: 34px;
-    padding: 0 12px;
-    background: var(--bg-main);
-    transition: height var(--dur-move) var(--ease-out), padding var(--dur-move) var(--ease-out);
-}
-
-.ask-bar-container.expanded .ask-input-row {
-    height: 48px;
-    padding: 0 16px;
-    border-bottom: 1px solid var(--border-color);
-}
-
-.ask-bar-input {
-    flex: 1;
-    min-width: 0;
-    background: transparent;
-    border: none;
-    color: var(--text-main);
-    font-size: var(--font-sm);
-    outline: none;
-    pointer-events: auto;
-}
-
-.ask-bar-container.expanded .ask-bar-input {
-    font-size: var(--font-md);
-}
-
-.ask-bar-input::placeholder {
-    color: var(--text-dim);
-}
-
-/* --- LIVE PREVIEW & TENDINA AUTOCOMPLETAMENTO CONTESTUALE --- */
-.terminal-live-preview {
-    padding: 7px 16px;
-    background: var(--bg-sec);
-    border-bottom: 1px solid var(--border-color);
-    font-size: var(--font-xs);
-    color: var(--text-muted);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-}
-
-.terminal-suggestions-list {
-    display: flex;
-    flex-direction: column;
-    max-height: 230px;
-    overflow-y: auto;
-    background: var(--bg-sec);
-    border-bottom: 1px solid var(--border-color);
-}
-
-.suggestion-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 8px 16px;
-    font-size: var(--font-xs);
-    border-bottom: 1px dotted rgba(255, 255, 255, 0.06);
-    cursor: pointer;
-    gap: 12px;
-}
-
-.suggestion-item:last-child {
-    border-bottom: none;
-}
-
-.suggestion-item:hover,
-.suggestion-item.active {
-    background: rgba(255, 255, 255, 0.08);
-}
-
-.suggestion-item.active {
-    border-left: 3px solid var(--text-main);
-    padding-left: 13px;
-}
-
-.suggestion-cmd {
-    color: var(--text-main);
-    font-weight: bold;
-    white-space: nowrap;
-}
-
-.suggestion-desc {
-    color: var(--text-dim);
-    text-align: right;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.ask-ai-answer {
-    padding: 14px 18px;
-    background: var(--bg-sec);
-    border-bottom: 1px solid var(--border-color);
-    font-size: var(--font-sm);
-    line-height: 1.5;
-    color: var(--text-main);
-    max-height: 48vh;
-    overflow-y: auto;
-}
-
-.ask-backdrop-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.82);
-    z-index: 2500;
-}
-
-.ask-backdrop-overlay.show {
-    display: block;
-}
 
 /* --- SETTINGS MODAL CON SIDEBAR A TAB --- */
 .modal-content.settings-modal-box {
@@ -655,13 +481,6 @@ body.is-resizing-split .quadrant-cell {
     padding-bottom: 5px;
 }
 
-.notes-controls {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 10px;
-}
-
 /* --- MODALS & DROPDOWNS --- */
 .modal-overlay {
     display: none;
@@ -760,23 +579,6 @@ body.is-resizing-split .quadrant-cell {
     transition-timing-function: var(--ease-out);
 }
 
-/* --- STAGING AREA CODA COMANDI --- */
-.terminal-staging-box {
-    display: none;
-    flex-direction: column;
-    gap: 12px;
-    padding: 14px 18px;
-    background: var(--bg-sec);
-    border-bottom: 1px solid var(--border-color);
-}
-
-.staging-cmd-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    max-height: 220px;
-    overflow-y: auto;
-}
 
 .staging-cmd-item {
     display: flex;
@@ -812,15 +614,6 @@ body.is-resizing-split .quadrant-cell {
 .staging-cmd-preview {
     font-size: var(--font-2xs);
     color: var(--text-dim);
-}
-
-.staging-actions-bar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding-top: 6px;
-    border-top: 1px dotted var(--border-color);
-    gap: 10px;
 }
 
 /* --- HUD (H): the small always-on-top window, with Today's cards --- */
@@ -969,20 +762,16 @@ body.mobile-view-mode .app-header {
     left: auto !important;
     right: auto !important;
     width: 100% !important;
-    height: 46px !important;
+    height: auto !important;
     min-height: 46px !important;
     padding: 0 10px !important;
     flex-shrink: 0 !important;
     display: flex !important;
+    flex-wrap: wrap !important;
     align-items: center !important;
     justify-content: space-between !important;
     gap: 6px !important;
     z-index: 2100 !important;
-}
-
-body.mobile-view-mode.terminal-open .app-header,
-body.mobile-view-mode .app-header:has(.ask-bar-container.expanded) {
-    z-index: 3300 !important;
 }
 
 body.mobile-view-mode .header-left {
@@ -1009,75 +798,6 @@ body.mobile-view-mode .header-focus-title {
     max-width: 65px !important;
 }
 
-/* A riposo su Mobile, mostra un pulsante compatto [⌘ CMD] */
-body.mobile-view-mode .header-ask-slot {
-    width: auto !important;
-    height: auto !important;
-    flex: 0 0 auto !important;
-}
-
-body.mobile-view-mode .mobile-cmd-trigger-btn {
-    display: inline-flex !important;
-    align-items: center;
-    justify-content: center;
-    padding: 4px 8px !important;
-    font-size: var(--font-2xs) !important;
-    font-weight: bold !important;
-    border-color: var(--border-bright) !important;
-    background: var(--bg-sec) !important;
-}
-
-body.mobile-view-mode .ask-bar-container:not(.expanded) {
-    display: none !important;
-}
-
-/* Quando premi [⌘ CMD] su Mobile, la barra compare ancorata in cima allo schermo sopra l'overlay */
-body.mobile-view-mode .ask-bar-container.expanded {
-    display: flex !important;
-    position: fixed !important;
-    top: 8px !important;
-    left: 50% !important;
-    width: 96vw !important;
-    max-width: 96vw !important;
-    max-height: 54dvh !important;
-    transform: translateX(-50%) !important;
-    z-index: 3400 !important;
-    pointer-events: auto !important;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.98) !important;
-}
-
-body.mobile-view-mode .ask-bar-container.expanded .ask-mobile-quick-btns {
-    display: flex !important;
-}
-
-body.mobile-view-mode .ask-mob-btn {
-    padding: 4px 7px !important;
-    font-size: var(--font-2xs) !important;
-    min-height: 28px !important;
-}
-
-body.mobile-view-mode .ask-mob-close {
-    font-size: 0.95rem !important;
-    padding: 2px 6px !important;
-    color: var(--accent-red) !important;
-}
-
-body.mobile-view-mode .terminal-suggestions-list {
-    max-height: 28dvh !important;
-    -webkit-overflow-scrolling: touch;
-}
-
-body.mobile-view-mode .suggestion-item {
-    padding: 10px 14px !important;
-}
-
-body.mobile-view-mode .ask-ai-answer {
-    max-height: 34dvh !important;
-}
-
-body.mobile-view-mode .staging-cmd-list {
-    max-height: 24dvh !important;
-}
 
 /* Impedisce a iOS Safari di zoomare tutta la pagina quando tocchi un input */
 body.mobile-view-mode input[type="text"],
@@ -1266,27 +986,17 @@ body.mobile-view-mode .diet-wrapper {
 body.mobile-view-mode #module-diet-today .diet-wrapper {
     min-width: 0 !important;
 }
-
 body.mobile-view-mode .daily-columns-wrap,
-body.mobile-view-mode .notes-browse-container,
 body.mobile-view-mode #gym-split-cards-row {
     flex-direction: column !important;
     gap: 12px !important;
 }
-
-body.mobile-view-mode .notes-masonry-col {
-    width: 100% !important;
-}
-
-body.mobile-view-mode #module-diet-today .cfg-box,
-body.mobile-view-mode #module-uni-libretto .cfg-box {
+body.mobile-view-mode #module-diet-today .cfg-box {
     padding: 6px 4px !important;
     min-width: 0 !important;
     overflow: hidden !important;
 }
-
-body.mobile-view-mode #module-diet-today .cfg-box div:last-child,
-body.mobile-view-mode #module-uni-libretto .cfg-box div:last-child {
+body.mobile-view-mode #module-diet-today .cfg-box div:last-child {
     font-size: 0.85rem !important;
 }
 

@@ -114,7 +114,7 @@ test('phone bar: the two most used, and a place changes hands only for a clear w
     ]);
     assert.deepEqual(plain(L.slots(close, '2026-12-11', SECTIONS, ['plan', 'notes'])), ['plan', 'notes'], 'a little more is not enough');
     assert.deepEqual(plain(L.slots(L.normalize(null), '2026-12-11', SECTIONS, null)), ['plan', 'notes'], 'first day: as always');
-    assert.deepEqual(plain(L.slots(L.normalize(null), '2026-12-11', { today: ['today'], study: ['math'] }, null)), ['study'], 'sections that are off leave no hole');
+    assert.deepEqual(plain(L.slots(L.normalize(null), '2026-12-11', { today: ['today'], study: ['reading'] }, null)), ['study'], 'sections that are off leave no hole');
 });
 
 test('a folded section says so once, and comes back as soon as you open it', () => {

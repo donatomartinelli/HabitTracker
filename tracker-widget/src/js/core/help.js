@@ -30,11 +30,12 @@
                 G('How it is organised', [
                     R('Sections', 'Today, Plan, Notes, Study, Money, Health: the icons of the dock at the bottom. The one you are in says its name. More has the rest: what you usually open at this time, your saved views, Settings and Help. {Alt+1}, {Alt+2}… jump to a section.'),
                     R('Tabs', 'One row for each section (Plan → Day, Week, Calendar). When a tab has more than one view, the menu next to the row holds them.'),
-                    R('Arrange', 'On the computer, every page is made of pieces you can move. {E} or the button at the top right: take a piece anywhere and move it, the others make room. The dock turns into Add, Undo, Reset and Done; drop a piece on it to take it off the page. {Esc} ends. The phone and the tablet in the dock open theirs.'),
+                    R('Arrange', 'On the computer, every page is made of pieces you can move. {E} or the button left of Sync: take a piece anywhere and move it, the others make room. The dock turns into Add, Undo, Reset and Done; drop a piece on it to take it off the page. {Esc} ends. The phone and the tablet in the dock open theirs.'),
                     R('Tiles', 'A free board: any views side by side, saved with a name and opened from More. {Alt+0} opens it, {V} picks the views.'),
                     R('Modules', 'Switch off what you do not use (Modules in the menu, or Settings → Modules). Nothing is deleted: switched on again, it is all there.'),
                     R('It adapts to you', 'More opens with what you usually open at this time of day. A section you have not opened for three weeks moves under More: open it once and it is back in the dock. On the phone the dock keeps the three sections you use most; you can also choose them in Settings → Appearance. The order never changes; the counts stay on this device. Settings → Modules switches it off.'),
-                    R('The header', 'The cloud says how the sync stands (click: sync now), the gear opens the settings; in the desktop app also the glass window, minimise and close. The command bar sits in the middle.'),
+                    R('The header', 'The time, the pages of the section you are in, then Arrange, Sync (click: sync now) and the settings; in the desktop app also the glass window, minimise and close.'),
+                    R('The command bar', 'It is the last button of the dock: press it, or {Ctrl+K}, and it rises from there.'),
                     R('The focus strip', 'While a timer runs, a strip under the header: Resume, Skip, Full (full screen), Stop, and a progress line.')
                 ]),
                 G('Doing things', [
@@ -52,13 +53,13 @@
         },
         {
             id: 'typing', title: 'Typing',
-            intro: '{Ctrl+K} (or ⌘ at the bottom on the phone) opens the command bar. Write a sentence or an exact command: Cortex shows what it will do before doing it.',
+            intro: '{Ctrl+K}, or the last button of the dock, opens the command bar. Write a sentence or an exact command: Cortex shows what it will do before doing it.',
             groups: [
                 G('The command bar', [
                     R('Empty', 'Suggestions for right now (from the time and your day) and your recent commands.'),
                     R('While you type', 'I’ll do this (what it understood) · Commands (completions) · Found in your data · Go to.'),
                     R('Ask AI', 'Only when nothing matched and a Gemini key is set (Settings → Commands). It always asks before doing anything.'),
-                    R('{Enter}', 'Runs the highlighted line. {Tab} completes it, {↑} {↓} move; {↑} on an empty bar brings back what you typed before.'),
+                    R('{Enter}', 'Runs the highlighted line. {Tab} completes it, {↑} {↓} move. The best answer is right above the field, the others climb from there.'),
                     R('{Shift+Enter} or `;`', 'Queues commands instead of running them: check the list, then [EXECUTE] or {Enter}; [CLEAR] empties it.'),
                     R('{Esc}', 'Closes the bar (and empties the queue).'),
                     R('After a change', 'A message with [UNDO] stays for 7 seconds.')
@@ -147,7 +148,7 @@
                 ]),
                 G('The app', [
                     C('[module]', 'Opens a module by its name or key.', ['tasks', 'notes'], ['open', 'summon', 'view', 'show']),
-                    C('[module] + [module]', 'Several modules side by side in Tiles ({Shift+↑} in the bar adds the highlighted one).', ['tasks + notes']),
+                    C('[module] + [module]', 'Several modules side by side in Tiles.', ['tasks + notes']),
                     C('swap', 'Swaps the first two tiles ({S}).', ['swap']),
                     C('zero', 'Empties the tiles board.', ['zero']),
                     C('hud [on | off]', 'The HUD: the small window on top of the others ({H}, desktop app).', ['hud', 'hud off']),
@@ -196,9 +197,8 @@
                 ], 'They work with Cortex minimised or behind other windows. Settings → HUD says if another program already uses one.'),
                 G('In the command bar', [
                     R('{Enter} · {Tab}', 'Run · complete.'),
-                    R('{↑} {↓}', 'Move through the lines; on an empty bar, what you typed before.'),
+                    R('{↑} {↓}', 'Move through the lines: they climb from the field, what you ran last is among them.'),
                     R('{Shift+Enter}', 'Queue instead of running.'),
-                    R('{Shift+↑}', 'Add the highlighted module to a side-by-side view.'),
                     R('{Esc}', 'Close.')
                 ]),
                 G('In the HUD', [
@@ -314,33 +314,53 @@
         },
         {
             id: 'notes', title: 'Notes',
-            intro: 'Folders of notes, quick capture, and a map of how they connect.',
+            intro: 'A web of pages: each note links to others, and Cortex shows you what is connected.',
             groups: [
                 G('Notes', [
-                    R('Folders', 'Nested folders: ⚙ Manage folders adds, renames and orders them.'),
-                    R('Quick note', '{N}, or {Alt+N} from anywhere.'),
-                    R('Write', '{Enter} saves, {Shift+Enter} goes to a new line. #tags and [[links]] connect notes.'),
-                    R('Browse', 'The folder tree and the notes as cards; select some for ✦ Summary or ✦ Actions (with a Gemini key).'),
-                    R('Graph', 'Your notes as a map, joined by their tags and links.'),
-                    R('Markdown', 'Export every folder as a .zip; import .md / .txt files or a Notion export (Markdown & CSV): ⚙ Manage folders.'),
+                    R('Where you left it', 'The notes open on the last one you were in, on each device.'),
+                    R('Find or start', 'The field above the list looks in every note: words, #tags, folders. No note with that title? {Enter} starts it.'),
+                    R('Folders and tags', 'On the left; on a narrow screen press the name above the list. Drag a note onto a folder to move it.'),
+                    R('Today’s page', 'A note for the day, with what was on and what you wrote.'),
+                    R('Loose notes', 'The ones with no link and no tag. “Sort out” proposes a folder, tags and links, to accept one by one.'),
+                    R('Several at once', '{Ctrl} and a click, or the tick above the list: move, merge, delete.')
+                ]),
+                G('Write', [
+                    R('New note', '{N} on this page. Anywhere else {N} or {Alt+N} opens a quick sheet.'),
+                    R('Change it', 'Click the text where you want to write (on the phone: the pencil, or two taps). It saves by itself; {Esc} or Done goes back to reading.'),
+                    R('Links', '[[Title]] links to a note and suggests the ones you have; a title that does not exist yet becomes a note when you press it. [[Title|other words]] shows other words, ![[Title]] puts the note inside.'),
+                    R('Tags and days', '#word makes a tag, @2027-01-15 opens that day.'),
+                    R('Formulas', 'Between $ signs, $$ for one on its own line.'),
+                    R('Markdown', 'Headings #, lists -, boxes - [ ], quotes >, boxes with a title > [!note], tables, code. {Ctrl+B} bold, {Ctrl+I} italic, {Tab} moves a line of a list inside.'),
+                    R('New title', 'Change a title and every link to it follows.')
+                ]),
+                G('What is connected', [
+                    R('Linked from', 'Beside each note: who links to it, and the words around.'),
+                    R('Could be links', 'A title written without the brackets, here or in another note: one press makes the link.'),
+                    R('Similar', 'Notes about the same things, worked out on your device.'),
+                    R('Course', 'In the notes of a course: the next date and the hours studied.'),
+                    R('Graph', 'All the notes and their links. Drag, zoom, press one to read what it is.')
+                ]),
+                G('With Gemini', [
+                    R('Ask', 'A question to your notes: the ones about it are found on the device, and only those go to Gemini. The numbers in the answer open the note.'),
+                    R('The wand', 'On a note: tidy up, summarise, explain simply, questions to test yourself (also for Anki), things to do. Nothing changes before you say so.'),
+                    R('The key', 'Free and yours, in Settings. Without it everything else here works.')
+                ]),
+                G('In and out', [
+                    R('Markdown files', 'Export every folder as a .zip; import .md and .txt files, Notion or Obsidian: “Import and export”, under the folders.'),
                     R('From the bar', '', ['note Ideas: a better timer', 'Ideas: a better timer'])
                 ])
             ]
         },
         {
             id: 'study', title: 'Study',
-            intro: 'University, Math and Reading.',
+            intro: 'University and Reading.',
             groups: [
                 G('University', [
-                    R('Roadmap', 'The courses left and their study phases (theory with Anki, then proofs with Anki).'),
-                    R('Lectures', 'Your lecture timetable, on the planner and in Tasks.'),
-                    R('Appeals and taxes', 'Exam dates with a countdown, and university fees as red deadlines.', ['appello Analisi 2027-01-15 09:00', 'tassa 156 2026-12-20 Seconda rata']),
-                    R('Libretto', 'Grades, averages (weighted, base 110) and progress to 180 CFU.', ['esame Analisi 1 28 9', 'uni info']),
+                    R('Courses', 'What is left: days to the exam, hours studied and the study plan of each one. The note button opens what you wrote on it.'),
+                    R('Lectures', 'The week of lectures, also in the planner and in Tasks.'),
+                    R('Dates', 'Exam dates with a countdown, and university fees as red deadlines.', ['appello Analisi 2027-01-15 09:00', 'tassa 156 2026-12-20 Seconda rata']),
+                    R('Grades', 'Grades, averages (weighted, base 110) and progress to 180 CFU.', ['esame Analisi 1 28 9', 'uni info']),
                     R('Elsewhere', 'Close exams in Today → Coming up; days left and hours studied in the HUD’s Next exam card.')
-                ]),
-                G('Math', [
-                    R('Problems', 'Problem sets by course, rated Fail, Hard, Good or Easy: you move on topic by topic.'),
-                    R('Drill', 'Mental multiplication against the clock.')
                 ]),
                 G('Reading', [
                     R('Your books', 'The one you are reading (title, pages, where you start) and the ones in the queue.'),
@@ -469,7 +489,7 @@
                 G('Your data', [
                     R('Where', 'On each device and, signed in, in your account. Bank keys and the Apple password stay only on the computer.'),
                     R('Backup', 'One JSON file with everything: Settings → Data → Export, or type it. Restore replaces the data on this device.', ['export']),
-                    R('Notes', 'As Markdown in a .zip: Settings → Data, or ⚙ Manage folders in Notes.'),
+                    R('Notes', 'One Markdown file for each note, in a .zip, with links that work in Obsidian: Settings → Data, or Import and export in Notes. A zipped Obsidian vault or a Notion export comes in from there too.'),
                     R('Feedback', 'Something broken or missing: your email app opens with the message ready.', ['feedback the timer froze'])
                 ])
             ]

@@ -1040,7 +1040,6 @@ function toggleZenithMode(isActive, categoryName) {
     
     if (q === 'palestra' || q.includes('gym')) targetModKey = 'gym';
     else if (q === 'diet' || q === 'health') targetModKey = 'diet';
-    else if (q === 'math' || q.includes('trachtenberg')) targetModKey = 'math';
     else if (typeof uniData !== 'undefined' && uniData.remainingExams && uniData.remainingExams.some(e => e.name.toLowerCase() === q)) targetModKey = 'uni';
 
     // Cerca il nodo DOM con quel modulo e illuminàlo

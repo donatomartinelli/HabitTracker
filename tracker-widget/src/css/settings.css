@@ -22,7 +22,7 @@
 /* ------------------------------------------------------------------
    Content width (computer, sections mode): centred column
    ------------------------------------------------------------------ */
-:root { --content-max: 1240px; }
+:root { --content-max: 1760px; }
 :root[data-width="centered"] body:not(.mobile-view-mode):not(.tiles-mode) #app-content-wrapper.layout > * {
     max-width: var(--content-max);
     margin-left: auto;

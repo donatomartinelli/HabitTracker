@@ -40,7 +40,7 @@ const dashboardModules = {
         render: () => { if (typeof renderTasks === 'function') renderTasks(); }
     },
 
-    // 3. NOTES & SUB-MODULES (WRITE, BROWSE, GRAPH)
+    // 3. NOTES: the notes, the questions to them, the graph (and a blank sheet, for Today)
     'notes': {
         name: 'Notes',
         id: 'module-notes',
@@ -49,18 +49,25 @@ const dashboardModules = {
         render: () => { if (typeof renderNoteCategories === 'function') renderNoteCategories(); }
     },
     'notes_write': {
-        name: 'Notes: Write',
+        name: 'Notes: Quick note',
         id: 'module-notes-write',
         minW: () => 210,
         minH: () => 145,
         render: () => { if (typeof renderNotesAtomWrite === 'function') renderNotesAtomWrite(); }
     },
     'notes_browse': {
-        name: 'Notes: Browse',
+        name: 'Notes: Notes',
         id: 'module-notes-browse',
         minW: () => 240,
         minH: () => 150,
         render: () => { if (typeof renderNotesAtomBrowse === 'function') renderNotesAtomBrowse(); }
+    },
+    'notes_ask': {
+        name: 'Notes: Ask',
+        id: 'module-notes-ask',
+        minW: () => 240,
+        minH: () => 180,
+        render: () => { if (typeof renderNotesAtomAsk === 'function') renderNotesAtomAsk(); }
     },
     'notes_graph': {
         name: 'Notes: Graph',
@@ -213,7 +220,7 @@ const dashboardModules = {
         render: () => { if (typeof renderUniDashboard === 'function') renderUniDashboard(); }
     },
     'uni_roadmap': {
-        name: 'Uni: Roadmap',
+        name: 'Uni: Courses',
         id: 'module-uni-roadmap',
         minW: () => 260,
         minH: () => 170,
@@ -233,7 +240,7 @@ const dashboardModules = {
         }
     },
     'uni_appeals': {
-        name: 'Uni: Exam dates and fees',
+        name: 'Uni: Dates',
         id: 'module-uni-appeals',
         minW: () => 250,
         minH: () => 160,
@@ -243,7 +250,7 @@ const dashboardModules = {
         }
     },
     'uni_libretto': {
-        name: 'Uni: Transcript',
+        name: 'Uni: Grades',
         id: 'module-uni-libretto',
         minW: () => 250,
         minH: () => 160,
@@ -260,32 +267,21 @@ const dashboardModules = {
         minH: () => 200,
         render: () => { if (typeof renderReadingModule === 'function') renderReadingModule(); }
     },
-    // 11. MATH-HUB & SUB-MODULES
-    'math': {
-        name: 'Math',
-        id: 'module-math',
-        minW: () => 280,
-        minH: () => 220,
-        render: () => { if (typeof renderMathModule === 'function') renderMathModule(); }
-    },
 };
 
-// Aggiungi 'math' in queste due liste
-const PRIMARY_MODULE_KEYS = ['calendar', 'tasks', 'notes', 'planner', 'plan', 'diet', 'gym', 'money', 'uni', 'math', 'reading'];
-const ALL_MODULE_KEYS = Object.keys(dashboardModules); // Se math è in dashboardModules, viene pescato da qui.
+const PRIMARY_MODULE_KEYS = ['calendar', 'tasks', 'notes', 'planner', 'plan', 'diet', 'gym', 'money', 'uni', 'reading'];
+const ALL_MODULE_KEYS = Object.keys(dashboardModules);
 
-// Assicurati che math sia nel dizionario dei sotto-moduli
 const MACRO_SUBMODULES_MAP = {
     'calendar': ['cal_grid', 'cal_agenda'],
     'tasks':    ['tasks'],
-    'notes':    ['notes_write', 'notes_browse', 'notes_graph'],
+    'notes':    ['notes_browse', 'notes_ask', 'notes_graph', 'notes_write'],
     'planner':  ['planner'],
     'plan':     ['plan'],
     'diet':     ['diet_today', 'diet_week'],
     'gym':      ['gym_today', 'gym_split'],
     'money':    ['m_summary', 'm_tx', 'm_analytics', 'm_vaults', 'm_chart', 'm_bills', 'm_incubator'],
     'uni':      ['uni_roadmap', 'uni_lectures', 'uni_appeals', 'uni_libretto'],
-    'math':     ['math'],
     'reading':  ['reading']
 };
 
@@ -313,6 +309,25 @@ function saveMacroDefaultTrees() {
     }
 }
 
+// A tablet held upright: panes go one above the other instead of side by side
+const isTallScreen = () => window.innerHeight > window.innerWidth;
+
+// Calendar, university and notes were laid out again in December 2026: an arrangement made for the old
+// ones would hide it, so once, on every device, they start from the new one
+function startFromNewLayouts() {
+    if (window.CortexGuest || cortexStore.getItem('cortex_layout_round') === '2026-12') return;
+    cortexStore.setItem('cortex_layout_round', '2026-12');
+    let any = false;
+    ['calendar', 'uni', 'notes'].forEach(k => {
+        delete navState.lastSub[k];
+        [k, `tablet/${k}`].forEach(key => { if (macroDefaultTrees[key]) { delete macroDefaultTrees[key]; any = true; } });
+    });
+    saveNavState();
+    if (!any) return;
+    saveMacroDefaultTrees();
+    if (typeof markLocalChangeForCloud === 'function') markLocalChangeForCloud();
+}
+
 // Restituisce l'albero di default per qualsiasi Macro-Modulo (con fallback automatico finché non unisci le Branch 2-4)
 function getMacroDefaultSubtree(macroKey) {
     if (macroKey === 'today') return makePaneNode('today');     // Overview is a board of cards, not panes
@@ -329,14 +344,14 @@ function getMacroDefaultSubtree(macroKey) {
     }
     if (macroKey === 'calendar') {
         if (typeof renderCalendarAtomGrid === 'function') {
-            // Month grid on the left, the selected day's agenda on the right
-            return makeSplitNode('row', 0.6, makePaneNode('cal_grid'), makePaneNode('cal_agenda'));
+            // The month, with the day you pick beside it; under it on a screen taller than wide
+            return makeSplitNode(...(isTallScreen() ? ['col', 0.6] : ['row', 0.74]), makePaneNode('cal_grid'), makePaneNode('cal_agenda'));
         }
         return makePaneNode('calendar');
     }
     if (macroKey === 'diet') {
         if (typeof renderDietAtomToday === 'function') {
-            return makePaneNode('diet_today');
+            return makeSplitNode('col', 0.54, makePaneNode('diet_today'), makePaneNode('diet_week'));
         }
         return makePaneNode('diet');
     }
@@ -348,13 +363,17 @@ function getMacroDefaultSubtree(macroKey) {
     }
     if (macroKey === 'uni') {
         if (typeof renderUniAtomRoadmap === 'function') {
-            return makePaneNode('uni_roadmap');
+            // All of it at once: the courses on the left, the week, the dates and the grades on the right
+            const below = makeSplitNode('row', 0.5, makePaneNode('uni_appeals'), makePaneNode('uni_libretto'));
+            return isTallScreen()
+                ? makeSplitNode('col', 0.4, makePaneNode('uni_roadmap'), makeSplitNode('col', 0.46, makePaneNode('uni_lectures'), below))
+                : makeSplitNode('row', 0.5, makePaneNode('uni_roadmap'), makeSplitNode('col', 0.44, makePaneNode('uni_lectures'), below));
         }
         return makePaneNode('uni');
     }
     if (macroKey === 'notes') {
         if (typeof renderNotesAtomBrowse === 'function') {
-            return makeSplitNode('row', 0.38, makePaneNode('notes_write'), makePaneNode('notes_browse'));
+            return makePaneNode('notes_browse');
         }
         return makePaneNode('notes');
     }
@@ -673,6 +692,7 @@ function buildTilingDomNode(node, paneCounter, totalPanes) {
         const r = Math.max(0.125, Math.min(0.875, parseFloat(node.ratio) || 0.5));
         childEl0.style.flex = `${r} 1 0%`;
         childEl1.style.flex = `${1 - r} 1 0%`;
+        if (node.dir === 'col') childEl0.classList.add('is-high');      // not at the bottom: the dock does not cover it
 
         const resizer = document.createElement('div');
         resizer.className = (node.dir || 'row') === 'row' ? 'resizer-vertical' : 'resizer-horizontal';
@@ -972,15 +992,14 @@ function resolveModuleKeyFromText(rawText) {
         'write': 'notes_write',
         'notes browse': 'notes_browse',
         'browse': 'notes_browse',
+        'notes ask': 'notes_ask',
+        'ask notes': 'notes_ask',
         'notes graph': 'notes_graph',
         'graph': 'notes_graph',
         'reading': 'reading',
         'books': 'reading',
         'libri': 'reading',
-        'lettura': 'reading',
-        'math': 'math', // <-- Aggiungi
-        'drill': 'math', // <-- Aggiungi
-        'problems': 'math' // <-- Aggiungi
+        'lettura': 'reading'
     };
     if (aliasesMap[q]) return aliasesMap[q];
 

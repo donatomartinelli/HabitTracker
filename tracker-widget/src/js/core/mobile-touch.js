@@ -105,6 +105,7 @@ function mountMobileSingleModule(modKey, keepPresetStrip = false) {
         layoutTree = makePaneNode(activeMobileModKey);
         if (typeof renderQuadrantLayout === 'function') renderQuadrantLayout();
     }
+    if (activeMobileModKey !== 'notes_browse' && window.CortexNotesUi) CortexNotesUi.away();
     syncMobileModeUI();
     setTimeout(enhanceMobileInputsErgonomics, 40);
 }
@@ -115,7 +116,7 @@ function getCurrentMobileCycleList() {
     }
     const parentMacro = findParentMacroForSubmodule(activeMobileModKey);
     const subList = (typeof MACRO_SUBMODULES_MAP !== 'undefined' && MACRO_SUBMODULES_MAP[parentMacro])
-        ? MACRO_SUBMODULES_MAP[parentMacro]
+        ? MACRO_SUBMODULES_MAP[parentMacro].filter(k => typeof CARD_ONLY_VIEWS === 'undefined' || !CARD_ONLY_VIEWS.includes(k))
         : [];
     return { list: subList, isPreset: false };
 }
@@ -140,7 +141,8 @@ function syncMobileModeUI() {
 
     // The row with the date: only where what you see is of one day (or one month)
     const tab = typeof navState !== 'undefined' && navState.mode === 'section' && navState.lastTab ? navState.lastTab[navState.section] : null;
-    const dated = !tab || (['tasks', 'plan', 'planner', 'calendar'].includes(tab)) || ['gym', 'gym-today', 'diet', 'diet-today'].includes(activeMobileModKey);
+    // (the calendar has its own month and day)
+    const dated = !tab || (['tasks', 'plan', 'planner'].includes(tab)) || activeMobileModKey === 'cal_agenda' || ['gym', 'gym-today', 'diet', 'diet-today'].includes(activeMobileModKey);
     topStrip.style.display = dated ? 'flex' : 'none';
 
     updateMobileUndoRedoButtonsUI();
@@ -277,19 +279,6 @@ function initMobileTouchGesturesBridge() {
         }
     });
 
-    // Fix tap su suggerimenti della barra comando (.suggestion-item)
-    const sugBox = document.getElementById('terminal-suggestions');
-    if (sugBox) {
-        sugBox.addEventListener('touchend', (e) => {
-            const item = e.target.closest('.suggestion-item');
-            if (item && typeof item.onclick === 'function') {
-                e.preventDefault();
-                e.stopPropagation();
-                item.onclick(e);
-            }
-        }, { passive: false });
-    }
-
     document.addEventListener('touchstart', (e) => {
         if (!e.touches || e.touches.length !== 1) return;
         const touch = e.touches[0];
@@ -299,23 +288,7 @@ function initMobileTouchGesturesBridge() {
 
         const isPlanEditActive = typeof currentDayPlanMode !== 'undefined' && currentDayPlanMode === 'edit';
 
-        // 1. Canvas Grafo Note: trascinamento immediato
-        const graphCanvas = target.closest('.notes-graph-canvas');
-        if (graphCanvas) {
-            activeTouchDragTarget = graphCanvas;
-            const downEv = new MouseEvent('mousedown', {
-                bubbles: true,
-                cancelable: true,
-                view: window,
-                clientX: touch.clientX,
-                clientY: touch.clientY,
-                button: 0
-            });
-            graphCanvas.dispatchEvent(downEv);
-            return;
-        }
-
-        // 2. Blocchi e Maniglie sulla Timeline del Day Planner:
+        // Blocchi e Maniglie sulla Timeline del Day Planner:
         // Attivi SOLO in modalità EDIT e SOLO dopo un Long-Press di 320ms (così lo scroll col pollice non sposta MAI i blocchi per errore!)
         if (isPlanEditActive && !target.closest('button, input, select, textarea')) {
             const resizeHandle = target.closest('.plan-block-resize-handle');
@@ -349,8 +322,7 @@ function initMobileTouchGesturesBridge() {
 
         if (activeTouchDragTarget) {
             const isPlannerDragging = typeof planTimelineDragState !== 'undefined' && planTimelineDragState && planTimelineDragState.isDragging;
-            const isGraphCanvas = activeTouchDragTarget.classList.contains('notes-graph-canvas');
-            if (isPlannerDragging || isGraphCanvas) {
+            if (isPlannerDragging) {
                 e.preventDefault();
             }
             const moveEv = new MouseEvent('mousemove', {
@@ -384,7 +356,7 @@ function initMobileTouchGesturesBridge() {
         }
 
         // Swipe Orizzontale Rapido per cambiare Sotto-Modulo col pollice
-        if (isMobileViewMode && touch && e.target && !e.target.closest('input, textarea, select, .notes-graph-canvas, .diet-wrapper, #planner-scroll, #m-chart-box')) {
+        if (isMobileViewMode && touch && e.target && !e.target.closest('input, textarea, select, .ng, .nb-page, .diet-wrapper, #planner-scroll, #m-chart-box')) {
             const dx = touch.clientX - touchStartPos.x;
             const dy = touch.clientY - touchStartPos.y;
             const dt = Date.now() - touchStartPos.time;

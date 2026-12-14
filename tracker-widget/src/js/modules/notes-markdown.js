@@ -1,8 +1,9 @@
 // ============================================================================
 // NOTES ⇄ MARKDOWN
-// Export: a .zip with one Markdown file per folder (Notion, Obsidian, Bear,
-// Apple Notes and Google Docs all read it). Import: .md / .txt files or a .zip
-// (including Notion's "Markdown & CSV" export). Everything runs on the device.
+// Export: a .zip with one Markdown file per note, in its folders: open it in
+// Obsidian and the links work. Import: .md / .txt files or a .zip (a vault of
+// Obsidian, Notion's "Markdown & CSV" export, a .zip of Cortex). Everything runs
+// on the device. What a file becomes is worked out in js/core/notes-store.js.
 // ============================================================================
 
 (function () {
@@ -28,10 +29,10 @@
         const chunks = [];
         const central = [];
         let offset = 0;
-        const now = new Date();
-        const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
-        const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
         for (const f of files) {
+            const day = f.when ? new Date(f.when.replace(' ', 'T')) : null, now = day && day.getFullYear() >= 1980 ? day : new Date();
+            const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+            const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
             const name = enc.encode(f.path);
             const data = enc.encode(f.text);
             const crc = crc32(data);
@@ -95,6 +96,8 @@
         for (let n = 0; n < count; n++) {
             if (view.getUint32(p, true) !== 0x02014b50) break;
             const method = view.getUint16(p + 10, true);
+            const t = view.getUint16(p + 12, true), d = view.getUint16(p + 14, true), two = (n) => String(n).padStart(2, '0');
+            const when = (d >> 5) & 15 && d & 31 && d >> 9 ? `${1980 + (d >> 9)}-${two((d >> 5) & 15)}-${two(d & 31)} ${two(t >> 11)}:${two((t >> 5) & 63)}` : '';
             const compSize = view.getUint32(p + 20, true);
             const nameLen = view.getUint16(p + 28, true);
             const extraLen = view.getUint16(p + 30, true);
@@ -111,32 +114,20 @@
             if (method === 0) data = raw;
             else if (method === 8) data = await inflateRaw(raw);
             else continue;
-            out.push({ name, data });
+            out.push({ name, data, when });
         }
         return out;
     }
 
     // ---------- Cortex notes ⇄ Markdown ----------
-    const SAFE = s => String(s).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim() || 'Untitled';
-
-    function folderToMarkdown(folder) {
-        const cards = parseCategoryIntoCards(notesContent[folder] || '');
-        const title = folder.split(' / ').pop();
-        const parts = cards.map(c => (c.isHeadered && c.headerLabel ? `## ${c.headerLabel}\n\n${c.body}` : c.body).trim()).filter(Boolean);
-        return `# ${title}\n\n${parts.join('\n\n---\n\n')}\n`;
-    }
-
     function exportNotesMarkdown() {
         if (typeof syncNotesCategoriesState === 'function') syncNotesCategoriesState();
-        const folders = [...new Set([...(noteCategories || []), ...Object.keys(notesContent || {})])]
-            .filter(f => String(notesContent[f] || '').trim());
-        if (!folders.length) {
-            if (typeof showToast === 'function') showToast('[NOTES] Nothing to export yet.');
+        const files = CortexNotes.toFiles(notesContent || {});
+        if (!files.length) {
+            if (typeof showToast === 'function') showToast('Nothing to export yet');
             return;
         }
-        const files = folders.map(f => ({ path: 'Cortex notes/' + f.split(' / ').map(SAFE).join('/') + '.md', text: folderToMarkdown(f) }));
-        const blob = buildZip(files);
-        const url = URL.createObjectURL(blob);
+        const url = URL.createObjectURL(buildZip(files));
         const a = document.createElement('a');
         a.href = url;
         a.download = `cortex_notes_${formatDate(new Date())}.zip`;
@@ -144,10 +135,11 @@
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
-        if (typeof showToast === 'function') showToast(`[NOTES] Exported ${folders.length} folder${folders.length === 1 ? '' : 's'} as Markdown.`);
+        if (typeof showToast === 'function') showToast(`Exported ${files.length} note${files.length === 1 ? '' : 's'} as Markdown`);
     }
 
-    // Notion appends a 32-char id to every page name: "Ideas 1a2b…" → "Ideas"
+    // ---------- a .zip made by Cortex before December 2026: one file per folder, its notes divided by --- ----------
+    const SAFE = s => String(s).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim() || 'Untitled';
     const cleanName = s => SAFE(s.replace(/\.(md|markdown|txt)$/i, '').replace(/\s+[0-9a-f]{32}$/i, ''));
 
     function markdownToCards(text, fallbackTitle) {
@@ -199,39 +191,39 @@ ${(c.body || '').trim()}`;
                         } else entries.push(e);
                     }
                 } else {
-                    entries.push({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) });
+                    const d = new Date(f.lastModified || Date.now());
+                    entries.push({ name: f.name, data: new Uint8Array(await f.arrayBuffer()), when: `${formatDate(d)} ${d.toTimeString().slice(0, 5)}` });
                 }
             }
         } catch (err) {
-            if (typeof showToast === 'function') showToast(`[NOTES] Import failed: ${err.message || err}`);
+            if (typeof showToast === 'function') showToast(`Import failed: ${err.message || err}`);
             return;
         }
-        entries = entries.filter(e => /\.(md|markdown|txt)$/i.test(e.name));
+        // (not what Obsidian and macOS keep for themselves: .obsidian, .trash, __MACOSX)
+        entries = entries.filter(e => /\.(md|markdown|txt)$/i.test(e.name) && !/(^|\/)(\.|__MACOSX)/.test(e.name));
         if (!entries.length) {
-            if (typeof showToast === 'function') showToast('[NOTES] No Markdown or text files found.');
+            if (typeof showToast === 'function') showToast('No Markdown or text files there');
             return;
         }
         let total = 0;
-        const touched = new Set();
+        const touched = new Set(), items = [];
         for (const e of entries) {
-            // Notion wraps everything in an "Export-<id>" folder: drop it
-            const segs = e.name.split('/').filter(Boolean).filter((x, i) => !(i === 0 && /^Export-[0-9a-f-]+$/i.test(x)));
-            const fileTitle = cleanName(segs.pop());
-            // Cortex's own export: "Cortex notes/<folder>/<sub>.md" → back to that folder
-            const fromCortex = segs[0] === 'Cortex notes';
-            const dirs = (fromCortex ? segs.slice(1) : segs).map(cleanName);
-            const { cards } = markdownToCards(dec.decode(e.data), fileTitle);
-            const folder = fromCortex
-                ? [...dirs, fileTitle].join(' / ')
-                : ['Imported', ...dirs].join(' / ');
-            total += addCardsToFolder(folder, cards);
-            touched.add(folder);
+            const segs = e.name.split('/').filter(Boolean), text = dec.decode(e.data);
+            if (segs[0] === 'Cortex notes') {
+                const fileTitle = cleanName(segs.pop()), folder = [...segs.slice(1).map(cleanName), fileTitle].join(' / ');
+                total += addCardsToFolder(folder, markdownToCards(text, fileTitle).cards);
+                touched.add(folder);
+                continue;
+            }
+            items.push(CortexNotes.fromFile(e.name, text, e.when));
         }
+        total += CortexNotes.takeIn(notesContent, items);
+        items.forEach(x => { if (!notesContent[x.folder]) return; touched.add(x.folder); if (!noteCategories.includes(x.folder)) noteCategories.push(x.folder); });
         if (typeof saveData === 'function') saveData();
         if (typeof renderNoteCategories === 'function') renderNoteCategories();
         if (typeof refreshNotesView === 'function') refreshNotesView();
         if (typeof renderNotesManager === 'function') renderNotesManager();
-        if (typeof showToast === 'function') showToast(`[NOTES] Imported ${total} note${total === 1 ? '' : 's'} into ${touched.size} folder${touched.size === 1 ? '' : 's'}.`);
+        if (typeof showToast === 'function') showToast(total ? `Imported ${total} note${total === 1 ? '' : 's'} into ${touched.size} folder${touched.size === 1 ? '' : 's'}` : 'They are all here already');
     }
 
     function pickNotesToImport() {
