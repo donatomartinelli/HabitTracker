@@ -322,13 +322,6 @@
     // ------------------------------------------------------------------
     // What covers a piece while the page is loose: you hold the piece, not what is in it
     // ------------------------------------------------------------------
-    // The widget a piece can be on the desktop (js/core/widgets.js): only in the Windows app, from its window
-    function deskKey(key) {
-        const W = window.CortexWidgets;
-        if (!W || !W.available || window.CortexWidget || isPhone() || !key) return null;
-        if (mode === 'panes') { const l = C.find(layoutTree, key); return l ? W.keyFor(null, l.module) : null; }
-        return key.startsWith('mod:') ? W.keyFor(null, key.slice(4)) : W.keyFor(key, null);
-    }
     function cover(el, key, name, edges, fixed = false) {
         if (!el || el.querySelector(':scope > .arr-cover')) return;
         const c = document.createElement('div');
@@ -337,8 +330,7 @@
         c.tabIndex = 0;
         c.setAttribute('role', 'group');
         c.setAttribute('aria-label', fixed ? `${name}. Delete takes it off the page` : `${name}. Arrow keys move it, Shift and arrows size it, Delete takes it off the page`);
-        const desk = deskKey(key);
-        c.innerHTML = `<span class="arr-name">${esc(name)}</span>${desk ? `<button type="button" class="arr-desk" tabindex="-1" data-desk="${desk}" title="Put on the desktop" aria-label="Put ${esc(name)} on the desktop">${window.cxIcon ? cxIcon('computer', 14) : ''}</button>` : ''}<button type="button" class="arr-x" tabindex="-1" aria-label="Take ${esc(name)} off the page"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m2 2 8 8M10 2l-8 8"/></svg></button>${edges.map(e => `<i class="arr-edge is-${e}" data-edge="${e}"></i>`).join('')}`;
+        c.innerHTML = `<span class="arr-name">${esc(name)}</span><button type="button" class="arr-x" tabindex="-1" aria-label="Take ${esc(name)} off the page"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m2 2 8 8M10 2l-8 8"/></svg></button>${edges.map(e => `<i class="arr-edge is-${e}" data-edge="${e}"></i>`).join('')}`;
         el.appendChild(c);
     }
     function dress() {
@@ -380,9 +372,6 @@
         requestAnimationFrame(() => { if (held && held.el === el) { el.style.scale = String(scale); follow(); } });
         follow();
         drift();
-        // pulled out of the window it becomes a widget there (src-tauri/src/widgets.rs: tear)
-        const desk = deskKey(key);
-        if (desk) window.CortexWidgets.watch(desk);
     }
     function follow() {
         const h = held;
@@ -516,7 +505,7 @@
         const divider = e.target.closest('.arr-divider');
         if (divider) { e.preventDefault(); slide(e, divider); return; }
         const c = e.target.closest('.arr-cover');
-        if (!c || e.target.closest('.arr-x, .arr-desk')) return;
+        if (!c || e.target.closest('.arr-x')) return;
         const edge = e.target.closest('.arr-edge');
         if (edge) { e.preventDefault(); stretch(e, c, edge.dataset.edge); return; }
         if (c.classList.contains('is-fixed')) return;
@@ -586,9 +575,6 @@
         if (!mode || !(e.target instanceof Element)) return;
         const x = e.target.closest('.arr-x');
         if (x) { takeOff(x.parentElement.dataset.arr); return; }
-        // a copy on the desktop: the piece stays here too
-        const d = e.target.closest('.arr-desk');
-        if (d) { window.CortexWidgets.put(d.dataset.desk).catch(() => {}); return; }
         if (gallery && !gallery.contains(e.target) && !tray.contains(e.target)) closeGallery();
     });
 
@@ -733,7 +719,5 @@
     }
     try { adoptOldPanes(); } catch (e) { console.error('[CORTEX] old Today panes:', e); }
 
-    window.CortexArrange = { allowed, start, stop, toggle, undo, dress, restage, nameOf, on: (what) => (what ? mode === what : Boolean(mode)),
-        // the piece in your hand went out on the desktop: it goes back to its place here
-        cancel: () => { if (held) letGo(false); } };
+    window.CortexArrange = { allowed, start, stop, toggle, undo, dress, restage, nameOf, on: (what) => (what ? mode === what : Boolean(mode)) };
 })();

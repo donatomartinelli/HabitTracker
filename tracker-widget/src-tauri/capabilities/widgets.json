@@ -1,14 +1,15 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "widgets",
-  "description": "The desktop widgets (src/widgets.rs, js/core/widgets.js): moved by hand, glass, closed from their own button",
+  "description": "The desktop (src/widgets.rs, js/core/widgets.js, js/core/desk.js): widgets, the dock and the grid of edit mode, moved and sized by hand, see-through",
   "windows": [
     "widget-*",
-    "desk-grid"
+    "desk-*"
   ],
   "permissions": [
     "core:window:default",
     "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
     "core:window:allow-set-effects",
     "core:window:allow-set-theme",
     "core:window:allow-set-focus",

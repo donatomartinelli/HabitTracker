@@ -16,6 +16,8 @@
 //   transparent / glassLevel / glassBlur → desktop app: glass window on/off (T), how much tint it keeps,
 //                         and whether Windows blurs what is behind (acrylic) or it shows sharp
 //   hudCards / hudCompact → what the desktop HUD (H) shows, in which order; compact = timer and search only
+//   deskLook            → the widgets and the dock on the Windows desktop: like Cortex (follow), or their own
+//                         glass, clearness and corners (js/core/widgets.js, Settings → Desktop)
 //
 // Three parts:
 //   LOOK_KEYS     how Cortex looks here: theme, font, cards, dock, background… The phone, the tablet and the
@@ -121,6 +123,7 @@ const PREFS_DEFAULTS = {
     glassLevel: 0.35,           // how much of the theme's tint stays when transparent (0.1 – 0.9)
     glassBlur: true,            // true = Windows acrylic blurs what is behind; false = it shows sharp through the tint
     adapt: true,                // the dock follows what you use (js/core/usage.js) — per device
+    deskLook: { follow: true, surface: 'liquid', glassClear: 0.5, corners: 'soft' },   // the desktop widgets (Windows)
     backdrop: { on: false }     // the moving background (js/modules/backdrop.js fills in the rest)
 };
 
@@ -196,6 +199,13 @@ function normalizePrefs(p) {
     oneOf('colours', ['quiet', 'full', 'mono']);
     const gc = Number(out.glassClear);
     out.glassClear = Number.isFinite(gc) ? Math.max(0, Math.min(1, Math.round(gc * 100) / 100)) : PREFS_DEFAULTS.glassClear;
+    const dl = plainObj(out.deskLook) ? out.deskLook : {};
+    out.deskLook = {
+        follow: dl.follow !== false,
+        surface: SURFACES.some(x => x.id === dl.surface) ? dl.surface : 'liquid',
+        glassClear: typeof dl.glassClear === 'number' && Number.isFinite(dl.glassClear) ? Math.max(0, Math.min(1, Math.round(dl.glassClear * 100) / 100)) : 0.5,
+        corners: ['square', 'soft', 'round'].includes(dl.corners) ? dl.corners : 'soft'
+    };
     out.dock = splitHealth(out.dock);
     if (out.startScreen === 'health') out.startScreen = 'gym';
     out.hidden = plainHidden(out.hidden);
@@ -385,11 +395,14 @@ function applyPrefs(opts = {}) {
     if (!window.CortexGuest) { try { localStorage.setItem('cortex_font', font); } catch (e) { /* index.html reads it before the first paint */ } }
     root.dataset.width = getPref('width');
     root.dataset.density = getPref('density');
-    root.dataset.surface = getPref('surface');
-    root.toggleAttribute('data-frost', getPref('surface') === 'frosted');
-    root.dataset.corners = getPref('corners');
+    // a widget or the dock on the desktop may have a look of its own (Settings → Desktop)
+    const desk = window.CortexWidget && getPref('deskLook');
+    const own = (key) => (desk && desk.follow === false ? desk[key] : getPref(key));
+    root.dataset.surface = own('surface');
+    root.toggleAttribute('data-frost', own('surface') === 'frosted');
+    root.dataset.corners = own('corners');
     root.dataset.colours = getPref('colours');
-    root.style.setProperty('--clear', String(getPref('glassClear')));
+    root.style.setProperty('--clear', String(own('glassClear')));
     if (window.CortexGlass) CortexGlass.refresh();
     applyDayHours();
     if (opts.rerender) {

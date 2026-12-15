@@ -1,27 +1,29 @@
-// DESKTOP WIDGETS (js/core/widgets.js, Settings → Desktop): Cortex on the desktop. Any view of the app
-// (a module, or a card of Today) can go out of the window and live on the desktop, in a window of its
-// own that stays below the other windows and out of the taskbar. Its page is a satellite of the main
-// window: same data, and what you change there goes back to it; the main window saves and syncs.
+// THE DESKTOP (js/core/widgets.js, js/core/desk.js, Settings → Desktop): Cortex as the desktop of Windows.
 //
-// Where each widget is, is remembered per screen. A widget lives on one screen (its home): if that
-// screen is unplugged it waits on the main one, and goes back when the screen comes back.
+// Widgets: a view of the app in a window of its own, a cell like a module of Cortex, under your windows
+// and out of the taskbar. Its page is a satellite of the main window: same data, and what you change there
+// goes back to it; the main window saves and syncs.
+//
+// The dock: the sections of Cortex and "Edit the desktop", on the primary screen (you choose it), against
+// the edge you choose (never the one with the taskbar). It sits under your windows like the widgets; push
+// the pointer against its edge and it comes up in front of them, until the pointer leaves it.
+//
+// Situations: the screens connected now are a situation ("2 screens", "One screen": rename them as you
+// like). Each one keeps its widgets, its primary screen and its dock; when the screens change Cortex
+// knows the situation and puts everything back. One never seen before starts with a copy of what was
+// on the primary screen of the last one.
 //
 //   widgets.json, in Cortex's own folder:
-//     { "<key>": { "on", "home": "<screen>", "at": { "<screen>": { "x", "y", "w", "h" } },
-//                  "name", "size": [w, h] (it opens with), "folded": [w, h] (only its capsule), "when" } }
-//   x, y from the top left of the screen's work area (the screen without the taskbar); all in page
-//   pixels, so a widget keeps its size on a screen with another scale.
+//     { "last": "<situation>",
+//       "situations": { "<the screens' ids, joined by +>": { "name", "primary": "<screen>", "dock": "left|right|top|bottom",
+//           "widgets": { "<key>": { "screen", "x", "y", "w", "h", "compact" } } } } }
+//   x, y from the top left of the screen's work area (the screen without the taskbar), in page pixels:
+//   a widget keeps its size on a screen with another scale.
 //
-// Arranging a screen (desk_edit): a grid comes up over that screen (desk.html), its widgets come in
-// front of it and snap to the grid while you move or size them; Done and the grid goes. At other times
-// a widget moves by its capsule, free. While it moves it is in front of everything; let go of it over
-// the Cortex window and it goes back into the app (it closes: the app has it already).
-// Alt+Shift+D (desk_peek) brings all of them in front of your windows until you click elsewhere.
-// A widget can be shown only while you focus, or only when you don't (widgets_studying).
-//
-// Only a move made with the mouse is remembered (the left button is down, the pointer on the widget):
-// when Windows moves the windows of a screen that was unplugged, or Cortex puts one back, the place
-// it remembers stays.
+// Edit mode (desk_edit: the dock, Alt+Shift+E, the icon by the clock): a grid comes up over every screen
+// (desk.html) and the widgets and the dock come in front of it. A widget moves and sizes on the grid,
+// "−" takes it away, + opens the gallery, ✓ ends it. The dock dragged to another edge goes there; to
+// another screen, and that screen is the primary one.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -32,57 +34,69 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
-pub const GRID: f64 = 24.0; // the grid widgets snap to while you arrange a screen (page pixels)
-const OVERLAY: &str = "desk-grid";
+pub const GRID: f64 = 24.0; // the grid widgets snap to in edit mode (page pixels)
+const DOCK: &str = "desk-dock";
+const OVERLAY: &str = "desk-grid-";
+const EDGES: [&str; 4] = ["left", "right", "top", "bottom"];
+const MIN: (f64, f64) = (144.0, 96.0); // the smallest a widget can be
 
-#[derive(Serialize, Deserialize, Clone, Copy, Default, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
 pub struct Spot {
+    #[serde(default)]
+    screen: String,
     x: f64,
     y: f64,
     w: f64,
     h: f64,
+    #[serde(default)]
+    compact: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug)]
-struct Widget {
+struct Situation {
     #[serde(default)]
-    on: bool,
-    #[serde(default)]
-    home: String,
-    #[serde(default)]
-    at: BTreeMap<String, Spot>,
-    #[serde(default, skip_serializing_if = "String::is_empty")]
     name: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    size: Option<[f64; 2]>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    folded: Option<[f64; 2]>,
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    when: String,
+    #[serde(default)]
+    primary: String,
+    #[serde(default)]
+    dock: String,
+    #[serde(default)]
+    widgets: BTreeMap<String, Spot>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Default, Debug)]
+struct Saved {
+    #[serde(default)]
+    last: String,
+    #[serde(default)]
+    situations: BTreeMap<String, Situation>,
 }
 
 #[derive(Default)]
 pub struct Widgets {
-    saved: Mutex<BTreeMap<String, Widget>>,
+    saved: Mutex<Saved>,
     dirty: AtomicBool,
     pub quitting: AtomicBool,
-    editing: Mutex<Option<String>>, // the screen being arranged
-    peeking: AtomicBool,            // all in front of your windows
-    studying: AtomicBool,           // a focus session is on
-    list: Mutex<Vec<Screen>>,       // the screens, for the snapping while a widget moves
+    editing: AtomicBool,
+    list: Mutex<Vec<Screen>>,                    // the screens now, for the snapping while a window moves
+    pages: Mutex<BTreeMap<String, bool>>,        // the widget windows up, and whether each one is compact
+    dock_size: Mutex<Option<(f64, f64)>>,        // the dock: its length along the edge, its thickness (page pixels)
+    dock_at: Mutex<Option<(Screen, String)>>,    // its screen and edge
+    dock_up: AtomicBool,                         // pushed up in front of your windows
 }
 
-// A screen: its work area in real pixels, and its scale (1.5 = 150%)
-#[derive(Serialize, Clone, Debug)]
+// A screen: its work area in real pixels, its scale (1.5 = 150%), and the edge the taskbar is on ("" if none)
+#[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Screen {
     id: String,
     name: String,
-    primary: bool,
+    main: bool, // Windows' main screen
     x: i32,
     y: i32,
     w: u32,
     h: u32,
     scale: f64,
+    bar: String,
 }
 
 impl Screen {
@@ -100,6 +114,7 @@ impl Screen {
 // A key is what the page is told it is: letters, digits and _, nothing else gets into the window
 fn valid(key: &str) -> Result<(), String> {
     let ok = (2..=24).contains(&key.len())
+        && key != "dock"
         && key.starts_with(|c: char| c.is_ascii_lowercase())
         && key.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
     if ok {
@@ -113,16 +128,6 @@ fn label(key: &str) -> String {
     format!("widget-{key}")
 }
 
-// The size it opens with: its own, or the one the first three widgets had
-fn first_size(key: &str, w: &Widget) -> [f64; 2] {
-    w.size.unwrap_or(match key {
-        "day" => [400.0, 680.0],
-        "timer" => [340.0, 150.0],
-        "today" => [360.0, 540.0],
-        _ => [360.0, 480.0],
-    })
-}
-
 fn file(app: &AppHandle) -> Option<PathBuf> {
     let d = app.path().app_config_dir().ok()?;
     let _ = fs::create_dir_all(&d);
@@ -130,24 +135,39 @@ fn file(app: &AppHandle) -> Option<PathBuf> {
 }
 
 pub fn screens(app: &AppHandle) -> Vec<Screen> {
-    let primary = app.primary_monitor().ok().flatten().map(|m| *m.position());
+    let main = app.primary_monitor().ok().flatten().map(|m| *m.position());
     let mut list: Vec<Screen> = app
         .available_monitors()
         .unwrap_or_default()
         .iter()
         .map(|m| {
             let a = m.work_area();
+            let (p, s) = (*m.position(), *m.size());
+            // the taskbar takes a strip of the screen off its work area
+            let bar = if a.position.y > p.y {
+                "top"
+            } else if a.position.x > p.x {
+                "left"
+            } else if a.position.x + (a.size.width as i32) < p.x + s.width as i32 {
+                "right"
+            } else if a.position.y + (a.size.height as i32) < p.y + s.height as i32 {
+                "bottom"
+            } else {
+                // a taskbar that hides itself leaves the work area whole: Windows still knows its edge
+                hidden_bar(p.x, p.y, p.x + s.width as i32, p.y + s.height as i32)
+            };
             // the name Windows gives the screen and its size: the same screen plugged in again is the same one
             let name = m.name().cloned().unwrap_or_else(|| "screen".into());
             Screen {
-                id: format!("{} {}x{}", name.trim_start_matches(r"\\.\"), m.size().width, m.size().height),
+                id: format!("{} {}x{}", name.trim_start_matches(r"\\.\"), s.width, s.height),
                 name: String::new(),
-                primary: Some(*m.position()) == primary,
+                main: Some(p) == main,
                 x: a.position.x,
                 y: a.position.y,
                 w: a.size.width,
                 h: a.size.height,
                 scale: if m.scale_factor() > 0.0 { m.scale_factor() } else { 1.0 },
+                bar: bar.into(),
             }
         })
         .collect();
@@ -155,12 +175,30 @@ pub fn screens(app: &AppHandle) -> Vec<Screen> {
     list
 }
 
-// "Main screen", then "Screen 2", "Screen 3" from left to right (as Settings → Desktop draws them)
+#[cfg(windows)]
+fn hidden_bar(l: i32, t: i32, r: i32, b: i32) -> &'static str {
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::UI::Shell::{SHAppBarMessage, ABM_GETAUTOHIDEBAREX, APPBARDATA};
+    for (edge, name) in [(3u32, "bottom"), (1, "top"), (0, "left"), (2, "right")] {
+        let mut d = APPBARDATA { cbSize: std::mem::size_of::<APPBARDATA>() as u32, uEdge: edge, rc: RECT { left: l, top: t, right: r, bottom: b }, ..Default::default() };
+        if unsafe { SHAppBarMessage(ABM_GETAUTOHIDEBAREX, &mut d) } != 0 {
+            return name;
+        }
+    }
+    ""
+}
+#[cfg(not(windows))]
+fn hidden_bar(_: i32, _: i32, _: i32, _: i32) -> &'static str {
+    ""
+}
+
+// "Screen 1", "Screen 2"… from left to right (as the grid of edit mode and Settings → Desktop say them)
 fn name_screens(list: &mut [Screen]) {
     let mut order: Vec<usize> = (0..list.len()).collect();
-    order.sort_by_key(|&i| (!list[i].primary, list[i].x, list[i].y));
+    order.sort_by_key(|&i| (list[i].x, list[i].y));
+    let one = list.len() == 1;
     for (n, &i) in order.iter().enumerate() {
-        list[i].name = if list[i].primary { "Main screen".into() } else { format!("Screen {}", n + 1) };
+        list[i].name = if one { "This screen".into() } else { format!("Screen {}", n + 1) };
     }
 }
 
@@ -173,6 +211,48 @@ fn screen_at(list: &[Screen], x: i32, y: i32) -> Option<&Screen> {
     list.iter().find(|s| s.has(x, y)).or_else(|| list.iter().min_by_key(near))
 }
 
+// The situation: which screens are connected, whatever their order
+fn situation_key(list: &[Screen]) -> String {
+    let mut ids: Vec<&str> = list.iter().map(|s| s.id.as_str()).collect();
+    ids.sort_unstable();
+    ids.join(" + ")
+}
+
+fn first_name(n: usize) -> String {
+    if n == 1 { "One screen".into() } else { format!("{n} screens") }
+}
+
+// The primary screen of a situation: the one you chose, or (unplugged) Windows' main one
+fn primary_of(sit: &Situation, list: &[Screen]) -> Option<Screen> {
+    list.iter().find(|s| s.id == sit.primary).or_else(|| list.iter().find(|s| s.main)).or(list.first()).cloned()
+}
+
+// The edge of the dock: the one you chose, never the taskbar's
+fn edge_of(sit: &Situation, s: &Screen) -> &'static str {
+    let free: Vec<&'static str> = EDGES.iter().copied().filter(|e| *e != s.bar).collect();
+    free.iter().copied().find(|e| *e == sit.dock).unwrap_or(free[0])
+}
+
+// A situation never seen before: what was on the primary screen of the last one, on its primary screen
+fn new_situation(prev: Option<&Situation>, list: &[Screen]) -> Situation {
+    let main = list.iter().find(|s| s.main).or(list.first());
+    let to = prev.and_then(|p| list.iter().find(|s| s.id == p.primary)).or(main).cloned();
+    let mut widgets = BTreeMap::new();
+    if let (Some(p), Some(to)) = (prev, &to) {
+        for (k, sp) in &p.widgets {
+            if sp.screen == p.primary {
+                widgets.insert(k.clone(), clamp(Spot { screen: to.id.clone(), ..sp.clone() }, to));
+            }
+        }
+    }
+    Situation {
+        name: first_name(list.len()),
+        primary: to.map(|s| s.id).unwrap_or_default(),
+        dock: prev.map(|p| p.dock.clone()).unwrap_or_default(),
+        widgets,
+    }
+}
+
 fn snap(v: f64) -> f64 {
     (v / GRID).round() * GRID
 }
@@ -180,8 +260,8 @@ fn snap(v: f64) -> f64 {
 // All of it on the screen
 fn clamp(mut p: Spot, s: &Screen) -> Spot {
     let (sw, sh) = (s.width(), s.height());
-    p.w = p.w.max(120.0).min(sw - 16.0);
-    p.h = p.h.max(48.0).min(sh - 16.0);
+    p.w = p.w.max(MIN.0).min(sw - 16.0);
+    p.h = p.h.max(MIN.1).min(sh - 16.0);
     p.x = p.x.min(sw - p.w).max(0.0);
     p.y = p.y.min(sh - p.h).max(0.0);
     p
@@ -202,7 +282,7 @@ fn free_spot(w: f64, h: f64, s: &Screen, taken: &[Spot]) -> Spot {
     while x >= GRID - 0.5 {
         let mut y = GRID;
         while y + h <= sh - GRID + 0.5 {
-            let p = Spot { x, y, w, h };
+            let p = Spot { screen: s.id.clone(), x, y, w, h, compact: false };
             if !taken.iter().any(|t| crowds(&p, t)) {
                 return p;
             }
@@ -210,95 +290,38 @@ fn free_spot(w: f64, h: f64, s: &Screen, taken: &[Spot]) -> Spot {
         }
         x -= GRID;
     }
-    Spot { x: right.max(0.0), y: GRID, w, h }
+    Spot { screen: s.id.clone(), x: right.max(0.0), y: GRID, w, h, compact: false }
 }
 
-// The screen a widget belongs on now: its home, or the main one while home is unplugged
-fn home_screen(w: &Widget, list: &[Screen]) -> Option<Screen> {
-    list.iter().find(|s| s.id == w.home).or_else(|| list.iter().find(|s| s.primary)).or(list.first()).cloned()
-}
-
-// Its screen and its place there; a widget new to that screen gets a free place, kept from then on
-fn spot_on(app: &AppHandle, key: &str, list: &[Screen]) -> Option<(Screen, Spot, Option<[f64; 2]>)> {
+// The situation now (made if it is new), and the screens
+fn now(app: &AppHandle) -> (String, Situation, Vec<Screen>) {
+    let list = app.state::<Widgets>().list.lock().unwrap().clone();
+    let list = if list.is_empty() { screens(app) } else { list };
+    let key = situation_key(&list);
     let st = app.state::<Widgets>();
     let mut saved = st.saved.lock().unwrap();
-    let w = saved.get(key).cloned().unwrap_or_default();
-    let s = home_screen(&w, list)?;
-    if let Some(p) = w.at.get(&s.id) {
-        return Some((s.clone(), clamp(*p, &s), w.folded));
+    if !saved.situations.contains_key(&key) {
+        let prev = saved.situations.get(&saved.last).cloned();
+        saved.situations.insert(key.clone(), new_situation(prev.as_ref(), &list));
+        st.dirty.store(true, Ordering::SeqCst);
     }
-    let taken: Vec<Spot> = saved
-        .iter()
-        .filter(|(k, o)| k.as_str() != key && o.on && home_screen(o, list).map(|h| h.id) == Some(s.id.clone()))
-        .filter_map(|(_, o)| o.at.get(&s.id).copied())
-        .collect();
-    let [fw, fh] = first_size(key, &w);
-    let p = free_spot(fw, fh, &s, &taken);
-    saved.entry(key.to_string()).or_default().at.insert(s.id.clone(), p);
-    st.dirty.store(true, Ordering::SeqCst);
-    Some((s, p, w.folded))
+    if saved.last != key {
+        saved.last = key.clone();
+        st.dirty.store(true, Ordering::SeqCst);
+    }
+    let sit = saved.situations[&key].clone();
+    (key, sit, list)
 }
 
-fn place(app: &AppHandle, key: &str) {
-    let Some(win) = app.get_webview_window(&label(key)) else { return };
-    let list = screens(app);
-    let Some((s, p, folded)) = spot_on(app, key, &list) else { return };
-    let [w, h] = folded.unwrap_or([p.w, p.h]);
-    // first onto the screen (Windows may rescale it there), then the size for that screen
-    let _ = win.set_position(PhysicalPosition::new(s.x + (p.x * s.scale).round() as i32, s.y + (p.y * s.scale).round() as i32));
-    let _ = win.set_size(PhysicalSize::new((w * s.scale).round() as u32, (h * s.scale).round() as u32));
-}
-
-#[cfg(windows)]
-pub fn mouse_down() -> bool {
-    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
-    (unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } as u16 & 0x8000) != 0
-}
-#[cfg(not(windows))]
-pub fn mouse_down() -> bool {
-    false
-}
-
-// Moved or resized with the mouse: this is its place now, on the screen it is on
-fn remember(app: &AppHandle, key: &str, checked: bool) {
-    if checked && !mouse_down() {
-        return;
-    }
-    let Some(win) = app.get_webview_window(&label(key)) else { return };
-    let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) else { return };
-    // and the pointer is on this widget (its capsule, or an edge it is resized from): the button may be
-    // down in another program while Windows or Cortex moves the widget
-    if checked {
-        let Ok(c) = app.cursor_position() else { return };
-        let m = 16.0;
-        let on = c.x >= pos.x as f64 - m && c.y >= pos.y as f64 - m && c.x <= (pos.x + size.width as i32) as f64 + m && c.y <= (pos.y + size.height as i32) as f64 + m;
-        if !on {
-            return;
-        }
-    }
-    let list = screens(app);
-    let Some(s) = screen_at(&list, pos.x + size.width as i32 / 2, pos.y + size.height as i32 / 2) else { return };
+// Change the situation now, and remember it
+fn change(app: &AppHandle, f: impl FnOnce(&mut Situation, &[Screen])) {
+    let (key, _, list) = now(app);
     let st = app.state::<Widgets>();
-    let mut saved = st.saved.lock().unwrap();
-    let w = saved.entry(key.to_string()).or_default();
-    let mut spot = Spot {
-        x: ((pos.x - s.x) as f64 / s.scale).round(),
-        y: ((pos.y - s.y) as f64 / s.scale).round(),
-        w: (size.width as f64 / s.scale).round(),
-        h: (size.height as f64 / s.scale).round(),
-    };
-    // folded, the window is only the capsule: the size it opens to stays
-    if w.folded.is_some() {
-        let [fw, fh] = w.at.get(&s.id).map(|p| [p.w, p.h]).unwrap_or_else(|| first_size(key, w));
-        spot.w = fw;
-        spot.h = fh;
+    if let Some(sit) = st.saved.lock().unwrap().situations.get_mut(&key) {
+        f(sit, &list);
     }
-    if w.home == s.id && w.at.get(&s.id) == Some(&spot) {
-        return;
-    }
-    w.home = s.id.clone();
-    w.at.insert(s.id.clone(), spot);
     st.dirty.store(true, Ordering::SeqCst);
+    save(app);
 }
 
 fn save(app: &AppHandle) {
@@ -316,35 +339,18 @@ fn save(app: &AppHandle) {
     }
 }
 
-// Shown now? Some only while you focus, some only when you don't
-fn shown(w: &Widget, studying: bool) -> bool {
-    match w.when.as_str() {
-        "focus" => studying,
-        "free" => !studying,
-        _ => true,
-    }
-}
+// ----------------------------------------------------------------------------------------------------
+// The windows
+// ----------------------------------------------------------------------------------------------------
 
-fn open(app: &AppHandle, key: &str) -> Result<(), String> {
-    valid(key)?;
-    let (name, show) = {
-        let st = app.state::<Widgets>();
-        let saved = st.saved.lock().unwrap();
-        let w = saved.get(key).cloned().unwrap_or_default();
-        (if w.name.is_empty() { key.to_string() } else { w.name.clone() }, shown(&w, st.studying.load(Ordering::SeqCst)))
-    };
-    if let Some(win) = app.get_webview_window(&label(key)) {
-        place(app, key);
-        if show {
-            show_quiet(app, &win);
-        }
-        return Ok(());
-    }
-    // the page learns which widget it is before anything of it runs (js/core/boot.js)
-    let win = WebviewWindowBuilder::new(app, label(key), WebviewUrl::App("index.html".into()))
-        .title(format!("Cortex · {name}"))
-        .initialization_script(format!("window.__CORTEX_WIDGET__ = '{key}';"))
-        .inner_size(360.0, 480.0)
+// A window of the desktop (a widget or the dock): under the other windows, out of the taskbar, see-through.
+// Windows lets only the thread of the window hook into it (SetWindowSubclass): the window is made here,
+// off that thread (making it there would wait on itself), and hooked there.
+fn build(app: &AppHandle, lbl: &str, hook: &str, title: &str, script: String) -> Result<tauri::WebviewWindow, String> {
+    let win = WebviewWindowBuilder::new(app, lbl, WebviewUrl::App("index.html".into()))
+        .title(title)
+        .initialization_script(script)
+        .inner_size(360.0, 360.0)
         .decorations(false)
         .transparent(true)
         .shadow(false)
@@ -355,12 +361,9 @@ fn open(app: &AppHandle, key: &str) -> Result<(), String> {
         .visible(false)
         .build()
         .map_err(|e| e.to_string())?;
-    // Windows lets only the thread of the window hook into it (SetWindowSubclass): the window is made
-    // here, off that thread (making it there would wait on itself), and hooked there. In front, the grid
-    // and the way back into Cortex come from the hook: the order of the windows is set once it is in.
     #[cfg(windows)]
     if let Ok(hwnd) = win.hwnd() {
-        let (a, k, h) = (app.clone(), key.to_string(), hwnd.0 as isize);
+        let (a, k, h) = (app.clone(), hook.to_string(), hwnd.0 as isize);
         let _ = app.run_on_main_thread(move || {
             let hwnd = windows::Win32::Foundation::HWND(h as _);
             crate::glass::install(hwnd);
@@ -368,25 +371,50 @@ fn open(app: &AppHandle, key: &str) -> Result<(), String> {
             restack(&a);
         });
     }
-    place(app, key);
+    let k = hook.to_string();
     let h = app.clone();
-    let k = key.to_string();
-    win.on_window_event(move |e| match e {
-        WindowEvent::Moved(_) | WindowEvent::Resized(_) => remember(&h, &k, true),
-        #[cfg(windows)]
-        WindowEvent::Destroyed => native::forget(&k),
-        _ => {}
+    win.on_window_event(move |e| {
+        if let WindowEvent::Destroyed = e {
+            #[cfg(windows)]
+            native::forget(&k);
+            if k != "dock" {
+                h.state::<Widgets>().pages.lock().unwrap().remove(&k);
+            }
+        }
     });
-    if show {
-        show_quiet(app, &win);
+    Ok(win)
+}
+
+fn set_rect(win: &tauri::WebviewWindow, s: &Screen, x: f64, y: f64, w: f64, h: f64) {
+    // first onto the screen (Windows may rescale it there), then the size for that screen
+    let _ = win.set_position(PhysicalPosition::new(s.x + (x * s.scale).round() as i32, s.y + (y * s.scale).round() as i32));
+    let _ = win.set_size(PhysicalSize::new((w * s.scale).round() as u32, (h * s.scale).round() as u32));
+}
+
+// A widget, where it is in the situation now; its page made again if it changed from compact to whole
+fn open(app: &AppHandle, key: &str, spot: &Spot, list: &[Screen]) -> Result<(), String> {
+    valid(key)?;
+    let st = app.state::<Widgets>();
+    let s = list.iter().find(|s| s.id == spot.screen).or_else(|| list.first()).ok_or("no screen")?.clone();
+    let p = clamp(spot.clone(), &s);
+    if let Some(win) = app.get_webview_window(&label(key)) {
+        if st.pages.lock().unwrap().get(key) == Some(&spot.compact) {
+            set_rect(&win, &s, p.x, p.y, p.w, p.h);
+            return Ok(());
+        }
+        let _ = win.destroy();
     }
-    restack(app);
+    let script = format!("window.__CORTEX_WIDGET__ = '{key}'; window.__CORTEX_COMPACT__ = {};", spot.compact);
+    let win = build(app, &label(key), key, &format!("Cortex · {key}"), script)?;
+    st.pages.lock().unwrap().insert(key.to_string(), spot.compact);
+    set_rect(&win, &s, p.x, p.y, p.w, p.h);
+    show_quiet(app, &win);
     Ok(())
 }
 
 // Shown without taking the keyboard from the window you are in: Windows hands it to a window that
-// appears, and a widget appears by itself (at sign in, when a focus starts or ends). The check runs on
-// the thread of the windows after the showing, which goes there first.
+// appears, and these appear by themselves (at sign in, when the screens change). The check runs on the
+// thread of the windows after the showing, which goes there first.
 fn show_quiet(app: &AppHandle, win: &tauri::WebviewWindow) {
     #[cfg(windows)]
     {
@@ -401,108 +429,150 @@ fn show_quiet(app: &AppHandle, win: &tauri::WebviewWindow) {
         });
     }
     #[cfg(not(windows))]
-    let _ = win.show();
-}
-
-fn close(app: &AppHandle, key: &str) {
-    if let Some(win) = app.get_webview_window(&label(key)) {
-        let _ = win.destroy();
+    {
+        let _ = app;
+        let _ = win.show();
     }
 }
 
-pub fn any_on(app: &AppHandle) -> bool {
-    app.state::<Widgets>().saved.lock().unwrap().values().any(|w| w.on)
+// The dock: on the primary screen, in the middle of its edge
+fn place_dock(app: &AppHandle, sit: &Situation, list: &[Screen]) {
+    let Some(s) = primary_of(sit, list) else { return };
+    let edge = edge_of(sit, &s);
+    let st = app.state::<Widgets>();
+    let changed = st.dock_at.lock().unwrap().as_ref().map(|(o, e)| o != &s || e != edge).unwrap_or(true);
+    *st.dock_at.lock().unwrap() = Some((s.clone(), edge.to_string()));
+    let Some(win) = app.get_webview_window(DOCK) else { return };
+    let (long, thick) = st.dock_size.lock().unwrap().unwrap_or((440.0, 72.0));
+    let (sw, sh) = (s.width(), s.height());
+    let (x, y, w, h) = match edge {
+        "left" => (0.0, (sh - long) / 2.0, thick, long),
+        "right" => (sw - thick, (sh - long) / 2.0, thick, long),
+        "top" => ((sw - long) / 2.0, 0.0, long, thick),
+        _ => ((sw - long) / 2.0, sh - thick, long, thick),
+    };
+    set_rect(&win, &s, x.round(), y.round(), w, h);
+    if changed {
+        let _ = app.emit("dock-edge", edge);
+    }
 }
 
-// In front or behind: while it moves, while all are brought in front, and on the screen being arranged.
-// Sizing from the edges only while arranging.
+fn open_dock(app: &AppHandle, sit: &Situation, list: &[Screen]) -> Result<(), String> {
+    if app.get_webview_window(DOCK).is_none() {
+        let win = build(app, DOCK, "dock", "Cortex · Dock", "window.__CORTEX_WIDGET__ = 'dock';".into())?;
+        place_dock(app, sit, list);
+        show_quiet(app, &win);
+    } else {
+        place_dock(app, sit, list);
+    }
+    Ok(())
+}
+
+// Everything where the situation now wants it: its widgets up and in place, the others closed, the dock
+pub fn sync(app: &AppHandle) {
+    let (_, sit, list) = now(app);
+    for (lbl, win) in app.webview_windows() {
+        if let Some(k) = lbl.strip_prefix("widget-") {
+            if !sit.widgets.contains_key(k) {
+                let _ = win.destroy();
+            }
+        }
+    }
+    for (k, spot) in &sit.widgets {
+        if let Err(e) = open(app, k, spot, &list) {
+            eprintln!("widget {k}: {e}");
+        }
+    }
+    if let Err(e) = open_dock(app, &sit, &list) {
+        eprintln!("dock: {e}");
+    }
+    save(app);
+    restack(app);
+}
+
+// Cortex stays (next to the clock) when you close its window: the desktop is there
+pub fn on_desktop(app: &AppHandle) -> bool {
+    app.get_webview_window(DOCK).is_some()
+}
+
+// In front or behind: in edit mode all of them, above the grid; the dock also while it is pushed up.
+// Sizing from the edges only in edit mode.
 pub fn restack(app: &AppHandle) {
     let st = app.state::<Widgets>();
-    let peek = st.peeking.load(Ordering::SeqCst);
-    let edit = st.editing.lock().unwrap().clone();
-    let list = screens(app);
-    let homes: Vec<(String, String)> = st
-        .saved
-        .lock()
-        .unwrap()
-        .iter()
-        .filter(|(_, w)| w.on)
-        .filter_map(|(k, w)| home_screen(w, &list).map(|s| (k.clone(), s.id)))
-        .collect();
-    for (key, sid) in homes {
-        let Some(win) = app.get_webview_window(&label(&key)) else { continue };
-        let arranging = edit.as_deref() == Some(sid.as_str());
-        let _ = win.set_resizable(arranging);
-        let _ = win.emit_to(label(&key).as_str(), "desk-edit", arranging);
+    let edit = st.editing.load(Ordering::SeqCst);
+    let up = st.dock_up.load(Ordering::SeqCst);
+    for (lbl, win) in app.webview_windows() {
+        let widget = lbl.starts_with("widget-");
+        if !widget && lbl != DOCK {
+            continue;
+        }
+        if widget {
+            let _ = win.set_resizable(edit);
+        }
         #[cfg(windows)]
         if let Ok(h) = win.hwnd() {
-            native::set_top(h, peek || arranging);
+            native::set_top(h, edit || (!widget && up));
         }
     }
 }
 
-// All in front of your windows until you go to another one: a look, four times a second, at the window
-// you are in. The one you were in when they came forward, a widget, or the menu by the clock keep them there;
-// any other, the Cortex window too, and they go back.
-fn peek_watch(app: &AppHandle) {
-    #[cfg(windows)]
-    {
-        let h = app.clone();
-        std::thread::spawn(move || {
-            let start = native::foreground().0;
-            loop {
-                std::thread::sleep(Duration::from_millis(250));
-                let st = h.state::<Widgets>();
-                if !st.peeking.load(Ordering::SeqCst) {
-                    return;
-                }
-                let (now, mine) = native::foreground();
-                if now == start || now == 0 {
-                    continue;
-                }
-                let main = h.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|x| x.0 as isize);
-                if !mine || main == Some(now) {
-                    st.peeking.store(false, Ordering::SeqCst);
-                    restack(&h);
-                    return;
-                }
+// The dock comes up when the pointer is pushed against its edge (two looks in a row, a tenth of a second),
+// and goes back under your windows once the pointer is away from it
+fn watch_dock(app: &AppHandle) {
+    let h = app.clone();
+    std::thread::spawn(move || {
+        let mut pushed = 0u32;
+        loop {
+            std::thread::sleep(Duration::from_millis(50));
+            let st = h.state::<Widgets>();
+            if st.editing.load(Ordering::SeqCst) {
+                continue;
             }
-        });
-    }
-}
-
-// Shown or hidden for a focus session (Settings → Desktop: "Show")
-fn apply_when(app: &AppHandle) {
-    let st = app.state::<Widgets>();
-    let studying = st.studying.load(Ordering::SeqCst);
-    let all: Vec<(String, bool)> = st.saved.lock().unwrap().iter().filter(|(_, w)| w.on).map(|(k, w)| (k.clone(), shown(w, studying))).collect();
-    for (key, show) in all {
-        if let Some(win) = app.get_webview_window(&label(&key)) {
-            if show {
-                show_quiet(app, &win);
-            } else {
-                let _ = win.hide();
+            let Some(win) = h.get_webview_window(DOCK) else { continue };
+            let Some((s, edge)) = st.dock_at.lock().unwrap().clone() else { continue };
+            let (Ok(p), Ok(z), Ok(c)) = (win.outer_position(), win.outer_size(), h.cursor_position()) else { continue };
+            let (cx, cy) = (c.x.floor() as i32, c.y.floor() as i32);
+            let (l, t, r, b) = (p.x, p.y, p.x + z.width as i32, p.y + z.height as i32);
+            let reach = (48.0 * s.scale) as i32;
+            let along = |a: i32, from: i32, to: i32| a >= from - reach && a <= to + reach;
+            let at_edge = match edge.as_str() {
+                "left" => (cx - s.x).abs() <= 1 && along(cy, t, b),
+                "right" => (cx - (s.x + s.w as i32 - 1)).abs() <= 1 && along(cy, t, b),
+                "top" => (cy - s.y).abs() <= 1 && along(cx, l, r),
+                _ => (cy - (s.y + s.h as i32 - 1)).abs() <= 1 && along(cx, l, r),
+            };
+            let m = (16.0 * s.scale) as i32;
+            let inside = cx >= l - m && cx <= r + m && cy >= t - m && cy <= b + m;
+            pushed = if at_edge { pushed + 1 } else { 0 };
+            let up = st.dock_up.load(Ordering::SeqCst);
+            if !up && pushed >= 2 {
+                st.dock_up.store(true, Ordering::SeqCst);
+                restack(&h);
+            } else if up && !at_edge && !inside {
+                st.dock_up.store(false, Ordering::SeqCst);
+                restack(&h);
             }
         }
-    }
+    });
 }
 
-// At start: what you had on the desktop comes back; then, every two seconds, a look at the screens
+// At start: the desktop of the situation now; then, every two seconds, a look at the screens
 pub fn start(app: &AppHandle) {
     let st = app.state::<Widgets>();
     if let Some(raw) = file(app).and_then(|f| fs::read(f).ok()) {
-        if let Ok(saved) = serde_json::from_slice::<BTreeMap<String, Widget>>(&raw) {
-            *st.saved.lock().unwrap() = saved.into_iter().filter(|(k, _)| valid(k).is_ok()).collect();
+        // a file from before situations (one list of widgets) reads as empty: they were all off
+        if let Ok(mut saved) = serde_json::from_slice::<Saved>(&raw) {
+            for sit in saved.situations.values_mut() {
+                sit.widgets.retain(|k, _| valid(k).is_ok());
+            }
+            *st.saved.lock().unwrap() = saved;
         }
-    }
-    *st.list.lock().unwrap() = screens(app);
-    let on: Vec<String> = st.saved.lock().unwrap().iter().filter(|(_, w)| w.on).map(|(k, _)| k.clone()).collect();
-    for k in on {
-        let _ = open(app, &k);
     }
     let h = app.clone();
     std::thread::spawn(move || {
-        let mut layout = String::new();
+        *h.state::<Widgets>().list.lock().unwrap() = screens(&h);
+        sync(&h);
+        let mut layout = format!("{:?}", h.state::<Widgets>().list.lock().unwrap());
         let mut tick = 0u32;
         loop {
             std::thread::sleep(Duration::from_millis(500));
@@ -511,276 +581,320 @@ pub fn start(app: &AppHandle) {
             if tick % 4 != 0 {
                 continue;
             }
-            // a screen came or went (or changed size, scale, taskbar): every widget to its place
+            // a screen came or went (or changed size, scale, taskbar): the situation, and everything to its place
             let list = screens(&h);
             let now = format!("{list:?}");
-            *h.state::<Widgets>().list.lock().unwrap() = list;
             if now != layout {
-                let first = layout.is_empty();
                 layout = now;
-                if !first {
-                    let on: Vec<String> = h.state::<Widgets>().saved.lock().unwrap().iter().filter(|(_, w)| w.on).map(|(k, _)| k.clone()).collect();
-                    for k in on {
-                        place(&h, &k);
-                    }
-                    restack(&h);
-                }
+                *h.state::<Widgets>().list.lock().unwrap() = list;
+                sync(&h);
+                let _ = h.emit("desk-changed", ());
             }
         }
     });
+    watch_dock(app);
 }
 
-// A move by hand is over (native::proc, WM_EXITSIZEMOVE). Let go over the Cortex window: back in the app.
-pub fn moved(app: &AppHandle, key: &str, sized: bool) {
-    remember(app, key, false);
-    if !sized && over_main(app) {
-        {
-            let st = app.state::<Widgets>();
-            st.saved.lock().unwrap().entry(key.to_string()).or_default().on = false;
-            st.dirty.store(true, Ordering::SeqCst);
-        }
-        close(app, key);
-        save(app);
-        let _ = app.emit_to("main", "widget-home", key);
+// A move by hand is over (native::proc, WM_EXITSIZEMOVE): where it is now is its place
+pub fn moved(app: &AppHandle, key: &str, _sized: bool) {
+    if key == "dock" {
+        dock_moved(app);
         return;
     }
-    save(app);
+    let Some(win) = app.get_webview_window(&label(key)) else { return };
+    let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) else { return };
+    let (_, _, list) = now(app);
+    let Some(s) = screen_at(&list, pos.x + size.width as i32 / 2, pos.y + size.height as i32 / 2).cloned() else { return };
+    let k = key.to_string();
+    change(app, |sit, _| {
+        let compact = sit.widgets.get(&k).map(|w| w.compact).unwrap_or(false);
+        let spot = Spot {
+            screen: s.id.clone(),
+            x: ((pos.x - s.x) as f64 / s.scale).round(),
+            y: ((pos.y - s.y) as f64 / s.scale).round(),
+            w: (size.width as f64 / s.scale).round(),
+            h: (size.height as f64 / s.scale).round(),
+            compact,
+        };
+        sit.widgets.insert(k, spot);
+    });
     restack(app);
+    let _ = app.emit("desk-changed", ());
 }
 
-fn over_main(app: &AppHandle) -> bool {
-    let Some(main) = app.get_webview_window("main") else { return false };
-    if !main.is_visible().unwrap_or(false) || main.is_minimized().unwrap_or(false) {
-        return false;
-    }
-    let (Ok(p), Ok(s), Ok(c)) = (main.outer_position(), main.outer_size(), app.cursor_position()) else { return false };
-    c.x >= p.x as f64 && c.y >= p.y as f64 && c.x < (p.x + s.width as i32) as f64 && c.y < (p.y + s.height as i32) as f64
+// The dock let go: the nearest edge it may be on, of the screen it is over (the primary one now)
+fn dock_moved(app: &AppHandle) {
+    let Some(win) = app.get_webview_window(DOCK) else { return };
+    let (Ok(p), Ok(z)) = (win.outer_position(), win.outer_size()) else { return };
+    let (cx, cy) = (p.x + z.width as i32 / 2, p.y + z.height as i32 / 2);
+    let (_, _, list) = now(app);
+    let Some(s) = screen_at(&list, cx, cy).cloned() else { return };
+    let gap = |e: &str| match e {
+        "left" => cx - s.x,
+        "right" => s.x + s.w as i32 - cx,
+        "top" => cy - s.y,
+        _ => s.y + s.h as i32 - cy,
+    };
+    let edge = EDGES.iter().copied().filter(|e| *e != s.bar).min_by_key(|e| gap(e)).unwrap_or("left");
+    change(app, |sit, _| {
+        sit.primary = s.id.clone();
+        sit.dock = edge.into();
+    });
+    let (_, sit, list) = now(app);
+    place_dock(app, &sit, &list);
+    restack(app);
+    let _ = app.emit("desk-changed", ());
 }
+
+// ----------------------------------------------------------------------------------------------------
+// What the pages ask
+// ----------------------------------------------------------------------------------------------------
 
 #[derive(Serialize)]
-pub struct Shown {
-    on: bool,
+pub struct Row {
+    key: String,
     name: String,
-    screen: String,
-    x: f64,
-    y: f64,
-    w: f64,
-    h: f64,
-    folded: bool,
-    when: String,
+    screens: usize,
+    widgets: usize,
+    now: bool,
 }
 
 #[derive(Serialize)]
 pub struct Info {
     screens: Vec<Screen>,
-    widgets: BTreeMap<String, Shown>,
+    situation: String,
+    name: String,
+    primary: String,
+    dock: String,
+    editing: bool,
+    widgets: BTreeMap<String, Spot>,
+    situations: Vec<Row>,
     autostart: bool,
-    editing: Option<String>,
     grid: f64,
 }
 
 fn info(app: &AppHandle) -> Info {
-    let list = screens(app);
-    let keys: Vec<String> = app.state::<Widgets>().saved.lock().unwrap().keys().cloned().collect();
-    let mut widgets = BTreeMap::new();
-    for key in keys {
-        let w = app.state::<Widgets>().saved.lock().unwrap().get(&key).cloned().unwrap_or_default();
-        let (sid, p) = if w.on { spot_on(app, &key, &list).map(|(s, p, _)| (s.id, p)).unwrap_or_default() } else { Default::default() };
-        let name = if w.name.is_empty() { key.clone() } else { w.name.clone() };
-        widgets.insert(key, Shown { on: w.on, name, screen: sid, x: p.x, y: p.y, w: p.w, h: p.h, folded: w.folded.is_some(), when: w.when.clone() });
+    let (key, sit, list) = now(app);
+    let primary = primary_of(&sit, &list);
+    let dock = primary.as_ref().map(|s| edge_of(&sit, s)).unwrap_or("left").to_string();
+    let situations = app
+        .state::<Widgets>()
+        .saved
+        .lock()
+        .unwrap()
+        .situations
+        .iter()
+        .map(|(k, s)| Row { key: k.clone(), name: s.name.clone(), screens: k.split(" + ").count(), widgets: s.widgets.len(), now: *k == key })
+        .collect();
+    Info {
+        screens: list,
+        situation: key,
+        name: sit.name.clone(),
+        primary: primary.map(|s| s.id).unwrap_or_default(),
+        dock,
+        editing: app.state::<Widgets>().editing.load(Ordering::SeqCst),
+        widgets: sit.widgets,
+        situations,
+        autostart: crate::autostart_on(app),
+        grid: GRID,
     }
-    let editing = app.state::<Widgets>().editing.lock().unwrap().clone();
-    Info { screens: list, widgets, autostart: crate::autostart_on(app), editing, grid: GRID }
 }
 
 #[tauri::command]
-pub fn widgets_info(app: AppHandle) -> Info {
+pub fn desk_info(app: AppHandle) -> Info {
     info(&app)
 }
 
-// "main": the screen the Cortex window is on; "cursor": the one the pointer is on; or a screen's id
+// "cursor": the screen the pointer is on; or a screen's id
 fn which_screen(app: &AppHandle, list: &[Screen], what: &str) -> Option<Screen> {
-    let at = match what {
-        "cursor" => app.cursor_position().ok().map(|c| (c.x as i32, c.y as i32)),
-        "main" => app.get_webview_window("main").and_then(|m| {
-            let (p, s) = (m.outer_position().ok()?, m.outer_size().ok()?);
-            Some((p.x + s.width as i32 / 2, p.y + s.height as i32 / 2))
-        }),
-        id => return list.iter().find(|s| s.id == id).cloned(),
-    };
-    at.and_then(|(x, y)| screen_at(list, x, y).cloned())
+    if what == "cursor" {
+        let c = app.cursor_position().ok()?;
+        return screen_at(list, c.x as i32, c.y as i32).cloned();
+    }
+    list.iter().find(|s| s.id == what).cloned()
 }
 
-// On or off the desktop. A new one says its name and size, and may say which screen.
+// On the desktop (the gallery): on that screen (or the primary one), in the first free place, this size.
+// Already there: it comes to that screen, with this size.
 // async: building a window from a synchronous command can hang on Windows
 #[tauri::command]
-pub async fn widget_set(app: AppHandle, key: String, on: bool, name: Option<String>, w: Option<f64>, h: Option<f64>, screen: Option<String>) -> Result<Info, String> {
+pub async fn widget_add(app: AppHandle, key: String, screen: Option<String>, w: f64, h: f64, compact: bool) -> Result<Info, String> {
     valid(&key)?;
-    let list = screens(&app);
-    let target = screen.as_deref().and_then(|s| which_screen(&app, &list, s));
-    {
-        let st = app.state::<Widgets>();
-        let mut saved = st.saved.lock().unwrap();
-        let e = saved.entry(key.clone()).or_default();
-        e.on = on;
-        if let Some(n) = name {
-            e.name = n.chars().filter(|c| !c.is_control()).take(48).collect();
-        }
-        if let (Some(w), Some(h)) = (w, h) {
-            e.size = Some([w.clamp(120.0, 2400.0), h.clamp(48.0, 1600.0)]);
-        }
-        if let Some(s) = target {
-            if on && e.home != s.id {
-                e.home = s.id;
-            }
-        }
-        st.dirty.store(true, Ordering::SeqCst);
-    }
-    if on {
-        open(&app, &key)?;
-    } else {
-        close(&app, &key);
-    }
-    save(&app);
-    Ok(info(&app))
-}
-
-// From the map in Settings → Desktop: on this screen, here (page pixels from its top left)
-#[tauri::command]
-pub fn widget_place(app: AppHandle, key: String, screen: String, x: f64, y: f64) -> Result<Info, String> {
-    valid(&key)?;
-    let list = screens(&app);
-    let s = list.iter().find(|s| s.id == screen).ok_or("that screen is not connected")?;
-    let before = spot_on(&app, &key, &list).map(|(_, p, _)| p);
-    {
-        let st = app.state::<Widgets>();
-        let mut saved = st.saved.lock().unwrap();
-        let w = saved.entry(key.clone()).or_default();
-        let [fw, fh] = first_size(&key, w);
-        let b = before.unwrap_or(Spot { x: 0.0, y: 0.0, w: fw, h: fh });
-        w.home = s.id.clone();
-        w.at.insert(s.id.clone(), clamp(Spot { x: snap(x), y: snap(y), w: b.w, h: b.h }, s));
-        st.dirty.store(true, Ordering::SeqCst);
-    }
-    place(&app, &key);
+    let (_, sit, list) = now(&app);
+    let s = screen.as_deref().and_then(|s| which_screen(&app, &list, s)).or_else(|| primary_of(&sit, &list)).ok_or("no screen")?;
+    let taken: Vec<Spot> = sit.widgets.iter().filter(|(k, o)| **k != key && o.screen == s.id).map(|(_, o)| o.clone()).collect();
+    let mut spot = free_spot(snap(w.clamp(MIN.0, 2400.0)), snap(h.clamp(MIN.1, 1600.0)), &s, &taken);
+    spot.compact = compact;
+    let k = key.clone();
+    let put = spot.clone();
+    change(&app, move |sit, _| {
+        sit.widgets.insert(k, put);
+    });
+    open(&app, &key, &spot, &list)?;
     restack(&app);
-    save(&app);
+    let _ = app.emit("desk-changed", ());
     Ok(info(&app))
 }
 
-// Folded into its capsule (the capsule's size, page pixels), or open again
+// Off the desktop ("−" in edit mode)
 #[tauri::command]
-pub fn widget_fold(app: AppHandle, key: String, folded: bool, w: f64, h: f64) -> Result<(), String> {
+pub fn widget_remove(app: AppHandle, key: String) -> Result<Info, String> {
     valid(&key)?;
-    {
-        let st = app.state::<Widgets>();
-        let mut saved = st.saved.lock().unwrap();
-        let e = saved.get_mut(&key).ok_or("no such widget")?;
-        e.folded = if folded { Some([w.clamp(48.0, 600.0).ceil(), h.clamp(24.0, 120.0).ceil()]) } else { None };
-        st.dirty.store(true, Ordering::SeqCst);
+    let k = key.clone();
+    change(&app, move |sit, _| {
+        sit.widgets.remove(&k);
+    });
+    if let Some(win) = app.get_webview_window(&label(&key)) {
+        let _ = win.destroy();
     }
-    place(&app, &key);
-    save(&app);
-    Ok(())
-}
-
-// "" always, "focus" only while you focus, "free" only when you don't
-#[tauri::command]
-pub fn widget_when(app: AppHandle, key: String, when: String) -> Result<Info, String> {
-    valid(&key)?;
-    if !["", "focus", "free"].contains(&when.as_str()) {
-        return Err("no such choice".into());
-    }
-    {
-        let st = app.state::<Widgets>();
-        st.saved.lock().unwrap().entry(key.clone()).or_default().when = when;
-        st.dirty.store(true, Ordering::SeqCst);
-    }
-    apply_when(&app);
-    save(&app);
+    let _ = app.emit("desk-changed", ());
     Ok(info(&app))
 }
 
-// A focus session started or ended (js/core/widgets.js)
+#[cfg(windows)]
+static BEFORE_EDIT: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+// Edit mode on, off, or the other way round (None): a grid over every screen
 #[tauri::command]
-pub fn widgets_studying(app: AppHandle, on: bool) {
+pub async fn desk_edit(app: AppHandle, on: Option<bool>) -> Result<Info, String> {
     let st = app.state::<Widgets>();
-    if st.studying.swap(on, Ordering::SeqCst) != on {
-        apply_when(&app);
+    let now_on = on.unwrap_or(!st.editing.load(Ordering::SeqCst));
+    let was = st.editing.swap(now_on, Ordering::SeqCst);
+    let grids: Vec<tauri::WebviewWindow> = app.webview_windows().into_iter().filter(|(l, _)| l.starts_with(OVERLAY)).map(|(_, w)| w).collect();
+    if now_on && grids.is_empty() {
+        // the window you were in gets the keyboard back at the end
+        #[cfg(windows)]
+        if !was {
+            BEFORE_EDIT.store(native::foreground().0, Ordering::SeqCst);
+        }
+        #[cfg(not(windows))]
+        let _ = was;
+        st.dock_up.store(false, Ordering::SeqCst);
+        let list = screens(&app);
+        *st.list.lock().unwrap() = list.clone();
+        let here = which_screen(&app, &list, "cursor").map(|s| s.id);
+        for (i, s) in list.iter().enumerate() {
+            let desk = serde_json::json!({ "screen": s.id, "grid": GRID });
+            let win = WebviewWindowBuilder::new(&app, format!("{OVERLAY}{i}"), WebviewUrl::App("desk.html".into()))
+                .title("Cortex · Edit the desktop")
+                .initialization_script(format!("window.__CORTEX_DESK__ = {desk};"))
+                .decorations(false)
+                .transparent(true)
+                .shadow(false)
+                .resizable(false)
+                .skip_taskbar(true)
+                .always_on_top(true)
+                .focused(false)
+                .visible(false)
+                .build()
+                .map_err(|e| e.to_string())?;
+            let _ = win.set_position(PhysicalPosition::new(s.x, s.y));
+            let _ = win.set_size(PhysicalSize::new(s.w, s.h));
+            let h = app.clone();
+            // clicked, a grid comes to the front: the widgets and the dock go back above it
+            win.on_window_event(move |e| {
+                if let WindowEvent::Focused(true) = e {
+                    restack(&h);
+                }
+            });
+            let _ = win.show();
+            if here.as_deref() == Some(s.id.as_str()) {
+                let _ = win.set_focus();
+            }
+        }
+    } else if !now_on {
+        for w in grids {
+            let _ = w.destroy();
+        }
+        #[cfg(windows)]
+        {
+            let back = BEFORE_EDIT.swap(0, Ordering::SeqCst);
+            if back != 0 {
+                let _ = app.run_on_main_thread(move || native::give_back(back));
+            }
+        }
     }
+    restack(&app);
+    let _ = app.emit("desk-edit", now_on);
+    Ok(info(&app))
 }
 
-// Out of the window (js/core/arrange.js, a piece held in Arrange): if the pointer leaves the Cortex window
-// with the button still down, the piece becomes a widget there and follows the pointer until you let go.
+// The primary screen (the chip in edit mode, Settings → Desktop): the dock goes there
 #[tauri::command]
-pub async fn widget_watch(app: AppHandle, key: String, name: String, w: f64, h: f64) -> Result<bool, String> {
-    valid(&key)?;
-    // it waits on the pointer: a thread of its own, not one of the commands'
-    tauri::async_runtime::spawn_blocking(move || tear(&app, &key, &name, w, h)).await.map_err(|e| e.to_string())?
+pub fn desk_primary(app: AppHandle, screen: String) -> Result<Info, String> {
+    let (_, _, list) = now(&app);
+    let s = list.iter().find(|s| s.id == screen).ok_or("that screen is not connected")?.clone();
+    change(&app, |sit, _| sit.primary = s.id.clone());
+    let (_, sit, list) = now(&app);
+    place_dock(&app, &sit, &list);
+    restack(&app);
+    let _ = app.emit("desk-changed", ());
+    Ok(info(&app))
 }
 
-fn tear(app: &AppHandle, key: &str, name: &str, w: f64, h: f64) -> Result<bool, String> {
-    let (app, key) = (app.clone(), key.to_string());
-    let main = app.get_webview_window("main").ok_or("no window")?;
-    loop {
-        std::thread::sleep(Duration::from_millis(12));
-        if !mouse_down() {
-            return Ok(false);
-        }
-        let (Ok(p), Ok(s), Ok(c)) = (main.outer_position(), main.outer_size(), app.cursor_position()) else { continue };
-        let inside = c.x >= p.x as f64 && c.y >= p.y as f64 && c.x < (p.x + s.width as i32) as f64 && c.y < (p.y + s.height as i32) as f64;
-        if !inside {
-            break;
-        }
+// The dock on another edge of the primary screen (a place shown in edit mode)
+#[tauri::command]
+pub fn desk_dock(app: AppHandle, edge: String) -> Result<Info, String> {
+    if !EDGES.contains(&edge.as_str()) {
+        return Err("no such edge".into());
     }
-    let _ = app.emit_to("main", "widget-torn", &key);
-    let list = screens(&app);
-    let c = app.cursor_position().map_err(|e| e.to_string())?;
-    let s = screen_at(&list, c.x as i32, c.y as i32).cloned().ok_or("no screen")?;
-    const GRAB: (f64, f64) = (36.0, 16.0); // the pointer holds it by its capsule
+    change(&app, |sit, _| sit.dock = edge.clone());
+    let (_, sit, list) = now(&app);
+    place_dock(&app, &sit, &list);
+    restack(&app);
+    let _ = app.emit("desk-changed", ());
+    Ok(info(&app))
+}
+
+// The dock's page measured itself: its length along the edge and its thickness
+#[tauri::command]
+pub fn dock_fit(app: AppHandle, long: f64, thick: f64) {
+    let size = (long.clamp(60.0, 1600.0).ceil(), thick.clamp(40.0, 200.0).ceil());
+    let st = app.state::<Widgets>();
+    if *st.dock_size.lock().unwrap() == Some(size) {
+        return;
+    }
+    *st.dock_size.lock().unwrap() = Some(size);
+    let (_, sit, list) = now(&app);
+    place_dock(&app, &sit, &list);
+}
+
+// A situation renamed, or forgotten (not the one now)
+#[tauri::command]
+pub fn desk_situation(app: AppHandle, key: String, name: Option<String>, forget: Option<bool>) -> Result<Info, String> {
+    let (now_key, _, _) = now(&app);
     {
         let st = app.state::<Widgets>();
         let mut saved = st.saved.lock().unwrap();
-        let e = saved.entry(key.clone()).or_default();
-        e.on = true;
-        e.name = name.chars().filter(|c| !c.is_control()).take(48).collect();
-        e.size = Some([w.clamp(120.0, 2400.0), h.clamp(48.0, 1600.0)]);
-        e.folded = None;
-        e.home = s.id.clone();
-        let spot = Spot { x: (c.x - s.x as f64) / s.scale - GRAB.0, y: (c.y - s.y as f64) / s.scale - GRAB.1, w, h };
-        e.at.insert(s.id.clone(), clamp(spot, &s));
+        if forget == Some(true) {
+            if key == now_key {
+                return Err("this is the situation now".into());
+            }
+            saved.situations.remove(&key);
+        } else if let Some(n) = name {
+            let n: String = n.chars().filter(|c| !c.is_control()).take(40).collect();
+            let sit = saved.situations.get_mut(&key).ok_or("no such situation")?;
+            sit.name = if n.trim().is_empty() { first_name(key.split(" + ").count()) } else { n.trim().to_string() };
+        }
         st.dirty.store(true, Ordering::SeqCst);
     }
-    open(&app, &key)?;
-    let win = app.get_webview_window(&label(&key)).ok_or("no widget")?;
-    #[cfg(windows)]
-    let hwnd = win.hwnd().ok();
-    #[cfg(windows)]
-    if let Some(h) = hwnd {
-        // it is hooked on the thread of the windows (open): then it can stay in front while it follows you
-        for _ in 0..50 {
-            if native::hooked(h) {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(8));
-        }
-        native::set_moving(h, true);
-    }
-    while mouse_down() {
-        std::thread::sleep(Duration::from_millis(8));
-        let Ok(c) = app.cursor_position() else { continue };
-        let at = screen_at(&list, c.x as i32, c.y as i32).map(|s| s.scale).unwrap_or(1.0);
-        let _ = win.set_position(PhysicalPosition::new((c.x - GRAB.0 * at).round() as i32, (c.y - GRAB.1 * at).round() as i32));
-    }
-    #[cfg(windows)]
-    if let Some(h) = hwnd {
-        native::set_moving(h, false);
-    }
-    remember(&app, &key, false);
     save(&app);
-    restack(&app);
-    let _ = win.set_focus();
-    Ok(true)
+    let _ = app.emit("desk-changed", ());
+    Ok(info(&app))
+}
+
+// The main window, from the dock, a widget or the tray: shown, in front
+pub fn show_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+#[tauri::command]
+pub fn show_main_window(app: AppHandle) {
+    show_main(&app);
 }
 
 // A window's edges (left, top, right, bottom, in real pixels) on the grid of its screen. Moving (no edge):
@@ -811,104 +925,37 @@ pub(crate) fn on_grid(r: [i32; 4], s: &Screen, edge: Option<u32>) -> [i32; 4] {
             if matches!(e, 6 | 7 | 8) {
                 b = on(b, s.y);
             }
+            // never smaller than a widget can be
+            let (mw, mh) = ((MIN.0 * s.scale).ceil() as i32, (MIN.1 * s.scale).ceil() as i32);
+            if rr - l < mw {
+                if matches!(e, 1 | 4 | 7) {
+                    l = rr - mw;
+                } else {
+                    rr = l + mw;
+                }
+            }
+            if b - t < mh {
+                if matches!(e, 3 | 4 | 5) {
+                    t = b - mh;
+                } else {
+                    b = t + mh;
+                }
+            }
         }
     }
     [l, t, rr, b]
 }
 
-#[cfg(windows)]
-static BEFORE_EDIT: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
-
-// Arrange a screen ("cursor": the one the pointer is on), or stop (None)
-#[tauri::command]
-pub async fn desk_edit(app: AppHandle, screen: Option<String>) -> Result<Info, String> {
-    let list = screens(&app);
-    let target = screen.as_deref().filter(|s| !s.is_empty()).and_then(|s| which_screen(&app, &list, s));
-    *app.state::<Widgets>().editing.lock().unwrap() = target.as_ref().map(|s| s.id.clone());
-    let had = app.get_webview_window(OVERLAY);
-    // the window you were in when the grid came up gets the keyboard back when it goes
-    #[cfg(windows)]
-    if had.is_none() && target.is_some() {
-        BEFORE_EDIT.store(native::foreground().0, Ordering::SeqCst);
-    }
-    if let Some(w) = &had {
-        let _ = w.destroy();
-        #[cfg(windows)]
-        if target.is_none() {
-            let back = BEFORE_EDIT.swap(0, Ordering::SeqCst);
-            if back != 0 {
-                let _ = app.run_on_main_thread(move || native::give_back(back));
-            }
-        }
-    }
-    if let Some(s) = target {
-        let desk = serde_json::json!({ "screen": s.id, "name": s.name, "grid": GRID });
-        let win = WebviewWindowBuilder::new(&app, OVERLAY, WebviewUrl::App("desk.html".into()))
-            .title("Cortex · Arrange the desktop")
-            .initialization_script(format!("window.__CORTEX_DESK__ = {desk};"))
-            .decorations(false)
-            .transparent(true)
-            .shadow(false)
-            .resizable(false)
-            .skip_taskbar(true)
-            .always_on_top(true)
-            .focused(true)
-            .visible(false)
-            .build()
-            .map_err(|e| e.to_string())?;
-        let _ = win.set_position(PhysicalPosition::new(s.x, s.y));
-        let _ = win.set_size(PhysicalSize::new(s.w, s.h));
-        let h = app.clone();
-        // clicked, it comes to the front: the widgets go back above it
-        win.on_window_event(move |e| {
-            if let WindowEvent::Focused(true) = e {
-                restack(&h);
-            }
-        });
-        let _ = win.show();
-        let _ = win.set_focus();
-    }
-    restack(&app);
-    Ok(info(&app))
-}
-
-// All the widgets in front of your windows, or back behind them (None: the other way round)
-#[tauri::command]
-pub fn desk_peek(app: AppHandle, on: Option<bool>) -> bool {
-    let st = app.state::<Widgets>();
-    let now = on.unwrap_or(!st.peeking.load(Ordering::SeqCst));
-    let was = st.peeking.swap(now, Ordering::SeqCst);
-    restack(&app);
-    if now && !was {
-        peek_watch(&app);
-    }
-    now
-}
-
-// The main window, from a widget or the tray: shown, in front
-pub fn show_main(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.unminimize();
-        let _ = w.show();
-        let _ = w.set_focus();
-    }
-}
-
-#[tauri::command]
-pub fn show_main_window(app: AppHandle) {
-    show_main(&app);
-}
-
-// WINDOWS: what Tauri does not say about a window being moved by hand. Each widget window gets this
-// procedure in front of its own:
+// WINDOWS: what Tauri does not say about a window being moved by hand. Each window of the desktop gets
+// this procedure in front of its own:
 //   WM_ENTERSIZEMOVE    it comes in front of everything while you move it
-//   WM_MOVING/SIZING    while a screen is arranged, its edges snap to the grid
-//   WM_EXITSIZEMOVE     done (widgets::moved: remembered, or back into the app)
+//   WM_MOVING/SIZING    in edit mode a widget's edges snap to the grid
+//   WM_EXITSIZEMOVE     done (widgets::moved: its new place)
 //   WM_WINDOWPOSCHANGING  the window library puts an always-on-bottom window at the bottom at every
 //                       change: when it must be in front, it goes on top of everything instead
 #[cfg(windows)]
 mod native {
-    use super::{Widgets, GRID};
+    use super::Widgets;
     use std::sync::{Mutex, OnceLock};
     use tauri::{AppHandle, Manager};
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
@@ -921,7 +968,7 @@ mod native {
     struct Win {
         hwnd: isize,
         key: String,
-        top: bool,    // in front for a reason that lasts (arranging, all in front)
+        top: bool,    // in front for a reason that lasts (edit mode, the dock pushed up)
         moving: bool, // in front while it moves
         sized: bool,  // this move changes its size
     }
@@ -947,10 +994,6 @@ mod native {
         let mut pid = 0u32;
         unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
         (h.0 as isize, pid == std::process::id())
-    }
-
-    pub fn hooked(hwnd: HWND) -> bool {
-        with(hwnd.0 as isize, |_| ()).is_some()
     }
 
     // the keyboard back to the window you were in
@@ -979,7 +1022,7 @@ mod native {
         front(hwnd, on || moving);
     }
 
-    pub fn set_moving(hwnd: HWND, on: bool) {
+    fn set_moving(hwnd: HWND, on: bool) {
         let top = with(hwnd.0 as isize, |w| {
             w.moving = on;
             w.top
@@ -988,8 +1031,8 @@ mod native {
         front(hwnd, on || top);
     }
 
-    fn arranging() -> bool {
-        APP.get().map(|a| a.state::<Widgets>().editing.lock().unwrap().is_some()).unwrap_or(false)
+    fn editing() -> bool {
+        APP.get().map(|a| a.state::<Widgets>().editing.load(std::sync::atomic::Ordering::SeqCst)).unwrap_or(false)
     }
 
     // The edges of r on the grid of the screen it is on; while sizing, only the edges being dragged
@@ -1002,15 +1045,16 @@ mod native {
 
     unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _id: usize, _data: usize) -> LRESULT {
         let id = hwnd.0 as isize;
+        let widget = || with(id, |w| w.key != "dock").unwrap_or(false);
         match msg {
             WM_ENTERSIZEMOVE => {
                 with(id, |w| w.sized = false);
                 set_moving(hwnd, true);
             }
-            WM_MOVING if arranging() => snap(unsafe { &mut *(lparam.0 as *mut RECT) }, None),
+            WM_MOVING if editing() && widget() => snap(unsafe { &mut *(lparam.0 as *mut RECT) }, None),
             WM_SIZING => {
                 with(id, |w| w.sized = true);
-                if arranging() {
+                if editing() && widget() {
                     snap(unsafe { &mut *(lparam.0 as *mut RECT) }, Some(wparam.0 as u32));
                 }
             }
@@ -1045,26 +1089,66 @@ mod native {
 mod tests {
     use super::*;
 
-    fn screen(id: &str, primary: bool, w: u32, h: u32, scale: f64) -> Screen {
-        Screen { id: id.into(), name: String::new(), primary, x: 0, y: 0, w, h, scale }
+    fn screen(id: &str, main: bool, w: u32, h: u32, scale: f64) -> Screen {
+        Screen { id: id.into(), name: String::new(), main, x: 0, y: 0, w, h, scale, bar: String::new() }
     }
 
     #[test]
-    fn a_widget_waits_on_the_main_screen_and_goes_back_home() {
-        let main = screen("DISPLAY1 1920x1080", true, 1920, 1040, 1.0);
-        let side = screen("DISPLAY2 2560x1440", false, 2560, 1400, 1.5);
-        let w = Widget { on: true, home: side.id.clone(), ..Default::default() };
-        assert_eq!(home_screen(&w, &[main.clone(), side.clone()]).unwrap().id, side.id);
-        // unplugged: on the main screen
-        assert_eq!(home_screen(&w, &[main.clone()]).unwrap().id, main.id);
-        // plugged in again: home
-        assert_eq!(home_screen(&w, &[main, side.clone()]).unwrap().id, side.id);
+    fn a_situation_is_the_screens_connected_whatever_their_order() {
+        let a = screen("DISPLAY1 1920x1080", true, 1920, 1040, 1.25);
+        let b = screen("DISPLAY2 1920x1080", false, 1920, 1080, 1.0);
+        assert_eq!(situation_key(&[a.clone(), b.clone()]), situation_key(&[b.clone(), a.clone()]));
+        assert_ne!(situation_key(&[a.clone(), b]), situation_key(&[a]));
+    }
+
+    #[test]
+    fn a_new_situation_starts_with_what_the_primary_screen_had() {
+        let laptop = screen("DISPLAY1 1920x1080", true, 1920, 1040, 1.25);
+        let side = screen("DISPLAY2 2560x1440", false, 2560, 1400, 1.0);
+        let mut home = Situation { name: "Home".into(), primary: side.id.clone(), dock: "right".into(), widgets: BTreeMap::new() };
+        home.widgets.insert("day".into(), Spot { screen: side.id.clone(), x: 1800.0, y: 24.0, w: 360.0, h: 384.0, compact: false });
+        home.widgets.insert("timer".into(), Spot { screen: laptop.id.clone(), x: 24.0, y: 24.0, w: 168.0, h: 168.0, compact: true });
+        // out with the laptop alone: the big screen's widgets, on the laptop; the dock on the same edge
+        let away = new_situation(Some(&home), &[laptop.clone()]);
+        assert_eq!(away.primary, laptop.id);
+        assert_eq!(away.dock, "right");
+        assert_eq!(away.widgets.keys().collect::<Vec<_>>(), vec!["day"]);
+        let day = &away.widgets["day"];
+        assert_eq!(day.screen, laptop.id);
+        assert!(day.x + day.w <= laptop.width(), "{day:?} is off the laptop's screen");
+        // the very first time: Windows' main screen, nothing on it
+        let first = new_situation(None, &[side.clone(), laptop.clone()]);
+        assert_eq!(first.primary, laptop.id);
+        assert_eq!(first.name, "2 screens");
+        assert!(first.widgets.is_empty());
+    }
+
+    #[test]
+    fn the_primary_screen_falls_back_when_it_is_unplugged() {
+        let laptop = screen("DISPLAY1 1920x1080", true, 1920, 1040, 1.25);
+        let side = screen("DISPLAY2 2560x1440", false, 2560, 1400, 1.0);
+        let sit = Situation { primary: side.id.clone(), ..Default::default() };
+        assert_eq!(primary_of(&sit, &[laptop.clone(), side.clone()]).unwrap().id, side.id);
+        assert_eq!(primary_of(&sit, &[laptop.clone()]).unwrap().id, laptop.id);
+    }
+
+    #[test]
+    fn the_dock_is_never_on_the_edge_of_the_taskbar() {
+        let mut s = screen("A", true, 1920, 1040, 1.0);
+        s.bar = "bottom".into();
+        let mut sit = Situation { dock: "bottom".into(), ..Default::default() };
+        assert_eq!(edge_of(&sit, &s), "left");
+        sit.dock = "top".into();
+        assert_eq!(edge_of(&sit, &s), "top");
+        s.bar = "left".into();
+        sit.dock = String::new();
+        assert_eq!(edge_of(&sit, &s), "right");
     }
 
     #[test]
     fn a_widget_always_fits_on_its_screen() {
         let small = screen("A 1280x720", true, 1280, 680, 1.25); // 1024 × 544 page pixels
-        let p = clamp(Spot { x: 2000.0, y: -40.0, w: 400.0, h: 900.0 }, &small);
+        let p = clamp(Spot { x: 2000.0, y: -40.0, w: 400.0, h: 900.0, ..Default::default() }, &small);
         assert!(p.x >= 0.0 && p.x + p.w <= small.width());
         assert!(p.y >= 0.0 && p.y + p.h <= small.height());
         let big = free_spot(3000.0, 3000.0, &small, &[]);
@@ -1076,7 +1160,7 @@ mod tests {
         let s = screen("A 1920x1080", true, 1920, 1040, 1.0);
         let mut taken = Vec::new();
         for _ in 0..6 {
-            let p = free_spot(340.0, 300.0, &s, &taken);
+            let p = free_spot(336.0, 288.0, &s, &taken);
             assert!(p.x >= 0.0 && p.x + p.w <= s.width() && p.y + p.h <= s.height());
             assert_eq!(p.x % GRID, 0.0);
             assert_eq!(p.y % GRID, 0.0);
@@ -1098,23 +1182,29 @@ mod tests {
         // sized from the bottom right: those two edges only
         assert_eq!(on_grid([1950, -564, 2361, -250], &s, Some(8)), [1950, -564, 2370, -264]);
         // sized from the left: the left edge only
-        assert_eq!(on_grid([1934, -564, 2361, -250], &s, Some(1)), [1920 + 30 * 0, -564, 2361, -250]);
+        assert_eq!(on_grid([1934, -564, 2361, -250], &s, Some(1)), [1920, -564, 2361, -250]);
+        // never smaller than a widget can be
+        let r = on_grid([1950, -564, 1980, -540], &s, Some(8));
+        assert!(r[2] - r[0] >= (MIN.0 * 1.25) as i32 && r[3] - r[1] >= (MIN.1 * 1.25) as i32);
     }
 
     #[test]
     fn only_simple_keys_get_into_a_window() {
-        assert!(valid("day").is_ok() && valid("card_exam").is_ok() && valid("m_tx").is_ok());
-        for bad in ["", "x", "Day", "a'b", "a-b", "1ab", "a b", "abcdefghijklmnopqrstuvwxyz"] {
+        assert!(valid("day").is_ok() && valid("timer").is_ok() && valid("m_tx").is_ok());
+        for bad in ["", "x", "Day", "a'b", "a-b", "1ab", "a b", "abcdefghijklmnopqrstuvwxyz", "dock"] {
             assert!(valid(bad).is_err(), "{bad}");
         }
     }
 
     #[test]
-    fn screens_are_named_like_the_map() {
+    fn screens_are_named_from_left_to_right() {
         let mut list = vec![screen("B", false, 1920, 1080, 1.0), screen("A", true, 1920, 1080, 1.0)];
         list[0].x = 1920;
         name_screens(&mut list);
-        assert_eq!(list[1].name, "Main screen");
+        assert_eq!(list[1].name, "Screen 1");
         assert_eq!(list[0].name, "Screen 2");
+        let mut one = vec![screen("A", true, 1920, 1080, 1.0)];
+        name_screens(&mut one);
+        assert_eq!(one[0].name, "This screen");
     }
 }

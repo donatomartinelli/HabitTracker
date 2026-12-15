@@ -599,62 +599,64 @@ body.mobile-view-mode .modal-overlay > .modal-content { animation: cxSlideUp var
 .cal-connect-panel [data-apple-panel] { border: 1px solid var(--border-bright); padding: var(--space-3); }
 
 /* --------------------------------------------------------------------------
-   DESKTOP WIDGETS (js/core/widgets.js): a view of the app alone on the desktop. At rest it is bare
-   text on your desktop under a capsule with its name; point at it and the glass of the app comes up
-   around it, with the corners of the app (drawn here: the window itself is see-through and has no
-   blur of its own, so nothing square shows). Folded, it is only the capsule. The header, the dock and
-   the focus strip of the app are not there.
+   THE DESKTOP (js/core/widgets.js): Cortex on the Windows desktop.
+   A widget is a cell like a module of the app (its glass, its rim, its corners), alone in a window that
+   is see-through around it, with no name on it. Pointing at it changes nothing. In edit mode it stands
+   still with "−" to take it away and a corner to size it. The dock is the sections of Cortex in a pill on
+   the edge of the primary screen. The header, the app's own dock and the focus strip are not there.
    -------------------------------------------------------------------------- */
 :root[data-widget] :is(.app-header, .tauri-drag-bar, #header-inline-focus, #mobile-top-nav-strip, #mobile-bottom-nav, #more-sheet, #hud-tactical-pod) { display: none !important; }
 :root[data-widget] body { background: transparent !important; background-image: none !important; box-shadow: none !important; }
-/* the capsule: drag it to move the widget, click it to fold it */
-.wg-cap { position: fixed; top: 6px; left: 6px; right: 6px; height: 30px; display: flex; align-items: center; gap: 4px; z-index: 50; pointer-events: none; }
-.wg-pill {
-    pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; height: 30px; max-width: calc(100% - 64px); padding: 0 12px 0 10px;
-    border: 1px solid color-mix(in srgb, var(--text-main) 18%, transparent); border-radius: 999px;
-    background: color-mix(in srgb, var(--t-bg1) calc(max(var(--bg-opacity), 0.4) * 100%), transparent);
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-main) 22%, transparent);
-    color: var(--text-main); font: inherit; font-size: var(--font-xs); line-height: 1; white-space: nowrap; text-shadow: none; cursor: grab; user-select: none;
-}
-.wg-pill:active { cursor: grabbing; }
-.wg-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: color-mix(in srgb, var(--text-main) 45%, transparent); }
-:root[data-lit] .wg-dot { background: var(--accent); }
-.wg-name, .wg-glance { overflow: hidden; text-overflow: ellipsis; }
-.wg-glance { color: var(--text-dim); font-variant-numeric: tabular-nums; }
-.wg-tools { pointer-events: auto; display: flex; gap: 4px; margin-left: auto; opacity: 0; transition: opacity 150ms ease; }
-:root[data-widget] body:hover .wg-tools, .wg-tools:focus-within { opacity: 1; }
-.wg-btn { width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 1px solid color-mix(in srgb, var(--text-main) 16%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--t-bg1) 55%, transparent); color: var(--text-main); cursor: pointer; }
-.wg-btn:hover { background: var(--text-main); color: var(--t-bg1); }
-/* the view, under the capsule */
-:root[data-widget] #app-content-wrapper.layout { position: fixed; inset: 42px 0 0 0; padding: 6px; border-radius: var(--r-3); transition: background-color 180ms ease, box-shadow 180ms ease; }
-/* at rest: bare text on the desktop, with a deeper shadow so it reads on any picture */
-:root[data-widget]:not([data-editing]) body:not(:hover) {
-    --pane: transparent; --float: transparent; --rim: none;
-    --bg-sec: transparent; --bg-elevated: transparent; --chrome-bg: transparent; --pane-veil: transparent;
-    --glass-fill: none; --glass-under: transparent; --glass-edge: transparent; --glass-edge-hi: transparent; --glass-shadow: none;
-    --border-color: transparent; --border-faint: transparent;
-}
-:root[data-widget]:not([data-editing]) body:not(:hover) #app-content-wrapper { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75), 0 0 14px rgba(0, 0, 0, 0.5); }
-:root[data-widget]:not([data-editing]) body:not(:hover) :is(.quadrant-cell, .today-card, .today-now, .today-stat, .study-card, .hud-card, .mx-kpi, .mx-pig, .mx-bank) { backdrop-filter: none !important; box-shadow: none !important; }
-/* pointed at, or its screen being arranged: the glass of the app around it */
-:root[data-widget] body:hover #app-content-wrapper.layout,
-:root[data-widget][data-editing] #app-content-wrapper.layout {
-    background: color-mix(in srgb, var(--t-bg1) calc(max(var(--bg-opacity), 0.3) * 100%), transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-main) 16%, transparent), inset 0 1px 0 color-mix(in srgb, var(--text-main) 30%, transparent);
-}
-/* folded: only the capsule */
-:root[data-widget][data-folded] :is(#app-content-wrapper, .wg-tools) { display: none !important; }
-:root[data-widget][data-folded] .wg-pill { max-width: none; flex: none; }   /* its whole width, measured to size the window */
-.wg-card { width: 100%; height: 100%; overflow: auto; }
-.wg-card > .today-card { margin: 0; }
-/* its screen is being arranged (desk.html): a frame to move it by, its edges to size it, its choices */
-.wg-edit { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 10px; border: 1.5px dashed color-mix(in srgb, var(--text-main) 70%, transparent); border-radius: var(--r-3); background: color-mix(in srgb, var(--t-bg1) 35%, transparent); cursor: move; user-select: none; }
+/* no window blur behind it (it would fill the whole rectangle): the glass is a little thicker to read on any picture */
+:root[data-widget][data-transparent="1"]:not([data-backdrop]):is([data-surface="liquid"], [data-surface="frosted"]) { --pane-a: calc(90% - var(--clear, 0.5) * 60%); --float-a: calc(92% - var(--clear, 0.5) * 50%); }
+/* the cell: room around it for "−" (the window is on the grid, so cells side by side keep a gap) */
+:root[data-widget] #app-content-wrapper.layout { position: fixed; inset: 10px; padding: 0; margin: 0; max-width: none; }
+:root[data-widget] #app-content-wrapper .quadrant-cell,
+:root[data-widget] .quadrant-cell:has(#module-today, #module-review) { border-radius: var(--r-2); background: var(--pane); box-shadow: var(--rim); }
+:root[data-widget][data-frost] .quadrant-cell { backdrop-filter: none; }
+/* compact: a card of Today in the cell */
+.wg-cell { width: 100%; height: 100%; }
+.wg-card { width: 100%; height: 100%; overflow: auto; scrollbar-width: none; }
+.wg-card > .today-card { margin: 0; padding: 14px 16px; background: none; box-shadow: none; border: 0; backdrop-filter: none; }
+.wg-card .today-now { border: 0; background: none; box-shadow: none; backdrop-filter: none; padding: 0; }
+/* edit mode: it stands still; anywhere moves it */
+.wg-edit { position: fixed; inset: 0; z-index: 60; cursor: grab; user-select: none; touch-action: none; }
 .wg-edit[hidden] { display: none; }
-.wg-edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.wg-edit-name { flex: 1 1 100%; font-size: var(--font-sm); color: var(--text-main); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
-.wg-chip { height: 28px; display: inline-flex; align-items: center; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--text-main) 22%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--t-bg1) 70%, transparent); color: var(--text-main); font: inherit; font-size: var(--font-xs); cursor: pointer; }
-.wg-chip:hover { background: var(--text-main); color: var(--t-bg1); }
-.wg-edit-hint { font-size: var(--font-2xs); color: var(--text-dim); }
-/* folded while arranged: the frame round the capsule, which still moves it and opens it */
-:root[data-folded] .wg-edit { padding: 0; pointer-events: none; border-radius: 999px; }
-:root[data-folded] :is(.wg-edit-bar, .wg-edit-hint) { display: none; }
+.wg-edit:active { cursor: grabbing; }
+.wg-minus {
+    position: absolute; left: 1px; top: 1px; width: 22px; height: 22px; display: grid; place-items: center; padding: 0;
+    border: 1px solid color-mix(in srgb, var(--text-main) 22%, transparent); border-radius: 50%;
+    background: color-mix(in srgb, var(--t-bg1) 88%, var(--text-main)); color: var(--text-main); cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); animation: wgIn 160ms ease-out both;
+}
+.wg-minus:hover { background: var(--text-main); color: var(--t-bg1); }
+.wg-minus:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wg-corner { position: absolute; right: 12px; bottom: 12px; width: 18px; height: 18px; cursor: nwse-resize; animation: wgIn 160ms ease-out both; }
+.wg-corner::after {
+    content: ''; position: absolute; right: 2px; bottom: 2px; width: 11px; height: 11px;
+    border-right: 2px solid color-mix(in srgb, var(--text-main) 70%, transparent); border-bottom: 2px solid color-mix(in srgb, var(--text-main) 70%, transparent);
+    border-bottom-right-radius: min(6px, var(--r-2));
+}
+@keyframes wgIn { from { opacity: 0; transform: scale(0.85); } }
+
+/* the dock on the desktop: a pill of icons, standing up on the left and right edges */
+:root[data-widget="dock"] #app-content-wrapper { display: none !important; }
+:root[data-widget="dock"] body { display: grid; place-items: center; height: 100vh; margin: 0; overflow: hidden; }
+.desk-dock {
+    display: flex; align-items: center; gap: 2px; padding: 6px; border-radius: var(--r-3);
+    background: var(--float); box-shadow: var(--rim); user-select: none;
+}
+:root[data-edge="left"] .desk-dock, :root[data-edge="right"] .desk-dock { flex-direction: column; }
+.dd-item {
+    width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-pill);
+    background: transparent; color: var(--text-dim); cursor: pointer; transition: background-color var(--dur-fast, 120ms) ease, color var(--dur-fast, 120ms) ease;
+}
+.dd-item:hover { background: var(--chip-hi); color: var(--text-main); }
+.dd-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.dd-item.is-done { background: var(--text-main); color: var(--t-bg1); }
+.dd-line { flex: none; width: 1px; height: 24px; margin: 0 4px; background: var(--hair); }
+:root[data-edge="left"] .dd-line, :root[data-edge="right"] .dd-line { width: 24px; height: 1px; margin: 4px 0; }
+/* edit mode: the dock moves (to another edge, another screen) */
+:root[data-widget="dock"][data-editing] .desk-dock { cursor: grab; outline: 1.5px dashed color-mix(in srgb, var(--text-main) 55%, transparent); outline-offset: 3px; }
+:root[data-widget="dock"][data-editing] .dd-item[data-sec] { pointer-events: none; opacity: 0.55; }
+@media (prefers-reduced-motion: reduce) { .wg-minus, .wg-corner { animation: none; } }

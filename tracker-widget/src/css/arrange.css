@@ -25,9 +25,6 @@
 .arr-x { right: 8px; width: 32px; justify-content: center; padding: 0; cursor: pointer; }
 .arr-x:hover { background: var(--text-main); color: var(--t-bg1); }
 /* a copy of the piece on the desktop (the Windows app, js/core/widgets.js) */
-.arr-desk { position: absolute; top: 8px; right: 46px; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: none; border-radius: var(--r-1); background: color-mix(in srgb, var(--t-bg2) 86%, var(--text-main)); color: var(--text-main); box-shadow: var(--rim); cursor: pointer; }
-.arr-desk:hover { background: var(--text-main); color: var(--t-bg1); }
-.arr-cover:has(.arr-desk) .arr-name { max-width: calc(100% - 98px); }
 .arr-x::after { content: ''; position: absolute; inset: -6px; }
 
 /* the name takes the place of the title under it */

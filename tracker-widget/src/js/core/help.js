@@ -194,8 +194,7 @@
                     R('{Alt+Shift+H}', 'Cortex as the HUD, on top of everything; again: back to the whole app.'),
                     R('{Alt+Shift+Space}', 'Pause or resume the timer; with none running, start what comes next.'),
                     R('{Alt+Shift+G}', 'Ghost HUD: only the timer, see-through, and clicks go to the window below.'),
-                    R('{Alt+Shift+D}', 'Your desktop widgets in front of your windows; click elsewhere and they go back.'),
-                    R('{Alt+Shift+E}', 'Arrange the widgets on the screen the pointer is on: a grid comes up; again: done.')
+                    R('{Alt+Shift+E}', 'Edit the desktop: a grid on every screen, to add, move and size your widgets; again: done.')
                 ], 'They work with Cortex minimised or behind other windows. Settings → HUD says if another program already uses one.'),
                 G('In the command bar', [
                     R('{Enter} · {Tab}', 'Run · complete.'),
@@ -467,11 +466,11 @@
                 G('Desktop app', [
                     R('HUD', '{H}: the window shrinks into a small one on top of the others (again: back to the whole app), with search and the cards you choose (Timer / up next, Timeline, Study windows, Tasks, Meals, Routines, Next exam: Settings → HUD); Compact keeps only the timer and search.'),
                     R('Ghost HUD', '{Alt+Shift+G}: only the timer, see-through, clicks go through it.'),
-                    R('Widgets', 'Any view of Cortex, or a piece of Today, on your desktop: bare text with its name in a capsule, below your windows; point at it and the glass comes up. Click the capsule to fold the widget into it, drag the capsule to move it. Each one is a copy: the view stays in the app, with the same data. It remembers its place on every screen, and if a screen is unplugged it waits on the main one. With a widget on, closing Cortex only hides it: it stays next to the clock (click: open; right click: widgets in front, arrange, quit).'),
-                    R('Put on the desktop', 'In Arrange (E) every piece has the screen button; or pull the piece out of the window and let go where you want it. Let go of a widget over the Cortex window and it goes back into the app. Or Settings → Desktop, view by view.'),
-                    R('Arrange the desktop', '{Alt+Shift+E}, the grid button of a widget, or Settings → Desktop: a grid comes up on that screen, its widgets come in front and snap to it while you move or size them. Each one says when it shows: always, while you focus, or when you are not focusing. Done (or {Alt+Shift+E} again) and the grid goes.'),
-                    R('Widgets in front', '{Alt+Shift+D}: all of them in front of your windows; click elsewhere and they go back.'),
-                    R('Start with Windows', 'Settings → Desktop: Cortex opens hidden when you sign in, with your widgets and its icon next to the clock.'),
+                    R('Widgets', 'A view of Cortex on your desktop, under your windows: a cell like its module, with no name, that you use as in the app. Some views can be compact: the card Today has for them (the day plan as the next hours, all tasks as today’s). Sizes as on iOS: small, medium, large, extra large.'),
+                    R('The dock', 'The sections of Cortex and Edit the desktop, on the primary screen, against the edge you choose (not the taskbar’s). It sits under your windows; push the pointer against its edge and it comes up in front of them. A section opens Cortex on it.'),
+                    R('Edit the desktop', '{Alt+Shift+E}, the last button of the dock, or Settings → Desktop: a grid comes up on every screen. Widgets stand still: drag one to move it, its corner to size it, “−” takes it away; they snap to the grid. + opens the gallery: a view, its size, compact or whole, Add. Drag the dock to another edge, or to another screen to make it the primary one. ✓ or {Esc}: done.'),
+                    R('Situations', 'The screens connected now are a situation (at home with two screens, out with the laptop alone): each keeps its widgets, primary screen and dock, and comes back when you connect the same screens. A new one starts with what the primary screen had. Rename or forget them in Settings → Desktop.'),
+                    R('Start with Windows', 'Settings → Desktop: Cortex opens hidden when you sign in, with the dock, your widgets and its icon next to the clock. Closing the Cortex window keeps it there (click the icon: open; right click: edit the desktop, quit).'),
                     R('Glass', '{T} or its button in the header: the desktop shows through the window; tint and blur in Settings → Appearance.'),
                     R('Notifications', 'Windows notifications for the reminders, without sound.'),
                     R('Updates', 'The app follows the site by itself: what is new is downloaded in the background and opens with Reload, or the next time you open Cortex. Your data is not touched. Settings → About says which version you have.')
@@ -488,7 +487,7 @@
                     R('Appearance', 'Of this device: what the dock holds; theme (Terminal or Glass); cards and menus of liquid glass, frosted or solid, how clear, and their corners; course colours; font; width; density; the strip of the day; glass window, blur and tint (desktop).'),
                     R('Focus & study', 'How study windows plan, what Cortex learned (Forget), places and timetables, tasks and routines, reminders and notifications.'),
                     R('HUD', 'Compact, the shortcuts from any app (desktop), the HUD’s cards and their order.'),
-                    R('Desktop', 'Windows app: start with Windows, every view of Cortex as a widget on your desktop and when it shows, a map of your screens and Arrange for each.'),
+                    R('Desktop', 'Windows app: edit the desktop, start with Windows, the primary screen and the dock’s edge, the situations and their names, and how the widgets look (like Cortex, or their own glass, clearness and corners).'),
                     R('Background', 'What moves behind the app on this device, around the cards or through them: a vector field, with its particles, colours and how the cursor stirs it, or a lattice, a real function on the integers drawn as a moving 3D surface. In a full screen focus session it is always there, slower. Changing one turns it slowly into the next; Change every… walks through them. What the cards let through is in Appearance.'),
                     R('Modules', 'What you use: how often you open each module, and whether Cortex adapts to it. Switch modules on or off; Today is always on.'),
                     R('Account & sync', 'Sign in, sync now, saved conflicts, calendars (Apple, Google, Outlook), sync through a GitHub Gist.'),
