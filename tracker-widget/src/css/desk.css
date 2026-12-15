@@ -1,0 +1,39 @@
+/* --- css/desk.css: the grid over a screen while you arrange its widgets (desk.html) --- */
+@import url('fonts.css');
+:root { color-scheme: dark; --g: 24px; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+html, body { margin: 0; height: 100%; overflow: hidden; color: #ffffff; }
+/* the desktop dimmed, and a dot where the lines of the grid cross: the widgets' corners land on them */
+body {
+    background-color: rgba(0, 0, 0, 0.5);
+    background-image: radial-gradient(circle, rgba(255, 255, 255, 0.34) 1.2px, transparent 1.7px);
+    background-size: var(--g) var(--g);
+    background-position: calc(var(--g) / -2) calc(var(--g) / -2);
+    animation: dk-in 180ms ease-out;
+}
+@keyframes dk-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body { animation: none; } }
+.dk-bar {
+    position: fixed; top: var(--bar-y, 18px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+    padding: 6px 6px 6px 16px; border-radius: 999px; background: rgba(10, 10, 10, 0.84); border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 12px 32px rgba(0, 0, 0, 0.4); font-size: 13px; white-space: nowrap;
+}
+.dk-hint { color: rgba(255, 255, 255, 0.64); font-size: 12px; }
+.dk-bar button, .dk-items button {
+    height: 30px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.22);
+    background: transparent; color: #ffffff; font: inherit; font-size: 12px; cursor: pointer;
+}
+.dk-bar button:hover, .dk-items button:hover { background: #ffffff; color: #000000; }
+.dk-bar button.is-main { background: #ffffff; color: #000000; border-color: #ffffff; }
+.dk-bar button:focus-visible, .dk-items button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+.dk-list {
+    position: fixed; top: var(--list-y, 68px); left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 48px));
+    max-height: calc(100vh - var(--list-y, 68px) - 16px); overflow: auto; padding: 16px; border-radius: 22px; background: rgba(10, 10, 10, 0.92); border: 1px solid rgba(255, 255, 255, 0.16); font-size: 12px;
+}
+.dk-list[hidden] { display: none; }
+.dk-group + .dk-group { margin-top: 14px; }
+.dk-group h3 { margin: 0 0 8px; font-size: 11px; font-weight: 400; color: rgba(255, 255, 255, 0.58); }
+.dk-items { display: flex; flex-wrap: wrap; gap: 6px; }
+/* the bar went to the bottom: the list opens above it */
+:root[data-low] .dk-list { top: auto; bottom: calc(100vh - var(--bar-y) + 8px); max-height: calc(var(--bar-y) - 24px); }
+/* already on the desktop (maybe on another screen): it comes to this one */
+.dk-items button.is-on { border-style: dashed; color: rgba(255, 255, 255, 0.7); }

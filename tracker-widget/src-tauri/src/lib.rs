@@ -464,15 +464,28 @@ fn app_quit(app: tauri::AppHandle) {
 fn tray(app: &tauri::App) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    use tauri::menu::PredefinedMenuItem;
     let open = MenuItem::with_id(app, "open", "Open Cortex", true, None::<&str>)?;
+    let front = MenuItem::with_id(app, "front", "Widgets in front", true, Some("Alt+Shift+D"))?;
+    let arrange = MenuItem::with_id(app, "arrange", "Arrange the widgets on this screen", true, Some("Alt+Shift+E"))?;
     let quit_item = MenuItem::with_id(app, "quit", "Quit Cortex", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &quit_item])?;
+    let line = PredefinedMenuItem::separator(app)?;
+    let menu = Menu::with_items(app, &[&open, &front, &arrange, &line, &quit_item])?;
     let mut b = TrayIconBuilder::with_id("cortex").tooltip("Cortex").menu(&menu).show_menu_on_left_click(false);
     if let Some(icon) = app.default_window_icon() {
         b = b.icon(icon.clone());
     }
     b.on_menu_event(|app, e| match e.id().as_ref() {
         "open" => widgets::show_main(app),
+        "front" => {
+            widgets::desk_peek(app.clone(), Some(true));
+        }
+        "arrange" => {
+            let a = app.clone();
+            tauri::async_runtime::spawn(async move {
+                let _ = widgets::desk_edit(a, Some("cursor".into())).await;
+            });
+        }
         "quit" => quit(app),
         _ => {}
     })
@@ -556,6 +569,12 @@ pub fn run() {
             widgets::widgets_info,
             widgets::widget_set,
             widgets::widget_place,
+            widgets::widget_fold,
+            widgets::widget_when,
+            widgets::widget_watch,
+            widgets::widgets_studying,
+            widgets::desk_edit,
+            widgets::desk_peek,
             widgets::show_main_window,
             live::live_info,
             live::live_check,

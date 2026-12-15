@@ -43,12 +43,12 @@
         document.body.appendChild(a);
         return;
     }
-    // A WIDGET: one module on the desktop, in a window of its own (src-tauri/src/widgets.rs tells the page
+    // A WIDGET: one view on the desktop, in a window of its own (src-tauri/src/widgets.rs tells the page
     // which one before it starts). The same app on your data as this computer has it; it saves nothing
     // itself: what you change there goes to the main window (js/core/widgets.js), which saves and syncs.
     const WIDGET = (() => {
         const k = window.__CORTEX_WIDGET__;
-        return !GUEST && window.__TAURI__ && window.top === window.self && typeof k === 'string' && /^[a-z]{2,12}$/.test(k) ? k : null;
+        return !GUEST && window.__TAURI__ && window.top === window.self && typeof k === 'string' && /^[a-z][a-z0-9_]{1,23}$/.test(k) ? k : null;
     })();
     if (WIDGET) window.CortexWidget = WIDGET;
     if (GUEST) {

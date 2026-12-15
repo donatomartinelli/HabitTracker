@@ -407,3 +407,6 @@ body.mobile-view-mode .hx-intro { font-size: var(--font-xs); }
 .wg-box { position: absolute; box-sizing: border-box; padding: 2px 4px; border: 1px solid var(--border-bright); border-radius: 4px; background: color-mix(in srgb, var(--text-main) 14%, transparent); color: var(--text-main); font: inherit; font-size: var(--font-2xs); text-align: left; line-height: 1.2; overflow: hidden; cursor: grab; touch-action: none; }
 .wg-box:hover, .wg-box:focus-visible { background: color-mix(in srgb, var(--text-main) 22%, transparent); }
 .wg-box.is-moving { cursor: grabbing; z-index: 2; }
+.wg-screen.is-editing { border-style: dashed; border-color: var(--text-main); }
+.wg-arrange { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-1) 0 var(--space-2); }
+.wg-when { width: auto; min-width: 0; }

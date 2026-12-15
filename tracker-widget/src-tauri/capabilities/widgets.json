@@ -3,7 +3,8 @@
   "identifier": "widgets",
   "description": "The desktop widgets (src/widgets.rs, js/core/widgets.js): moved by hand, glass, closed from their own button",
   "windows": [
-    "widget-*"
+    "widget-*",
+    "desk-grid"
   ],
   "permissions": [
     "core:window:default",

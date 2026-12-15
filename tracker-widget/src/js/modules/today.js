@@ -1010,6 +1010,8 @@
     }
 
     window.CortexToday = { cardHtml: hudCardHtml, bindCards, liveTick: (el) => liveTick(el), watchAllDone,
+        // how much of today is done (the capsule of a widget, js/core/widgets.js)
+        counts: () => { const items = getTodayTasks(); return { done: items.filter(i => i.done).length, total: items.length }; },
         // for js/core/arrange.js: the board as it is, as it would be, and the new one to keep
         board: {
             root: () => document.getElementById('module-today'),

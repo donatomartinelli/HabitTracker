@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arrange the desktop</title>
+<link rel="stylesheet" href="css/desk.css">
+</head>
+<!-- The grid over a screen while you arrange its widgets (src-tauri/src/widgets.rs: desk_edit, js/core/desk.js).
+     The widgets of this screen are in front of it and snap to the grid while you move or size them. -->
+<body>
+<div class="dk-bar" role="toolbar" aria-label="Arrange the desktop">
+    <span class="dk-name" id="dk-name">Arranging this screen</span>
+    <span class="dk-hint">Move and size your widgets: they snap to the grid</span>
+    <button type="button" id="dk-add" aria-expanded="false" aria-controls="dk-list">Add</button>
+    <button type="button" id="dk-done" class="is-main">Done</button>
+</div>
+<div class="dk-list" id="dk-list" hidden></div>
+<script src="js/core/desk.js"></script>
+</body>
+</html>
