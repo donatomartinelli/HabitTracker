@@ -29,6 +29,20 @@
             return host ? host.guest(window.frameElement) : null;
         } catch (e) { return null; }
     })();
+    // Inside another site's frame (clickjacking: a page that shows your Cortex and steers your clicks).
+    // Your own frames (the phone shown on the computer) are the same site, and pass.
+    const FRAMED_ELSEWHERE = (() => {
+        if (window.top === window.self) return false;
+        try { return window.top.location.origin !== window.location.origin; } catch (e) { return true; }
+    })();
+    if (FRAMED_ELSEWHERE) {
+        document.body.textContent = '';
+        const a = document.createElement('a');
+        a.href = window.location.href; a.target = '_top'; a.rel = 'noopener'; a.textContent = 'Open Cortex';
+        a.style.cssText = 'display:block;padding:24px;color:#fff;font:14px monospace';
+        document.body.appendChild(a);
+        return;
+    }
     if (GUEST) {
         window.CortexGuest = GUEST;
         try { delete window.__TAURI__; } catch (e) { /* below */ }
@@ -421,14 +435,20 @@
         } catch (e) { /* non supportato */ }
     }
 
+    // How long opening takes, step by step (DevTools → Performance, or performance.getEntriesByType('mark')):
+    // cortex:data = your data read, cortex:scripts = the app loaded, cortex:ready = the first screen drawn
+    const mark = (name) => { try { performance.mark(name); } catch (e) { /* old browser */ } };
+
     async function start() {
         preloadScripts(APP_SCRIPTS);
         await hydrate();
+        mark('cortex:data');
         await loadScriptsInOrder(APP_SCRIPTS);
+        mark('cortex:scripts');
 
         // Gli script sono stati caricati dopo l'evento DOMContentLoaded originale:
         // lo rilancio così i moduli eseguono la loro inizializzazione come prima.
-        const fire = () => document.dispatchEvent(new Event('DOMContentLoaded', { bubbles: true }));
+        const fire = () => { document.dispatchEvent(new Event('DOMContentLoaded', { bubbles: true })); mark('cortex:ready'); };
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fire, { once: true });
         else fire();
 

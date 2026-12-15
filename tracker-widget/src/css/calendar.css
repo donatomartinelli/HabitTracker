@@ -21,7 +21,7 @@
 :root:is([data-backdrop], [data-transparent]) .cal-grid { background: transparent; gap: 2px; }
 :root:is([data-backdrop], [data-transparent]) .cal-day { background: var(--chip); }
 .cal-day:hover { background: var(--chip-hi) !important; }
-.cal-day.is-out { opacity: 0.38; }
+.cal-day.is-out { opacity: 0.66; }     /* another month: quieter, still readable (4.5:1) */
 .cal-n { align-self: flex-start; display: inline-flex; align-items: center; justify-content: center; min-width: 25px; height: 25px; padding: 0 5px; border-radius: 13px; color: var(--text-muted); font-size: var(--font-xs); font-variant-numeric: tabular-nums; }
 .cal-day.is-past .cal-n { color: var(--text-dim); }
 .cal-day.is-today .cal-n { background: var(--text-main); color: var(--t-bg1); font-weight: 600; }

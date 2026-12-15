@@ -86,6 +86,11 @@ function registerAndRefreshServiceWorker() {
         navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
             reg.update().catch(() => {});
         }).catch(() => {});
+        // a new version is on the device (sw.js read version.json): it starts at the next opening, or now
+        navigator.serviceWorker.addEventListener('message', (e) => {
+            if (!e.data || e.data.type !== 'cortex:updated' || typeof window.cortexActionToast !== 'function') return;
+            window.cortexActionToast('Cortex was updated.', () => location.reload(), 'Reload');
+        });
     }
 }
 
@@ -414,9 +419,30 @@ function rerenderAllAfterSync() {
         'updateExternalBridgeSettingsUI'
     ];
     for (const fn of calls) {
+        // a section you are not looking at is drawn when you open it (js/core/workspace.js): not now
+        if (isOnlyHidden(fn)) continue;
         try { if (typeof window[fn] === 'function') window[fn](); }
         catch (e) { console.error('[SYNC] errore ridisegnando', fn, e); }
     }
+}
+
+// Where each of those draws. All of its places put away (in #module-registry) = nothing to redraw.
+const SYNC_RENDER_ROOTS = {
+    renderCalendar: ['module-calendar', 'module-cal-agenda', 'module-cal-grid'],
+    renderWeeklyPlanner: ['module-planner'],
+    renderDayPlannerModule: ['module-plan'],
+    renderDiet: ['module-diet', 'module-diet-foods', 'module-diet-today', 'module-diet-week', 'module-diet-weight'],
+    renderGymDashboard: ['module-gym', 'module-gym-split', 'module-gym-today'],
+    renderMoneyDashboard: ['module-money', 'module-m-analytics', 'module-m-bills', 'module-m-chart', 'module-m-incubator', 'module-m-summary', 'module-m-tx', 'module-m-vaults'],
+    renderUniDashboard: ['module-uni', 'module-uni-appeals', 'module-uni-lectures', 'module-uni-libretto', 'module-uni-roadmap'],
+    renderNoteCategories: ['module-notes', 'module-notes-ask', 'module-notes-browse', 'module-notes-graph', 'module-notes-write'],
+    renderReadingModule: ['module-reading']
+};
+function isOnlyHidden(fn) {
+    const ids = SYNC_RENDER_ROOTS[fn];
+    if (!ids) return false;
+    const els = ids.map(id => document.getElementById(id)).filter(Boolean);
+    return els.length > 0 && els.every(el => el.closest('#module-registry'));
 }
 
 // ============================================================================

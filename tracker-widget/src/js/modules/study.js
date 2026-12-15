@@ -1179,7 +1179,7 @@
         LOADS, PHASES, LENGTHS, BREAK_AFTER, STEP,
         loadOf, guessLoad, kindColor, isTimeTarget, progress, targetFor, unitMinutes, fmtDur, fmt, toMin,
         phaseLabel, phaseInfo, lengthOf, defaultLength, noteLengthPick, splitMemo, rememberSplit, roundSplit,
-        remainingToday, isAhead, candidateSubjects, defaultSubjectIds, byKind, busyIntervals, placesOn, openingText,
+        remainingToday, isAhead, candidateSubjects, defaultSubjectIds, byKind, busyIntervals, freeSegments, placesOn, openingText,
         getWindows, findWindow, sessionsOf, computePlan, capacity, applyPlan, saveWindow, removeWindow, deleteWindow, replanWindow, resplit, keepsOwn, dayStudy, windowStudy, totalText, isStretching,
         settleSession, replanAfterFocus, unassignedFocus, assignFocus, ignoreFocus,
         creditMinutes, markPinned, startWindow, openEditor, closeEditor,

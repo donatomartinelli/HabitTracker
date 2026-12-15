@@ -7,6 +7,7 @@
 //   surface / glassClear → what the cards are made of: liquid glass, frosted glass or solid; how clear the glass is
 //   corners / colours   → square, soft or round; course colours as small marks, as full blocks, or none
 //   dock                → which sections the dock holds (empty: it follows what you use)
+//   hidden              → the modules switched off on this device: { gym: false, notes: true } (js/core/navigator.js)
 //   todayStrip          → the strip of the day at the top of Today
 //   todayCards          → the cards of Today: which ones, where and how big (js/core/cards.js)
 //   studyLenPicks / studySplitMemo → what study windows learn from your choices (session length, split)
@@ -28,10 +29,12 @@
 const PREFS_KEY = 'cortex_prefs';
 const DEVICE_PREFS_KEY = 'cortex_prefs_device';
 const MACHINE_KEYS = ['transparent', 'glassLevel', 'glassBlur', 'notify', 'hudCards', 'hudCompact'];
-const LOOK_KEYS = ['theme', 'font', 'width', 'density', 'backdrop', 'planMeals', 'planGhosts', 'adapt', 'surface', 'glassClear', 'corners', 'colours', 'dock', 'todayStrip', 'todayCards'];
+const LOOK_KEYS = ['theme', 'font', 'width', 'density', 'backdrop', 'planMeals', 'planTrips', 'adapt', 'surface', 'glassClear', 'corners', 'colours', 'dock', 'todayStrip', 'todayCards', 'hidden'];
 const DEVICE_PREF_KEYS = [...MACHINE_KEYS, ...LOOK_KEYS];
 const LOOK_KINDS = ['phone', 'tablet', 'computer'];
 const MY_KIND = window.CortexDevices ? CortexDevices.kind() : 'computer';
+// What a device hides until you say otherwise: on the phone Notes is written on the computer (asked on 2026-12-15)
+const defaultHiddenOf = (kind) => (kind === 'phone' ? { notes: true } : {});
 const pickPrefs = (obj, keys) => { const o = {}; keys.forEach(k => { if (obj && obj[k] !== undefined) o[k] = obj[k]; }); return o; };
 const omitPrefs = (obj, keys) => { const o = Object.assign({}, obj || {}); keys.forEach(k => delete o[k]); return o; };
 
@@ -105,8 +108,9 @@ const PREFS_DEFAULTS = {
     studyLenPicks: {},          // session length (30/45/60) → how many times you picked it (js/modules/study.js)
     studySplitMemo: {},         // set of tasks → how you split the time last time
     planMeals: true,            // Plan → Day: the column of the meals beside the timeline — per device
-    planGhosts: null,           // Plan → Day: the ghost layer chips, open or folded (null: folded on the phone) — per device
-    ghostKinds: ['study', 'transport', 'other'],   // the order of the kinds of ghost layers
+    planTrips: true,            // Plan → Day: the trains and buses in their column beside the timeline — per device
+    ghostKinds: ['study', 'transport', 'other'],   // the order of the kinds of places and timetables
+    hidden: defaultHiddenOf(MY_KIND),   // modules switched off on this device
     notify: true,               // reminders (study window soon, session done, break over): js/core/reminders.js — per device
     hudCards: HUD_CARD_DEFS.map(c => ({ key: c.key, on: c.def })),
     hudCompact: false,
@@ -136,6 +140,18 @@ let cortexPrefs = (function () {
     if (device.font === undefined && !window.CortexGuest) { try { device.font = localStorage.getItem('cortex_font') || undefined; } catch (e) { /* the default one */ } }
     return normalizePrefs(Object.assign({}, PREFS_DEFAULTS, omitPrefs(synced, DEVICE_PREF_KEYS), pickPrefs(device, DEVICE_PREF_KEYS), pickPrefs(looks[MY_KIND], LOOK_KEYS)));
 })();
+
+// The dock: sections in order, at most four. Health became Gym and Food (December 2026)
+function splitHealth(list) {
+    if (!Array.isArray(list)) return [];
+    return list.flatMap(k => (k === 'health' ? ['gym', 'food'] : [k]))
+        .filter((k, i, a) => typeof k === 'string' && k !== 'today' && a.indexOf(k) === i).slice(0, 4);
+}
+function plainHidden(v) {
+    const out = {};
+    if (plainObj(v)) Object.entries(v).forEach(([k, on]) => { if (/^[a-z_]+$/.test(k) && typeof on === 'boolean') out[k] = on; });
+    return out;
+}
 
 function normalizePrefs(p) {
     const out = Object.assign({}, PREFS_DEFAULTS, p || {});
@@ -180,12 +196,15 @@ function normalizePrefs(p) {
     oneOf('colours', ['quiet', 'full', 'mono']);
     const gc = Number(out.glassClear);
     out.glassClear = Number.isFinite(gc) ? Math.max(0, Math.min(1, Math.round(gc * 100) / 100)) : PREFS_DEFAULTS.glassClear;
-    out.dock = Array.isArray(out.dock) ? out.dock.filter((k, i, a) => typeof k === 'string' && k !== 'today' && a.indexOf(k) === i).slice(0, 4) : [];
+    out.dock = splitHealth(out.dock);
+    if (out.startScreen === 'health') out.startScreen = 'gym';
+    out.hidden = plainHidden(out.hidden);
     out.todayStrip = out.todayStrip !== false;
     const plain = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.assign({}, v) : {});
     out.planMeals = out.planMeals !== false;
     out.adapt = out.adapt !== false;
-    out.planGhosts = typeof out.planGhosts === 'boolean' ? out.planGhosts : null;
+    out.planTrips = out.planTrips !== false;
+    delete out.planGhosts;          // the ghost layer chips of Plan → Day are gone (December 2026)
     const kinds = ['study', 'transport', 'other'];
     const picked = Array.isArray(out.ghostKinds) ? out.ghostKinds.filter((k, i, a) => kinds.includes(k) && a.indexOf(k) === i) : [];
     out.ghostKinds = [...picked, ...kinds.filter(k => !picked.includes(k))];
@@ -195,7 +214,13 @@ function normalizePrefs(p) {
     if (!['vt323', 'jetbrains', 'space', 'classic'].includes(out.font)) out.font = PREFS_DEFAULTS.font;
     const looks = plain(out.looks);
     out.looks = {};
-    LOOK_KINDS.forEach(k => { if (plainObj(looks[k])) out.looks[k] = pickPrefs(looks[k], LOOK_KEYS); });
+    LOOK_KINDS.forEach(k => {
+        if (!plainObj(looks[k])) return;
+        const look = pickPrefs(looks[k], LOOK_KEYS);
+        if (look.dock !== undefined) look.dock = splitHealth(look.dock);
+        if (look.hidden !== undefined) look.hidden = plainHidden(look.hidden);
+        out.looks[k] = look;
+    });
     // settings that are gone: fixed study rhythms, the accent colour, the side menu, the focus animations, the big clock
     ['studyRhythm', 'studyOrder', 'studyCustomWork', 'studyCustomBreak', 'studyStylePicks', 'studyLenShift',
         'accent', 'nav', 'focusAnim', 'focusShowTime', 'focusShowTimeHome', 'focusBackdrop', 'todayClock', 'fieldInFocus'].forEach(k => delete out[k]);
@@ -368,7 +393,7 @@ function applyPrefs(opts = {}) {
     if (window.CortexGlass) CortexGlass.refresh();
     applyDayHours();
     if (opts.rerender) {
-        ['renderNavChrome', 'renderWeeklyPlanner', 'renderDayPlannerModule', 'renderTodayModule', 'renderHudPod'].forEach(fn => {
+        ['afterModulesChanged', 'renderWeeklyPlanner', 'renderDayPlannerModule', 'renderHudPod'].forEach(fn => {
             try { if (typeof window[fn] === 'function') window[fn](); } catch (e) { console.error('[prefs]', fn, e); }
         });
     }
@@ -380,6 +405,7 @@ window.applySyncedPrefs = applySyncedPrefs;
 window.getCortexPrefs = syncedPrefs;          // what goes into the cloud
 window.saveLookOf = saveLookOf;
 window.isDevicePref = isDevicePref;
+window.defaultHiddenOf = defaultHiddenOf;
 window.toggleTransparent = toggleTransparent;
 window.setTheme = setTheme;
 

@@ -27,7 +27,7 @@
     const SLOT_EDGE = 1.3;       // how much more a section must be used to take another one's place
     const MIN_VISIT = 5;         // seconds: less than this is passing through
     const IDLE = 120;            // seconds without a touch or a key: you are not there any more
-    const DEFAULT_SLOTS = ['plan', 'notes'];
+    const DEFAULT_SLOTS = ['plan', 'gym'];
 
     // ------------------------------------------------------------------ dates (always local)
     const pad = (n) => String(n).padStart(2, '0');
@@ -40,16 +40,22 @@
 
     // ------------------------------------------------------------------ data
     // days: { 'YYYY-MM-DD': { module: { o: times opened, s: seconds, p: [weight in each part of the day] } } }
+    // Health became two sections, Gym and Food (December 2026)
+    const split = (list, one) => (Array.isArray(list) ? list.filter(k => typeof k === 'string')
+        .flatMap(k => (k === 'health' ? (one ? ['gym'] : ['gym', 'food']) : [k])).filter((k, i, a) => a.indexOf(k) === i) : []);
     function normalize(raw) {
         const d = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
         const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+        const plan = Object.assign({}, obj(d.plan));
+        if (plan.slots) plan.slots = split(plan.slots, true);
+        if (plan.quiet) plan.quiet = split(plan.quiet);
         return {
             v: 1,
             since: /^\d{4}-\d\d-\d\d$/.test(d.since) ? d.since : null,
             days: obj(d.days),
-            keep: Array.isArray(d.keep) ? d.keep.filter(k => typeof k === 'string') : [],   // sections that never fold away
+            keep: split(d.keep),                                                            // sections that never fold away
             keepSlots: d.keepSlots === true,                                                // the phone's bar stays as it is
-            plan: obj(d.plan)                                                               // today's arrangement
+            plan                                                                            // today's arrangement
         };
     }
     function add(data, key, when, { opens = 0, seconds = 0 } = {}) {
@@ -107,7 +113,8 @@
     function slots(data, today, sections, prev) {
         const keys = Object.keys(sections).filter(k => k !== 'today');
         const out = (Array.isArray(prev) && prev.length ? prev : DEFAULT_SLOTS).filter(k => keys.includes(k)).slice(0, 2);
-        keys.forEach(k => { if (out.length < 2 && !out.includes(k)) out.push(k); });
+        // a place left by a section switched off on this device: the usual ones first, then the others in order
+        [...DEFAULT_SLOTS, ...keys].forEach(k => { if (out.length < 2 && keys.includes(k) && !out.includes(k)) out.push(k); });
         if (activeDays(data, today, 28).length < SLOT_DAYS) return out;
         const all = scores(data, today);
         const score = (sec) => sections[sec].reduce((a, k) => a + (all[k] || 0), 0);
@@ -250,7 +257,16 @@
             return usual(data, clock(), allowed);
         },
         quietSections: () => (on() ? (plan().quiet || []) : []),
-        slots: () => (on() ? plan().slots : null) || DEFAULT_SLOTS.slice(),
+        slots() {
+            if (!on()) return DEFAULT_SLOTS.slice();
+            const p = plan(), secs = sectionMap();
+            // a section switched off today on this device leaves its place at once, not tomorrow
+            if (Array.isArray(p.slots) && p.slots.some(k => !secs[k]) && Object.keys(secs).length) {
+                p.slots = slots(data, dayOf(clock()), secs, p.slots.filter(k => secs[k]));
+                save();
+            }
+            return p.slots || DEFAULT_SLOTS.slice();
+        },
         summary: () => summary(data, dayOf(clock())),
         since: () => data.since,
         reset() { data = normalize(null); if (cur) { cur.secs = 0; cur.counted = false; cur.unsaved = 0; } save(); redraw(); }

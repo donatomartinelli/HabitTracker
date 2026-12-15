@@ -46,6 +46,7 @@ function authHeaders(): Record<string, string> {
 
 async function rest(path: string, init: RequestInit = {}) {
   const res = await fetch(`${SB_URL}/rest/v1/${path}`, {
+    signal: AbortSignal.timeout(8_000),
     ...init,
     headers: { ...authHeaders(), "Content-Type": "application/json", ...(init.headers as Record<string, string> ?? {}) },
   });
@@ -167,6 +168,7 @@ Deno.serve(async (req) => {
     return json({ ok: false, message: "Unknown request (do=tomorrow or today)" }, 400);
   } catch (err) {
     console.error(err);
-    return json({ ok: false, message: `Qualcosa non ha funzionato: ${String((err as Error)?.message ?? err).slice(0, 120)}` }, 500);
+    // the details stay in the function's log: whoever calls gets no hint of how it is made
+    return json({ ok: false, message: "Qualcosa non ha funzionato: riprova tra poco." }, 500);
   }
 });

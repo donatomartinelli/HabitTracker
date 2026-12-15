@@ -2,7 +2,7 @@
 // APP SHELL NAVIGATION
 //
 // Cortex has two ways to look at things:
-//   1. SECTIONS (default) — Today · Plan · Notes · Study · Money · Health.
+//   1. SECTIONS (default) — Today · Plan · Notes · Study · Money · Gym · Food.
 //      Each section shows one module at a time, with tabs when it has more than one.
 //   2. TILES — the free-form tiling dashboard (drag, split, saved views).
 //
@@ -16,9 +16,12 @@ const NAV_SECTIONS = {
     notes:  { label: 'Notes',  tabs: [{ key: 'notes', label: 'Notes' }] },
     study:  { label: 'Study',  tabs: [{ key: 'uni', label: 'University' }, { key: 'reading', label: 'Reading' }] },
     money:  { label: 'Money',  tabs: [{ key: 'money', label: 'Money' }] },
-    health: { label: 'Health', tabs: [{ key: 'gym', label: 'Gym' }, { key: 'diet', label: 'Diet' }] }
+    gym:    { label: 'Gym',    tabs: [{ key: 'gym', label: 'Gym' }] },
+    food:   { label: 'Food',   tabs: [{ key: 'diet', label: 'Food' }] }
 };
-const NAV_ORDER = ['today', 'plan', 'notes', 'study', 'money', 'health'];
+const NAV_ORDER = ['today', 'plan', 'notes', 'study', 'money', 'gym', 'food'];
+// Gym and food were one section, Health, until December 2026: what pointed at it points at the one you were on
+const OLD_SECTIONS = { health: (tab) => (tab === 'diet' ? 'food' : 'gym') };
 const NAV_STATE_KEY = 'cortex_nav_state';
 const NAV_TILES_KEY = 'cortex_tiles_tree';
 const NAV_MOBILE_BREAKPOINT = 768;
@@ -26,6 +29,11 @@ const NAV_MOBILE_BREAKPOINT = 768;
 let navState = (function () {
     try {
         const s = JSON.parse(cortexStore.getItem(NAV_STATE_KEY) || 'null');
+        if (s && OLD_SECTIONS[s.section]) {
+            const tab = (s.lastTab || {})[s.section];
+            s.section = OLD_SECTIONS[s.section](tab);
+            if (s.lastTab) delete s.lastTab.health;
+        }
         if (s && (s.mode === 'tiles' || NAV_SECTIONS[s.section])) return Object.assign({ lastTab: {} }, s);
     } catch (e) { /* ignore */ }
     return { mode: 'section', section: 'today', lastTab: {}, lastSub: {} };
@@ -45,20 +53,23 @@ function shortModuleName(key) {
 }
 
 // ------------------------------------------------------------------
-// Optional modules: each tab except Today's can be switched off.
+// Optional modules: each tab except Today's can be switched off, on each device by itself: the phone can
+// keep only Plan and Gym while the computer has everything. What a device hides is the preference 'hidden'
+// of its look (js/core/prefs.js), so the computer can change the phone's too (Settings → Modules).
 // Switching off only hides it; the data stays and comes back when switched on.
+// ('cortex_modules' is the old switch that hid a module everywhere: still read, written only to undo it.)
 // ------------------------------------------------------------------
 const MODULES_KEY = 'cortex_modules';
 const OPTIONAL_MODULES = [
     { key: 'plan', section: 'plan', label: 'Day plan', desc: 'Timeline of your day with fixed blocks and routines' },
-    { key: 'planner', section: 'plan', label: 'Week planner', desc: 'Seven days side by side, with ghost layers' },
+    { key: 'planner', section: 'plan', label: 'Week planner', desc: 'Seven days side by side, with your trains and timetables' },
     { key: 'calendar', section: 'plan', label: 'Calendar', desc: 'Month grid and events' },
     { key: 'notes', section: 'notes', label: 'Notes', desc: 'Folders, quick capture, links between notes' },
     { key: 'uni', section: 'study', label: 'University', desc: 'Exams, credits, exam dates, study pace' },
     { key: 'reading', section: 'study', label: 'Reading', desc: 'The book you are reading, pages per night, reading goals' },
     { key: 'money', section: 'money', label: 'Money', desc: 'Your bank balance and movements, piggy banks, spending analysis, subscriptions' },
-    { key: 'gym', section: 'health', label: 'Gym', desc: 'Workout splits and progressive weights' },
-    { key: 'diet', section: 'health', label: 'Diet', desc: 'Meals, macros and body weight' }
+    { key: 'gym', section: 'gym', label: 'Gym', desc: 'Workout splits and progressive weights' },
+    { key: 'diet', section: 'food', label: 'Food', desc: 'Meals, macros and body weight' }
 ];
 // Labs: personal or advanced integrations, off by default for new users
 const LAB_MODULES = [
@@ -86,8 +97,19 @@ let enabledModules = (function () {
     } catch (e) { return {}; }
 })();
 
+const isOptional = (key) => OPTIONAL_MODULES.some(m => m.key === key);
+// What a device hides: its own from its preferences, the others' from their looks (Settings → Modules on the computer)
+function hiddenOn(kind) {
+    const mine = typeof MY_KIND === 'undefined' || kind === MY_KIND;
+    if (mine) return (typeof getPref === 'function' && getPref('hidden')) || {};
+    const look = (typeof getPref === 'function' ? getPref('looks') : {})[kind];
+    return look && look.hidden && typeof look.hidden === 'object' ? look.hidden : defaultHiddenOf(kind);
+}
+function isModuleOnFor(key, kind) {
+    return !isOptional(key) || (enabledModules[key] !== false && hiddenOn(kind)[key] !== true);
+}
 function isModuleEnabled(key) {
-    return !OPTIONAL_MODULES.some(m => m.key === key) || enabledModules[key] !== false;
+    return isModuleOnFor(key, typeof MY_KIND !== 'undefined' ? MY_KIND : 'computer');
 }
 function visibleTabs(secKey) {
     const s = NAV_SECTIONS[secKey];
@@ -96,7 +118,29 @@ function visibleTabs(secKey) {
 function isSectionEnabled(secKey) { return visibleTabs(secKey).length > 0; }
 function visibleSections() { return NAV_ORDER.filter(isSectionEnabled); }
 
+// One module on one device (kind: phone | tablet | computer; this one when left out)
+function setModuleOn(key, on, kind = typeof MY_KIND !== 'undefined' ? MY_KIND : 'computer') {
+    if (!isOptional(key)) { setModuleEnabled(key, on); return; }
+    // the old switch hid it everywhere: it becomes hidden on each device, then this one changes
+    if (enabledModules[key] === false) {
+        enabledModules[key] = true;
+        cortexStore.setItem(MODULES_KEY, JSON.stringify(enabledModules));
+        (typeof LOOK_KINDS !== 'undefined' ? LOOK_KINDS : ['phone', 'tablet', 'computer']).forEach(k => { if (k !== kind) writeHidden(k, key, true); });
+    }
+    writeHidden(kind, key, !on);
+    if (typeof markLocalChangeForCloud === 'function') markLocalChangeForCloud();
+    afterModulesChanged();
+}
+function writeHidden(kind, key, hide) {
+    const next = Object.assign({}, hiddenOn(kind), { [key]: hide });
+    if (typeof MY_KIND === 'undefined' || kind === MY_KIND) setPref('hidden', next, { rerender: false });
+    else if (typeof saveLookOf === 'function') saveLookOf(kind, { hidden: next });
+}
+// The labs (and the old callers, as onboarding) switch a module on or off everywhere
 function setModuleEnabled(key, on) {
+    if (isOptional(key) && on) {
+        (typeof LOOK_KINDS !== 'undefined' ? LOOK_KINDS : []).forEach(k => { if (hiddenOn(k)[key]) writeHidden(k, key, false); });
+    }
     enabledModules[key] = Boolean(on);
     cortexStore.setItem(MODULES_KEY, JSON.stringify(enabledModules));
     if (typeof markLocalChangeForCloud === 'function') markLocalChangeForCloud();
@@ -120,8 +164,33 @@ function afterModulesChanged() {
     }
     if (typeof renderTodayModule === 'function') renderTodayModule();
 }
+window.afterModulesChanged = afterModulesChanged;
+window.setModuleOn = setModuleOn;
+window.isModuleOnFor = isModuleOnFor;
 window.isModuleEnabled = isModuleEnabled;
 window.isSectionEnabled = isSectionEnabled;
+
+// Modules (More → Modules): on the computer a switch for each device, elsewhere one for the device in your hand
+function modulesHtml() {
+    const kinds = typeof MY_KIND !== 'undefined' && MY_KIND === 'computer' && !window.CortexGuest ? ['phone', 'tablet', 'computer'] : [typeof MY_KIND !== 'undefined' ? MY_KIND : 'computer'];
+    const many = kinds.length > 1;
+    const name = (k) => (window.CortexDevices ? CortexDevices.nameOf(k) : k);
+    const groups = NAV_ORDER.filter(k => k !== 'today').map(sec => {
+        const mods = OPTIONAL_MODULES.filter(m => m.section === sec);
+        return mods.map(m => `
+            <div class="modules-row is-devices">
+                <span class="modules-name">${cxIcon(sec, 16)}${m.label}</span>
+                <span class="modules-desc">${m.desc}</span>
+                <span class="modules-devs" role="group" aria-label="${m.label}: where it is on">
+                    ${kinds.map(k => {
+                        const on = isModuleOnFor(m.key, k);
+                        return `<button type="button" class="modules-dev ${on ? 'is-on' : ''}" data-mod-on="${m.key}" data-kind="${k}" aria-pressed="${on}" title="${m.label} on the ${name(k).toLowerCase()}: ${on ? 'on' : 'off'}">${many ? cxIcon(k, 16) : ''}<span>${many ? name(k) : on ? 'On' : 'Off'}</span></button>`;
+                    }).join('')}
+                </span>
+            </div>`).join('');
+    }).join('');
+    return { groups, many };
+}
 
 function openModulesPanel() {
     closeMoreSheet();
@@ -131,19 +200,6 @@ function openModulesPanel() {
     const wrap = document.createElement('div');
     wrap.id = 'modules-panel';
     wrap.className = 'modules-overlay';
-    const groups = NAV_ORDER.filter(k => k !== 'today').map(sec => {
-        const mods = OPTIONAL_MODULES.filter(m => m.section === sec);
-        return `
-            <div class="modules-group">
-                <div class="modules-group-title">${cxIcon(sec, 16)}${NAV_SECTIONS[sec].label}</div>
-                ${mods.map(m => `
-                    <label class="modules-row" for="mod-${m.key}">
-                        <input type="checkbox" id="mod-${m.key}" data-mod="${m.key}" ${isModuleEnabled(m.key) ? 'checked' : ''}>
-                        <span class="modules-name">${m.label}</span>
-                        <span class="modules-desc">${m.desc}</span>
-                    </label>`).join('')}
-            </div>`;
-    }).join('');
     const labs = `
             <div class="modules-group">
                 <div class="modules-group-title">Labs</div>
@@ -154,19 +210,29 @@ function openModulesPanel() {
                         <span class="modules-desc">${m.desc}</span>
                     </label>`).join('')}
             </div>`;
-    wrap.innerHTML = `
+    const draw = () => {
+        const { groups, many } = modulesHtml();
+        wrap.innerHTML = `
         <div class="modules-panel" role="dialog" aria-modal="true" aria-labelledby="modules-title">
             <div class="modules-head">
                 <span id="modules-title" class="section-label">Modules</span>
                 <button type="button" class="hdr-icon" data-close aria-label="Close">${cxIcon('close')}</button>
             </div>
-            <p class="modules-intro">What you switch off disappears everywhere. Its data stays.</p>
-            ${groups}
+            <p class="modules-intro">${many ? 'Each device keeps only what you use on it.' : `Only on this ${(window.CortexDevices ? CortexDevices.nameOf(MY_KIND) : 'device').toLowerCase()}.`} What you switch off disappears there. Its data stays.</p>
+            <div class="modules-group">${groups}</div>
             ${labs}
             <div class="modules-foot"><button type="button" class="btn btn-primary btn-sm" data-close>Done</button></div>
         </div>`;
+    };
+    draw();
     wrap.addEventListener('click', (e) => {
-        if (e.target === wrap || e.target.closest('[data-close]')) wrap.remove();
+        if (e.target === wrap || e.target.closest('[data-close]')) { wrap.remove(); return; }
+        const b = e.target.closest('[data-mod-on]');
+        if (b) {
+            setModuleOn(b.dataset.modOn, b.getAttribute('aria-pressed') !== 'true', b.dataset.kind);
+            draw();
+            wrap.querySelector(`[data-mod-on="${b.dataset.modOn}"][data-kind="${b.dataset.kind}"]`)?.focus();
+        }
     });
     wrap.addEventListener('change', (e) => {
         const cb = e.target.closest('[data-mod]');
@@ -174,8 +240,9 @@ function openModulesPanel() {
     });
     wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') wrap.remove(); });
     root.appendChild(wrap);
-    wrap.querySelector('input')?.focus();
+    wrap.querySelector('button')?.focus();
 }
+window.modulesHtml = modulesHtml;
 window.openModulesPanel = openModulesPanel;
 
 function saveNavState() {
@@ -244,6 +311,7 @@ function rememberTilesLayout() {
 
 function navigateToSection(secKey, tabKey = null) {
     if (tabKey === 'streak') { secKey = 'today'; tabKey = 'review'; }     // the consistency tracker is part of the review now
+    if (OLD_SECTIONS[secKey]) secKey = OLD_SECTIONS[secKey](tabKey);
     if (!NAV_SECTIONS[secKey]) return;
     // A switched-off section falls back to Today; a switched-off tab to the first one still on
     if (!isSectionEnabled(secKey)) { secKey = 'today'; tabKey = null; }
@@ -728,9 +796,10 @@ function applyResponsiveMode(initial = false) {
     // Settings → General → Start screen
     if (initial && typeof getPref === 'function') {
         const start = getPref('startScreen');
-        if (start && start !== 'last' && NAV_SECTIONS[start] && isSectionEnabled(start)) {
+        const first = OLD_SECTIONS[start] ? OLD_SECTIONS[start]() : start;
+        if (first && first !== 'last' && NAV_SECTIONS[first] && isSectionEnabled(first)) {
             navState.mode = 'section';
-            navState.section = start;
+            navState.section = first;
         }
     }
     restoreNavView();
@@ -770,7 +839,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && isMoreOpen()) { e.stopPropagation(); closeMoreSheet(true); }
-        // Alt+1..6 → sections, Alt+0 → tiles
+        // Alt+1..7 → sections, Alt+0 → tiles
         if (e.altKey && !e.ctrlKey && !e.metaKey) {
             const n = parseInt(e.key, 10);
             const vis = visibleSections();

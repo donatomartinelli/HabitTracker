@@ -63,12 +63,14 @@ async function relay(raw: string) {
   // Follow redirects by hand so every hop stays on an allowed host
   for (let hop = 0; hop < 4; hop++) {
     if (!allowed(url)) return text("This calendar service is not supported", 400);
-    const res = await fetch(url, { redirect: "manual", headers: { "User-Agent": "Cortex-Calendar/1.0", Accept: "text/calendar, */*" } });
+    // a calendar service that never answers does not hold the function: 10 s, then an error
+    const res = await fetch(url, { redirect: "manual", headers: { "User-Agent": "Cortex-Calendar/1.0", Accept: "text/calendar, */*" }, signal: AbortSignal.timeout(10_000) });
     if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
       url = new URL(res.headers.get("location")!, url);
       continue;
     }
     if (!res.ok) return text(`The calendar service answered ${res.status}`, 502);
+    if (Number(res.headers.get("content-length") ?? 0) > MAX_BYTES) { await res.body?.cancel(); return text("Calendar too large", 413); }
     const buf = new Uint8Array(await res.arrayBuffer());
     if (buf.byteLength > MAX_BYTES) return text("Calendar too large", 413);
     const body = new TextDecoder().decode(buf);
@@ -80,6 +82,7 @@ async function relay(raw: string) {
 
 async function db(path: string) {
   const res = await fetch(`${SB_URL}/rest/v1/${path}`, {
+    signal: AbortSignal.timeout(8_000),
     headers: SERVICE_KEY.startsWith("eyJ")
       ? { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` }
       : { apikey: SERVICE_KEY },
@@ -163,7 +166,8 @@ async function feed(token: string) {
       ...CORS,
       "Content-Type": "text/calendar; charset=utf-8",
       "Content-Disposition": 'inline; filename="cortex.ics"',
-      "Cache-Control": "public, max-age=900",
+      // your days: calendar apps may keep them 15 minutes, shared caches never
+      "Cache-Control": "private, max-age=900",
     },
   });
 }
@@ -178,6 +182,8 @@ Deno.serve(async (req) => {
     return text("Cortex calendar bridge", 200);
   } catch (err) {
     console.error(err);
-    return text(`Something went wrong: ${String((err as Error)?.message ?? err).slice(0, 80)}`, 500);
+    // the details stay in the function's log: whoever calls gets no hint of how it is made
+    const timedOut = (err as Error)?.name === "TimeoutError";
+    return text(timedOut ? "The calendar service took too long. Try again later." : "Something went wrong. Try again later.", timedOut ? 504 : 500);
   }
 });

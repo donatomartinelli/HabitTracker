@@ -378,7 +378,8 @@
         { key: 'notes', words: ['note', 'notes', 'appunti'] },
         { key: 'study', words: ['studio', 'study', 'universita', 'uni', 'university', 'matematica', 'math', 'esami', 'exams'] },
         { key: 'money', words: ['soldi', 'money', 'conti', 'finanze', 'spese', 'budget', 'banca', 'bank'] },
-        { key: 'health', words: ['salute', 'health', 'palestra', 'gym', 'dieta', 'diet', 'peso'] },
+        { key: 'gym', words: ['palestra', 'gym', 'allenamento', 'workout', 'scheda', 'salute', 'health'] },
+        { key: 'food', words: ['cibo', 'food', 'dieta', 'diet', 'pasti', 'meals', 'peso', 'weight', 'macro', 'macros'] },
         { key: 'tiles', words: ['tiles', 'tessere', 'dashboard'] }
     ];
     const NAV_WORDS = /^(vai\s+(?:a|al|alla|in|su)|apri|mostra|open|go\s+to|show|goto)\s+/;

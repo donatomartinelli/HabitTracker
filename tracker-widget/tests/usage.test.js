@@ -45,7 +45,7 @@ const days = (from, n, step = 1) => Array.from({ length: n }, (_, i) => {
 });
 
 test('the sections are the ones of the app', () => {
-    assert.deepEqual(Object.keys(SECTIONS), ['today', 'plan', 'notes', 'study', 'money', 'health']);
+    assert.deepEqual(Object.keys(SECTIONS), ['today', 'plan', 'notes', 'study', 'money', 'gym', 'food']);
     assert.ok(SECTIONS.study.includes('uni') && SECTIONS.plan.length === 3);
 });
 
@@ -91,8 +91,8 @@ test('usually now does not move because of what you are doing today', () => {
 test('less used: three weeks without opening a section, never Today, never after a holiday', () => {
     const busy = days('2026-11-10', 31).flatMap(x => [['today', `${x}T09:00`], ['plan', `${x}T09:05`], ['uni', `${x}T15:00`]]);
     const d = history([...busy, ['gym', '2026-11-15T18:00'], ['money', '2026-12-01T18:00'], ['notes', '2026-12-09T18:00']], '2026-11-10');
-    assert.deepEqual(plain(L.quiet(d, '2026-12-11', SECTIONS)), ['health']);
-    d.keep = ['health'];
+    assert.deepEqual(plain(L.quiet(d, '2026-12-11', SECTIONS)), ['gym', 'food']);
+    d.keep = ['gym', 'food'];
     assert.deepEqual(plain(L.quiet(d, '2026-12-11', SECTIONS)), [], 'one you asked to keep');
     // counting for two weeks only: too early to say
     assert.deepEqual(plain(L.quiet(history(busy, '2026-11-28'), '2026-12-11', SECTIONS)), []);
@@ -113,24 +113,26 @@ test('phone bar: the two most used, and a place changes hands only for a clear w
         ...days('2026-11-30', 11).map(x => ['money', `${x}T09:00`])
     ]);
     assert.deepEqual(plain(L.slots(close, '2026-12-11', SECTIONS, ['plan', 'notes'])), ['plan', 'notes'], 'a little more is not enough');
-    assert.deepEqual(plain(L.slots(L.normalize(null), '2026-12-11', SECTIONS, null)), ['plan', 'notes'], 'first day: as always');
+    assert.deepEqual(plain(L.slots(L.normalize(null), '2026-12-11', SECTIONS, null)), ['plan', 'gym'], 'first day: as always');
+    const noNotes = Object.fromEntries(Object.entries(SECTIONS).filter(([k]) => k !== 'notes'));
+    assert.deepEqual(plain(L.slots(L.normalize(null), '2026-12-11', noNotes, ['plan', 'notes'])), ['plan', 'gym'], 'notes switched off on the phone: gym takes its place');
     assert.deepEqual(plain(L.slots(L.normalize(null), '2026-12-11', { today: ['today'], study: ['reading'] }, null)), ['study'], 'sections that are off leave no hole');
 });
 
 test('a folded section says so once, and comes back as soon as you open it', () => {
     const d = history(days('2026-11-10', 31).flatMap(x => ['plan', 'notes', 'uni', 'money'].map(k => [k, `${x}T09:00`])), '2026-11-10');
     const { U, toasts, mem } = usage({ store: { cortex_usage: JSON.stringify(d) } });
-    assert.deepEqual(plain(U.quietSections()), ['health']);
+    assert.deepEqual(plain(U.quietSections()), ['gym', 'food']);
     U.quietSections();
     assert.equal(toasts.length, 1);
     U.enter('diet');
-    assert.deepEqual(plain(U.quietSections()), []);
+    assert.deepEqual(plain(U.quietSections()), ['gym']);
     // "Keep it there"
     const again = usage({ store: { cortex_usage: JSON.stringify(d) } });
     again.U.quietSections();
     again.toasts[0].fn();
     assert.deepEqual(plain(again.U.quietSections()), []);
-    assert.deepEqual(JSON.parse(again.mem.cortex_usage).keep, ['health']);
+    assert.deepEqual(JSON.parse(again.mem.cortex_usage).keep, ['gym', 'food']);
     assert.ok(mem.cortex_usage);
 });
 
@@ -142,19 +144,25 @@ test('on the phone a place that changes hands says so, and can be put back for g
     assert.deepEqual(plain(U.slots()), ['plan', 'money']);
     assert.match(toasts[0].m, /^money is in the bar now/);
     toasts[0].fn();
-    assert.deepEqual(plain(U.slots()), ['plan', 'notes']);
-    assert.deepEqual(plain(usage({ now: '2026-12-12T10:00:00', store: { cortex_usage: mem.cortex_usage } }).U.slots()), ['plan', 'notes'], 'tomorrow too');
+    assert.deepEqual(plain(U.slots()), ['plan', 'gym']);
+    assert.deepEqual(plain(usage({ now: '2026-12-12T10:00:00', store: { cortex_usage: mem.cortex_usage } }).U.slots()), ['plan', 'gym'], 'tomorrow too');
 });
 
 test('switched off, nothing moves; broken data starts again from zero', () => {
     const d = history(days('2026-11-10', 31).flatMap(x => ['money', 'uni'].map(k => [k, `${x}T10:00`])), '2026-11-10');
     const { U } = usage({ store: { cortex_usage: JSON.stringify(d) }, prefs: { adapt: false } });
-    assert.deepEqual([plain(U.usualNow()), plain(U.quietSections()), plain(U.slots())], [[], [], ['plan', 'notes']]);
+    assert.deepEqual([plain(U.usualNow()), plain(U.quietSections()), plain(U.slots())], [[], [], ['plan', 'gym']]);
     assert.ok(U.summary().money.opens > 20, 'the numbers are still there in Settings');
     for (const bad of ['', 'nope', '[]', '{"days":[],"plan":7,"keep":{}}', 'null']) {
         const b = usage({ store: { cortex_usage: bad } });
-        assert.deepEqual(plain(b.U.slots()), ['plan', 'notes'], bad);
+        assert.deepEqual(plain(b.U.slots()), ['plan', 'gym'], bad);
     }
+});
+
+test('health, from before gym and food were two sections, becomes both', () => {
+    const old = { since: '2026-11-01', days: {}, keep: ['health'], plan: { day: '2026-12-11', quiet: ['health'], slots: ['plan', 'health'] } };
+    const n = L.normalize(old);
+    assert.deepEqual(plain([n.keep, n.plan.quiet, n.plan.slots]), [['gym', 'food'], ['gym', 'food'], ['plan', 'gym']]);
 });
 
 test('old days are dropped, the numbers are never synced', () => {

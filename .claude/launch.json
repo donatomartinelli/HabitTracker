@@ -4,7 +4,7 @@
     {
       "name": "cortex-web",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "5173", "--directory", "tracker-widget/src"],
+      "runtimeArgs": ["-c", "import functools,http.server as h\nclass H(h.SimpleHTTPRequestHandler):\n    def end_headers(self):\n        self.send_header('Cache-Control', 'no-store')\n        super().end_headers()\nh.ThreadingHTTPServer(('127.0.0.1', 5173), functools.partial(H, directory='tracker-widget/src')).serve_forever()"],
       "port": 5173
     }
   ]

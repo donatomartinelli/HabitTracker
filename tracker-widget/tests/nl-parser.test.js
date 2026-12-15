@@ -55,7 +55,9 @@ test('peso, note, fatto, focus', () => {
 
 test('navigazione', () => {
     assert.equal(first('vai a soldi'), '@nav money');
-    assert.equal(first('open health'), '@nav health');
+    assert.equal(first('open health'), '@nav gym');
+    assert.equal(first('vai in palestra'), '@nav gym');
+    assert.equal(first('apri dieta'), '@nav food');
 });
 
 test('frasi senza azione → nessuna interpretazione (va alla ricerca)', () => {

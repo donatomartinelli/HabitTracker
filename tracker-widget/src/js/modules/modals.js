@@ -412,7 +412,7 @@ function initModalsHtml() {
                         <button type="button" class="settings-nav-btn tasks-cfg-nav active" data-tab="tcfg-tasks" onclick="switchTasksConfigTab('tcfg-tasks')">1. Habits, Cats &amp; Phases</button>
                         <button type="button" class="settings-nav-btn tasks-cfg-nav" data-tab="tcfg-routines" onclick="switchTasksConfigTab('tcfg-routines')">2. Routines</button>
                         <button type="button" class="settings-nav-btn tasks-cfg-nav" data-tab="tcfg-meds" onclick="switchTasksConfigTab('tcfg-meds')">3. Medicines &amp; Stock</button>
-                        <button type="button" class="settings-nav-btn tasks-cfg-nav" data-tab="tcfg-ghosts" onclick="switchTasksConfigTab('tcfg-ghosts')">4. Ghost Layers</button>
+                        <button type="button" class="settings-nav-btn tasks-cfg-nav" data-tab="tcfg-ghosts" onclick="switchTasksConfigTab('tcfg-ghosts')">4. Places &amp; timetables</button>
                     </div>
                 </div>
 
@@ -455,9 +455,10 @@ function initModalsHtml() {
                 <!-- TAB 4: GHOST LAYERS -->
                 <div id="tcfg-ghosts" class="settings-tab-panel tasks-cfg-panel">
                     <div class="u-flex u-jc-between u-ai-center">
-                        <span class="section-label">Ghost Layers (Trains, Transports &amp; Reference Schedules)</span>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="openReferenceModal()">+ New ghost layer</button>
+                        <span class="section-label">Places &amp; timetables</span>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="openReferenceModal()">+ New</button>
                     </div>
+                    <p class="u-dim u-fs-xs" style="margin: 6px 0 10px;">Study places (libraries, study rooms) are not drawn on your days: they only say where and when you can study, and a place closed at that time can't be picked for a study window. Trains and buses stand beside Plan → Day, one tap to take a run. Other timetables show behind the day when you turn them on.</p>
                     <div id="ghosts-manager-list" class="manager-list"></div>
                 </div>
             </div>

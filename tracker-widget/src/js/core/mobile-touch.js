@@ -139,10 +139,11 @@ function syncMobileModeUI() {
         return;
     }
 
-    // The row with the date: only where what you see is of one day (or one month)
+    // The row with the date: only where what you see is of one day (or one month).
+    // Plan → Day has its own week strip (js/modules/tasks.js): no second row there
     const tab = typeof navState !== 'undefined' && navState.mode === 'section' && navState.lastTab ? navState.lastTab[navState.section] : null;
     // (the calendar has its own month and day)
-    const dated = !tab || (['tasks', 'plan', 'planner'].includes(tab)) || activeMobileModKey === 'cal_agenda' || ['gym', 'gym-today', 'diet', 'diet-today'].includes(activeMobileModKey);
+    const dated = !tab || (['tasks', 'planner'].includes(tab)) || activeMobileModKey === 'cal_agenda' || ['gym', 'gym-today', 'diet', 'diet-today'].includes(activeMobileModKey);
     topStrip.style.display = dated ? 'flex' : 'none';
 
     updateMobileUndoRedoButtonsUI();
@@ -288,8 +289,8 @@ function initMobileTouchGesturesBridge() {
 
         const isPlanEditActive = typeof currentDayPlanMode !== 'undefined' && currentDayPlanMode === 'edit';
 
-        // Blocchi e Maniglie sulla Timeline del Day Planner:
-        // Attivi SOLO in modalità EDIT e SOLO dopo un Long-Press di 320ms (così lo scroll col pollice non sposta MAI i blocchi per errore!)
+        // Blocks on Plan → Day move only after a 320 ms hold (a swipe of the thumb scrolls, never moves a block);
+        // a quick tap opens the block's sheet (js/modules/tasks.js)
         if (isPlanEditActive && !target.closest('button, input, select, textarea')) {
             const resizeHandle = target.closest('.plan-block-resize-handle');
             const timelineBlock = target.closest('#plan-mod-day-canvas .block-absolute:not(.block-ref)');

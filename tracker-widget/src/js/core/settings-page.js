@@ -311,12 +311,9 @@
 
     function sectionModules() {
         if (typeof OPTIONAL_MODULES === 'undefined') return '';
-        const bySection = {};
-        OPTIONAL_MODULES.forEach(m => { (bySection[m.section] = bySection[m.section] || []).push(m); });
         const bridge = typeof isLabEnabled === 'function' && isLabEnabled('lab_bridge');
-        return Object.entries(bySection).map(([sec, mods]) => group(esc((NAV_SECTIONS[sec] || {}).label || sec),
-            mods.map(m => row(esc(m.label), '', toggle(`cx-mod-${m.key}`, isModuleEnabled(m.key), `data-mod="${m.key}" title="${esc(m.desc)}"`))).join('')
-        )).join('') + `<p class="cx-group-note">Off hides it on every device. Your data stays.</p>` + usageGroup() + `
+        const m = W().modulesHtml ? W().modulesHtml() : { groups: '', many: false };
+        return group('', `<div class="modules-group">${m.groups}</div>`) + `<p class="cx-group-note">${m.many ? 'Each device keeps only what you use on it. ' : 'Only on this device. '}Your data stays.</p>` + usageGroup() + `
             ${group('Labs', LAB_MODULES.map(m => row(esc(m.label), esc(m.desc), toggle(`cx-mod-${m.key}`, isLabEnabled(m.key), `data-mod="${m.key}"`))).join(''))}
             ${bridge ? group('Calendar and bank email bridge', `
                 ${row('Status', '', '<span class="cx-status" id="bridge-settings-status">Not set up</span>')}
@@ -487,7 +484,7 @@
         if (!f || f === page || !page.contains(f)) return '';
         if (f.id) return '#' + CSS.escape(f.id);
         const attrs = ['data-sec', 'data-value', 'data-pref-select', 'data-bd', 'data-theme-pick', 'data-hud-on', 'data-card-on',
-            'data-mod', 'data-act', 'data-glass-level', 'data-surface-pick', 'data-dock-pick', 'data-hud-move', 'data-dev-edit'];
+            'data-mod', 'data-mod-on', 'data-kind', 'data-act', 'data-glass-level', 'data-surface-pick', 'data-dock-pick', 'data-hud-move', 'data-dev-edit'];
         const own = attrs.filter(a => f.hasAttribute(a)).map(a => `[${a}="${CSS.escape(f.getAttribute(a))}"]`).join('');
         if (!own) return '';
         const seg = f.closest('[data-seg]');
@@ -601,6 +598,8 @@
             if (navBtn) { current = navBtn.dataset.sec; phoneDetail = true; render(); page.querySelector('.cx-main').scrollTop = 0; return; }
 
             if (lookClick(t)) { render(); return; }
+            const mo = t.closest('[data-mod-on]');
+            if (mo) { setModuleOn(mo.dataset.modOn, mo.getAttribute('aria-pressed') !== 'true', mo.dataset.kind); render(); return; }
             const hm = t.closest('[data-hud-move]');
             if (hm) {
                 const key = hm.closest('[data-hud-card]').dataset.hudCard;

@@ -9,6 +9,9 @@
 // sessions) and every session and break with start and end.
 // The window on the timeline stretches from its edges and moves from its label; the panel and
 // the timeline always show the same thing.
+// "When" offers the free stretches of the day as chips (one tap, no dragging); "Where" lists every
+// study place: one closed on that day, or at those hours, can't be picked, and a window that runs
+// past the closing time is trimmed to the opening hours.
 // Hosts: Plan → Day (its own canvas) and Today (a day view drawn here in place of the list).
 // The planning itself is in js/modules/study.js.
 
@@ -78,6 +81,11 @@
             const p = S.placesOn(date).find(x => x.ref.id === D.refId);
             if (p) D.place = p.ref.title;
         }
+        // From an empty hour of Plan → Day: the window starts there
+        if (!existing && opts.start && opts.end && toMin(opts.end) > toMin(opts.start)) {
+            D.start = opts.start;
+            D.end = opts.end;
+        }
         // an old window saved without minutes: what was left of each task, as far as it fits
         if (existing && !existing.split) {
             D.on.forEach(id => { D.split[id] = 0; });
@@ -106,11 +114,9 @@
         document.getElementById('study-editor')?.remove();
         document.querySelectorAll('.sd-overlay').forEach(el => el.remove());
         document.body.classList.remove('sd-docked', 'sd-docked-min');
+        // the column of Plan → Day shows again what is left to place (renderDayPlannerModule decides if at all)
         const leftCol = document.getElementById('plan-mod-left-col');
-        if (leftCol) {
-            leftCol.querySelectorAll('.plan-edit-sec').forEach(s => { s.style.display = ''; });
-            leftCol.style.display = (typeof currentDayPlanMode !== 'undefined' && currentDayPlanMode === 'edit') ? 'flex' : 'none';
-        }
+        if (leftCol) leftCol.querySelectorAll('.plan-edit-sec').forEach(s => { s.style.display = ''; });
     }
 
     function refreshHost(host = D && D.host) {
@@ -241,7 +247,7 @@
             document.body.classList.toggle('sd-docked-min', D.collapsed);
         } else {
             if (hostEl.id === 'plan-mod-left-col') {
-                hostEl.style.display = 'flex';
+                hostEl.hidden = false;
                 hostEl.querySelectorAll('.plan-edit-sec').forEach(s => { s.style.display = 'none'; });
             }
             if (!el || el.parentElement !== hostEl) {
@@ -325,9 +331,11 @@
         if (!ov || !D) return;
         const { zoom, startHour } = ov._geom;
         const y = (m) => ((m / 60) - startHour) * zoom;
+        // the hours the chosen place is closed: hatched, the window can't stay there
+        const shut = closedHours().map(c => `<div class="sd-closed" style="top:${y(c.s)}px;height:${Math.max(0, y(c.e) - y(c.s))}px">${y(c.e) - y(c.s) >= 16 ? `<span>${esc(D.place)} closed</span>` : ''}</div>`).join('');
         if (!D.start || !D.end) {
             const at = D.date === todayStr ? Math.max(dayStartMin(), nowMinutes()) : 9 * 60;
-            ov.innerHTML = `<div class="sd-hint-float" style="top:${y(at)}px">${isPhone() ? 'Hold, then drag from start to end' : 'Drag from when you start to when you stop'}</div>`;
+            ov.innerHTML = `${shut}<div class="sd-hint-float" style="top:${y(at)}px">${isPhone() ? 'Pick a free time in the panel, or hold and drag here' : 'Pick a free time in the panel, or drag from when you start to when you stop'}</div>`;
             return;
         }
         const s = toMin(D.start), e = toMin(D.end);
@@ -353,7 +361,7 @@
                 return `<div class="sd-brk" style="top:${top}px;height:${Math.max(2, h)}px">${h >= 12 ? `<span>break ${b.e - b.s}m</span>` : ''}</div>`;
             })
         ].join('') || `<div class="sd-band-empty">${isPhone() ? 'Now pick what to study below' : 'Now pick what to study in the panel'}</div>`;
-        ov.innerHTML = `
+        ov.innerHTML = `${shut}
             <div class="sd-band" style="top:${y(s)}px;height:${Math.max(12, y(e) - y(s))}px">
                 <div class="sd-handle top" data-sd-h="top" title="Drag to change the start"></div>
                 <div class="sd-band-label" data-sd-h="move" title="Drag to move the window">${esc(D.place || 'Study')} · ${esc(D.start)}–${esc(D.end)}${plan.placedMin ? ` · ${dur(plan.placedMin)} of study` : ` · ${dur(e - s)}`}</div>
@@ -457,6 +465,8 @@
         if (!D) return;
         if (toMin(D.end) <= toMin(D.start)) D.end = fmt(toMin(D.start) + MIN_WINDOW);
         D.note = '';
+        D.placeNote = '';
+        fitToPlace();
         // tasks ticked before the window was drawn get their time now, in your order
         onIds().forEach(id => { if (D.split[id] === undefined) D.split[id] = 0; });
         onIds().forEach(id => { if (!D.split[id] && !D.touched) D.split[id] = maxFor(id, roundUp(leftOf(id)) || 30); });
@@ -499,8 +509,10 @@
         const ids = onIds();
         const plan = has ? planFor() : null;
         const chosen = sum(ids, id => D.split[id] || 0);
-        const places = S.placesOn(D.date);
+        const places = placeStates();
         const p = placeObj();
+        const gaps = freeTimes();
+        const toFill = D.list.filter(id => !D.on.includes(id) && leftOf(id) > 0);
         const outside = has && p && !p.slots.some(sl => s >= toMin(sl.start) && e <= toMin(sl.end));
         const startsNow = has && D.date === todayStr && nowMinutes() > s && nowMinutes() < e;
 
@@ -540,11 +552,13 @@
         const cap = !has || !ids.length ? 0 : (chosen > 0 ? capFor(id => D.split[id] || 0) : capFor(id => roundUp(leftOf(id)) || STEP));
         const need = has ? needToday() : 0;
         const tooMuch = has && ids.length && need > cap;
+        const fill = has && toFill.length ? `<button type="button" class="btn btn-sm sd-fill" data-sd-fill>Add all that's left (${toFill.length})</button>` : '';
         const whatHead = !has ? '' : !ids.length
-            ? `<div class="sd-what-head dim">Tick what you want to study here.</div>`
+            ? `<div class="sd-what-head dim">Tick what you want to study here. ${fill}</div>`
             : `<div class="sd-what-head ${tooMuch ? 'is-over' : ''}">
                     <div class="sd-what-nums"><span><b>${dur(chosen)}</b> chosen</span>${chosen > cap ? `<span class="study-warn">· only ${dur(cap)} fits now</span>` : `<span class="dim">· about <b>${dur(cap)}</b> of study fits here</span>`}</div>
                     ${tooMuch ? `<div class="sd-what-msg">Your ticked tasks still need <b>${dur(need)}</b> ${dayWord()}: not all of it fits. Choose how much of each goes here with − and +.</div>` : ''}
+                    ${fill}
                 </div>`;
 
         // How: one plan per session length
@@ -596,20 +610,25 @@
                 </span>
             </div>
             <div class="sd-body">
-                ${has ? '' : `<div class="sd-hint">${isPhone() ? 'Hold on the timeline, then drag from when you start to when you stop.' : 'Drag on the timeline from when you start to when you stop.'} Or type the times below.</div>`}
                 <section class="study-field">
-                    <div class="study-label">When</div>
+                    <div class="study-label">When ${gaps.length ? `<span class="dim">· free ${p ? `while ${esc(p.ref.title)} is open` : dayWord()}</span>` : ''}</div>
+                    ${gaps.length ? `<div class="study-chips sd-times">${gaps.map((g, i) => {
+                        const end = Math.min(g.e, g.s + MAX_PICK);
+                        const on = has && s === g.s && e === end;
+                        return `<button type="button" class="study-chip ${on ? 'active' : ''}" data-sd-time="${i}" aria-pressed="${on}">${fmt(g.s)}–${fmt(end)}<span class="dim">${g.e > end ? `free till ${fmt(g.e)}` : dur(g.e - g.s)}</span></button>`;
+                    }).join('')}</div>` : `<div class="dim study-hint">${p ? `No free time while ${esc(p.ref.title)} is open ${dayWord()}.` : `No free stretch of 45 minutes left ${dayWord()}.`}</div>`}
                     <div class="study-time-row">
                         <label>From <input type="time" class="form-control form-control-sm" data-sd-start step="300" value="${esc(D.start || '')}"></label>
                         <label>To <input type="time" class="form-control form-control-sm" data-sd-end step="300" value="${esc(D.end || '')}"></label>
                         <span class="dim study-open">${has ? dur(e - s) : ''}${p ? ` · open ${esc(S.openingText(p.slots))}` : ''}</span>
                     </div>
+                    ${D.placeNote ? `<div class="study-hint study-warn">${esc(D.placeNote)}</div>` : ''}
                 </section>
                 <section class="study-field">
                     <div class="study-label">Where</div>
                     <div class="study-chips">
-                        ${places.map(x => `<button type="button" class="study-chip ${D.refId === x.ref.id ? 'active' : ''}" data-sd-ref="${esc(x.ref.id)}" style="--chip-color:${esc(x.ref.color || '#888')}">${esc(x.ref.title)}<span class="dim">${esc(S.openingText(x.slots))}</span></button>`).join('')}
-                        <button type="button" class="study-chip ${!D.refId ? 'active' : ''}" data-sd-ref="">Home / elsewhere</button>
+                        ${places.map(x => `<button type="button" class="study-chip ${D.refId === x.ref.id ? 'active' : ''} ${x.ok ? '' : 'is-closed'}" data-sd-ref="${esc(x.ref.id)}" style="--chip-color:${esc(x.ref.color || '#888')}" ${x.ok ? '' : 'disabled'} aria-pressed="${D.refId === x.ref.id}" title="${esc(x.ref.title)}: ${esc(x.why)}">${esc(x.ref.title)}<span class="dim">${esc(x.why)}</span></button>`).join('')}
+                        <button type="button" class="study-chip ${!D.refId ? 'active' : ''}" data-sd-ref="" aria-pressed="${!D.refId}">Home / elsewhere</button>
                     </div>
                     ${D.refId ? '' : `<input type="text" class="form-control form-control-sm study-place-input" data-sd-place placeholder="Name of the place" maxlength="40" value="${esc(D.place || 'Home')}">`}
                 </section>
@@ -657,7 +676,10 @@
             const col = t.closest('[data-sd-collapse]');
             if (col && isPhone() && !t.closest('button')) { D.collapsed = !D.collapsed; rerender(); return; }
             const ref = t.closest('[data-sd-ref]');
-            if (ref) { pickPlace(ref.dataset.sdRef || null); return; }
+            if (ref) { if (!ref.disabled) pickPlace(ref.dataset.sdRef || null); return; }
+            const tm = t.closest('[data-sd-time]');
+            if (tm) { pickTime(parseInt(tm.dataset.sdTime, 10)); return; }
+            if (t.closest('[data-sd-fill]')) { fillAll(); return; }
             const ln = t.closest('[data-sd-len]');
             if (ln) { D.len = parseInt(ln.dataset.sdLen, 10); D.note = ''; refreshSplit(); rerender(); return; }
             const row = t.closest('[data-tid]');
@@ -741,9 +763,116 @@
         rerender();
     }
     function pickPlace(refId) {
+        const was = D.touched && D.start && D.end ? snap() : null;
         D.refId = refId;
         const p = placeObj();
         D.place = p ? p.ref.title : 'Home';
+        if (p && D.start && D.end) { timesChanged(was); return; }
+        rerender();
+    }
+
+    // ------------------------------------------------------------------
+    // Places and free time
+    // ------------------------------------------------------------------
+    const DAY_NAMES = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
+    const MIN_OPEN = 30;              // a place must be open at least this long in the window to be picked
+    const overlap = (slots, s, e) => slots.reduce((best, sl) => {
+        const o = Math.min(e, toMin(sl.end)) - Math.max(s, toMin(sl.start));
+        return o > best.o ? { o, sl } : best;
+    }, { o: 0, sl: null });
+
+    // Every study place, and whether you can pick it for this window (and why not)
+    function placeStates() {
+        const day = parseLocalDate(D.date).getDay();
+        const s = toMin(D.start), e = toMin(D.end);
+        const from = D.date === todayStr ? nowMinutes() : 0;
+        return (typeof referenceLayers !== 'undefined' ? referenceLayers : [])
+            .filter(r => r && Array.isArray(r.timeWindows) && (typeof ghostKindOf === 'function' ? ghostKindOf(r) === 'study' : true))
+            .map(ref => {
+                const slots = ref.timeWindows.filter(tw => tw && tw.days && tw.days.includes(day) && tw.start && tw.end)
+                    .sort((a, b) => toMin(a.start) - toMin(b.start));
+                const hours = St().openingText(slots);
+                if (!slots.length) return { ref, slots, ok: false, why: `closed on ${DAY_NAMES[day]}` };
+                if (D.date === todayStr && !slots.some(sl => toMin(sl.end) - Math.max(from, toMin(sl.start)) >= MIN_OPEN)) return { ref, slots, ok: false, why: `closed for today · was open ${hours}` };
+                if (D.start && D.end && overlap(slots, s, e).o < Math.min(MIN_OPEN, e - s)) return { ref, slots, ok: false, why: `closed then · open ${hours}` };
+                return { ref, slots, ok: true, why: `open ${hours}` };
+            });
+    }
+
+    // The window is at a place: it stays inside its opening hours (trimmed), or goes home when the place is closed then
+    function fitToPlace() {
+        const p = placeObj();
+        if (!p || !D.start || !D.end) return;
+        const s = toMin(D.start), e = toMin(D.end);
+        const best = overlap(p.slots, s, e);
+        if (best.o >= Math.min(MIN_OPEN, e - s) && best.sl) {
+            const ns = Math.max(s, toMin(best.sl.start)), ne = Math.min(e, toMin(best.sl.end));
+            if (ns !== s || ne !== e) {
+                D.start = fmt(ns); D.end = fmt(ne);
+                D.placeNote = `${p.ref.title} is open ${St().openingText(p.slots)}: the window is ${D.start}–${D.end}.`;
+            }
+            return;
+        }
+        D.placeNote = `${p.ref.title} is closed then (open ${St().openingText(p.slots)}): the window is at home now.`;
+        D.refId = null;
+        D.place = 'Home';
+    }
+
+    // The hours the chosen place is closed, within the visible day
+    function closedHours() {
+        const p = placeObj();
+        if (!p) return [];
+        const out = [];
+        let cur = dayStartMin();
+        p.slots.forEach(sl => {
+            const a = toMin(sl.start), b = toMin(sl.end);
+            if (a > cur) out.push({ s: cur, e: Math.min(a, dayEndMin()) });
+            cur = Math.max(cur, b);
+        });
+        if (cur < dayEndMin()) out.push({ s: cur, e: dayEndMin() });
+        return out.filter(c => c.e > c.s);
+    }
+
+    // Free stretches of the day (at least 45 minutes): not taken by blocks, other study windows,
+    // fixed tasks, events or trains you take; today only from now; at a place, only while it is open;
+    // cut into morning (8–13), afternoon (14–19:30) and evening (20–23:30)
+    function freeTimes() {
+        const S = St();
+        const busy = S.busyIntervals(D.date, draftWin()).map(b => ({ s: b.s, e: b.e }));
+        S.getWindows(D.date).forEach(w => { if (w.id !== D.id) busy.push({ s: toMin(w.start), e: toMin(w.end) }); });
+        busy.sort((a, b) => a.s - b.s);
+        let from = dayStartMin();
+        if (D.date === todayStr) from = Math.max(from, Math.ceil(nowMinutes() / 15) * 15);
+        let gaps = S.freeSegments(from, dayEndMin(), busy);
+        const p = placeObj();
+        if (p) {
+            gaps = gaps.flatMap(g => p.slots.map(sl => ({ s: Math.max(g.s, toMin(sl.start)), e: Math.min(g.e, toMin(sl.end)) })));
+        }
+        // a free day becomes a morning, an afternoon and an evening (lunch and dinner stay free)
+        const PARTS = [[8 * 60, 13 * 60], [14 * 60, 19 * 60 + 30], [20 * 60, 23 * 60 + 30]];
+        return gaps.flatMap(g => PARTS.map(([a, b]) => ({ s: Math.max(g.s, a), e: Math.min(g.e, b) })))
+            .filter(g => g.e - g.s >= 45).slice(0, 8);
+    }
+    const MAX_PICK = 330;             // a window picked from the chips: at most 5h30 (stretch it if you want more)
+
+    function pickTime(i) {
+        const g = freeTimes()[i];
+        if (!g) return;
+        const was = D.touched && D.start && D.end ? snap() : null;
+        D.start = fmt(g.s);
+        D.end = fmt(Math.min(g.e, g.s + MAX_PICK));
+        D.scrolled = false;
+        timesChanged(was);
+    }
+
+    // Tick every task that still needs time today, in your order, as far as there is room
+    function fillAll() {
+        D.list.forEach(id => {
+            if (D.on.includes(id) || leftOf(id) <= 0) return;
+            D.on.push(id);
+            if (D.start && D.end) { D.split[id] = 0; D.split[id] = maxFor(id, roundUp(leftOf(id)) || 30); }
+        });
+        D.note = '';
         rerender();
     }
 

@@ -538,7 +538,7 @@
         const focusH = (st.focusMin / 60).toFixed(st.focusMin % 60 ? 1 : 0);
         const cells = [`<div class="today-stat"><span class="dim">Streak</span><strong>${st.streak}d</strong></div>`];
         if (withFocus) cells.push(`<div class="today-stat"><span class="dim">Focus</span><strong>${focusH}h</strong></div>`);
-        if (st.kcal !== null) cells.push(`<div class="today-stat" data-nav="health" data-tab="diet"><span class="dim">Eaten</span><strong>${Math.round(st.kcal)}<small> kcal</small></strong></div>`);
+        if (st.kcal !== null) cells.push(`<div class="today-stat" data-nav="food" data-tab="diet"><span class="dim">Eaten</span><strong>${Math.round(st.kcal)}<small> kcal</small></strong></div>`);
         if (typeof isModuleEnabled !== 'function' || isModuleEnabled('money')) {
             const money = st.spendable === null ? '—' : `€${Number(st.spendable).toFixed(0)}`;
             cells.push(`<div class="today-stat" data-nav="money"><span class="dim">Free</span><strong class="${st.spendable !== null && st.spendable < 0 ? 'neg' : ''}">${money}</strong></div>`);
@@ -899,7 +899,7 @@
                     <span class="today-link-main">${esc(gym.label)}<span class="dim"> · ${gym.exercises} exercises</span></span>
                     <span class="today-link-actions">
                         ${gym.done ? `<span class="dim" aria-label="done">${cxIcon('check')}</span>` : `
-                            <button type="button" class="ghost-btn" data-nav="health" data-tab="gym" aria-label="Open the workout" title="Open the workout">${cxIcon('open', 16)}</button>
+                            <button type="button" class="ghost-btn" data-nav="gym" data-tab="gym" aria-label="Open the workout" title="Open the workout">${cxIcon('open', 16)}</button>
                             <button type="button" class="btn btn-sm" data-gym-done aria-label="Workout done" title="Done">${cxIcon('check', 16)}</button>`}
                     </span>
                 </div>`);

@@ -231,8 +231,10 @@ function renderWeeklyPlanner() {
         if (oldFooter) oldFooter.remove();
 
         sidebar.innerHTML = '';
-        referenceLayers.forEach(ref => {
-            if (!ref || !ref.id) return;
+        // Study places are not layers of the week: they only say where and when you can study (the study window)
+        const weekLayers = referenceLayers.filter(ref => ref && ref.id && ghostKindOf(ref) !== 'study');
+        if (!weekLayers.length) sidebar.innerHTML = '<div class="u-dim u-fs-2xs">No trains or timetables yet.</div>';
+        weekLayers.forEach(ref => {
             const wrap = document.createElement('div');
             wrap.className = 'ref-toggle-wrap';
             wrap.style.cssText = `border-left: 2px solid ${ref.color}; margin-bottom:var(--space-1); justify-content:space-between;`;
@@ -317,6 +319,7 @@ function renderWeeklyPlanner() {
 
         const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
         const weekSymbolsUsed = new Map();
+        const weekRows = [];            // the same days, one line each, for the phone (renderWeekRibbons)
 
         for (let i = 0; i < 7; i++) {
             const currentD = new Date(weekStart);
@@ -371,7 +374,7 @@ function renderWeeklyPlanner() {
 
             // 1. Ghost Layers
             referenceLayers.forEach((ref, refIdx) => {
-                if (ref && refToggles[ref.id]) {
+                if (ref && refToggles[ref.id] && ghostKindOf(ref) !== 'study') {
                     (ref.timeWindows || []).forEach(tw => {
                         if (tw.days && tw.days.includes(jsDay)) {
                             const isLocked = customDayBlocks.some(b =>
@@ -474,6 +477,7 @@ function renderWeeklyPlanner() {
             });
 
             computeOverlapColumns(dayBlocks);
+            weekRows.push({ date: loopDateStr, name: days[i], num: currentD.getDate(), blocks: dayBlocks.slice() });
 
             dayBlocks.forEach(b => {
                 const block = document.createElement('div');
@@ -593,11 +597,63 @@ function renderWeeklyPlanner() {
             }
         }
 
+        renderWeekRibbons(weekRows);
         drawCurrentTimeLine();
         alignPlannerHeader();
     } catch (error) {
         console.error("Error in renderWeeklyPlanner:", error);
     }
+}
+
+// On the phone seven columns are too narrow to read: the week is seven lines instead, each the day
+// from morning to night with its blocks in their colours, the study planned on it and what is there.
+// Tap a day: Plan → Day on it.
+function renderWeekRibbons(rows) {
+    const view = document.getElementById('view-planner');
+    const wrapper = view && view.querySelector('.planner-main-wrapper');
+    if (!view || !wrapper) return;
+    let box = document.getElementById('planner-ribbons');
+    const phone = typeof isMobileViewMode !== 'undefined' && isMobileViewMode;
+    wrapper.hidden = phone;
+    if (!phone) { box?.remove(); return; }
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'planner-ribbons';
+        box.className = 'week-ribbons';
+        wrapper.parentNode.insertBefore(box, wrapper);
+        box.addEventListener('click', (e) => {
+            const d = e.target.closest('[data-wr-date]');
+            if (!d || d.disabled) return;
+            if (typeof setPlanBuilderDate === 'function') setPlanBuilderDate(d.dataset.wrDate);
+            if (typeof navigateToSection === 'function') navigateToSection('plan', 'plan');
+        });
+    }
+    const s0 = CORTEX_DAY.start * 60, e0 = CORTEX_DAY.end * 60;
+    const pct = (m) => Math.max(0, Math.min(100, ((m - s0) / (e0 - s0)) * 100));
+    const now = getNow();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const scale = [8, 12, 16, 20].filter(h => h * 60 > s0 && h * 60 < e0)
+        .map(h => `<span style="left:${pct(h * 60).toFixed(2)}%">${h}</span>`).join('');
+    box.innerHTML = `<div class="wr-scale" aria-hidden="true"><span class="wr-name"></span><span class="wr-hours">${scale}</span></div>` + rows.map(r => {
+        const past = r.date < todayStr;
+        const list = r.blocks.slice().sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
+        const study = window.CortexStudy ? CortexStudy.dayStudy(r.date).total : 0;
+        const bars = list.map(b => {
+            const a = timeToMinutes(b.start), z = timeToMinutes(b.end);
+            return `<i class="${b.kind === 'event' ? 'is-event' : ''}" style="left:${pct(a).toFixed(2)}%;width:${Math.max(0.8, pct(z) - pct(a)).toFixed(2)}%;--c:${escapeHtml(b.color || '#fff')}"></i>`;
+        }).join('');
+        const nowMark = r.date === todayStr && nowMin > s0 && nowMin < e0 ? `<b class="wr-now" style="left:${pct(nowMin).toFixed(2)}%"></b>` : '';
+        // what is on the day, in a few words: the same title once, with its first time
+        const seen = new Set();
+        const words = list.filter(b => !seen.has(b.title) && seen.add(b.title)).map(b => `${b.start} ${b.title}`);
+        return `<button type="button" class="wr-day ${r.date === todayStr ? 'is-today' : ''} ${past ? 'is-past' : ''}" data-wr-date="${r.date}" ${past ? 'disabled' : ''}>
+            <span class="wr-name"><b>${r.name}</b> ${r.num}${study ? `<small>${window.CortexStudy ? CortexStudy.fmtDur(study) : ''}</small>` : ''}</span>
+            <span class="wr-main">
+                <span class="wr-bar">${bars}${nowMark}</span>
+                <span class="wr-list">${words.length ? escapeHtml(words.join(' · ')) : '<span class="u-dim">free</span>'}</span>
+            </span>
+        </button>`;
+    }).join('');
 }
 
 // Day names sit exactly above their columns, whatever the width of the time/phase labels and scrollbar
@@ -830,7 +886,7 @@ function deleteReference(id) {
     if (!ref) return;
     deleteTargetType = 'reference';
     deleteTargetId = id;
-    document.getElementById('delete-target-name').innerText = `Ghost Layer "${ref.title}"`;
+    document.getElementById('delete-target-name').innerText = `"${ref.title}"`;
     document.getElementById('btn-del-single').style.display = 'none';
     document.getElementById('btn-del-future').style.display = 'none';
     closeModals();

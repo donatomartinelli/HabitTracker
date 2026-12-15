@@ -28,11 +28,11 @@
             intro: 'Cortex keeps your day, study, money and health in one place, on all your devices. Anything can be done three ways: click it, type it, or say it.',
             groups: [
                 G('How it is organised', [
-                    R('Sections', 'Today, Plan, Notes, Study, Money, Health: the icons of the dock at the bottom. The one you are in says its name. More has the rest: what you usually open at this time, your saved views, Settings and Help. {Alt+1}, {Alt+2}… jump to a section.'),
+                    R('Sections', 'Today, Plan, Notes, Study, Money, Gym, Food: the icons of the dock at the bottom. The one you are in says its name. More has the rest: what you usually open at this time, your saved views, Settings and Help. {Alt+1}, {Alt+2}… jump to a section.'),
                     R('Tabs', 'One row for each section (Plan → Day, Week, Calendar). When a tab has more than one view, the menu next to the row holds them.'),
                     R('Arrange', 'On the computer, every page is made of pieces you can move. {E} or the button left of Sync: take a piece anywhere and move it, the others make room. The dock turns into Add, Undo, Reset and Done; drop a piece on it to take it off the page. {Esc} ends. The phone and the tablet in the dock open theirs.'),
                     R('Tiles', 'A free board: any views side by side, saved with a name and opened from More. {Alt+0} opens it, {V} picks the views.'),
-                    R('Modules', 'Switch off what you do not use (Modules in the menu, or Settings → Modules). Nothing is deleted: switched on again, it is all there.'),
+                    R('Modules', 'Switch off what you do not use, on each device by itself: the phone can keep only Plan and Gym (Modules in the menu, or Settings → Modules; from the computer you set all three). Nothing is deleted: switched on again, it is all there.'),
                     R('It adapts to you', 'More opens with what you usually open at this time of day. A section you have not opened for three weeks moves under More: open it once and it is back in the dock. On the phone the dock keeps the three sections you use most; you can also choose them in Settings → Appearance. The order never changes; the counts stay on this device. Settings → Modules switches it off.'),
                     R('The header', 'The time, the pages of the section you are in, then Arrange, Sync (click: sync now) and the settings; in the desktop app also the glass window, minimise and close.'),
                     R('The command bar', 'It is the last button of the dock: press it, or {Ctrl+K}, and it rises from there.'),
@@ -90,7 +90,7 @@
                 G('Ask and go', [
                     R('Your day', 'What is planned on a day.', ['what do I have thursday?', 'cosa ho giovedì?', 'cosa mi resta da fare']),
                     R('Your spending', 'Today, this week, this month, this year.', ['how much did I spend this week?', 'quanto ho speso questo mese?']),
-                    R('Go to a section', 'Today, plan, notes, study, money, health, tiles.', ['open money', 'vai a soldi']),
+                    R('Go to a section', 'Today, plan, notes, study, money, gym, food, tiles.', ['open money', 'vai a soldi']),
                     R('Search', 'Any word finds tasks, notes, events, transactions, the wishlist, routines and exams; {Enter} takes you there.')
                 ]),
                 G('It learns from you', [
@@ -252,7 +252,7 @@
                 ]),
                 G('Around them', [
                     R('Day phases', 'Early morning, late morning, afternoon, evening: they stretch to the day hours (Settings → General).'),
-                    R('Places and timetables', 'Libraries, trains, gym hours… drawn behind the week as ghost layers: Settings → Focus & study → Places.'),
+                    R('Places and timetables', 'Libraries and study rooms with their opening hours, trains and buses with their runs, other timetables: Settings → Focus & study → Places.'),
                     R('Edit or delete', 'Click it, or say it (“rename…”, “delete…”); {Ctrl+Z} brings it back.')
                 ])
             ]
@@ -262,17 +262,20 @@
             intro: 'Day, Week and Calendar: when things happen.',
             groups: [
                 G('Day', [
-                    R('The timeline', 'One day, from your day start to your day end (Settings → General).'),
-                    R('Edit', 'Drag tasks from the left onto the timeline, move and stretch blocks (phone: tap a task, then tap the time).'),
-                    R('Study window', 'Drag on the timeline from when you start to when you stop (see Focus and study). Its band has Start, Edit and × to delete it at once; Undo brings it back.'),
+                    R('The week', 'The row of days on top: tap one to plan it; the number under a day is the study planned on it.'),
+                    R('The timeline', 'One day, from your day start to your day end (Settings → General). Always editable.'),
+                    R('To place', 'What still needs time that day (on the phone, a row above the day). Tap one, then a free time on the day: it goes where you tap, as long as it fits. Or drag it there.'),
+                    R('Blocks', 'Drag to move, drag the lower edge to stretch (phone: hold, then drag). Tap one for its sheet: 15 minutes earlier or later, shorter, longer, remove. Every change has Undo.'),
+                    R('An empty hour', 'Tap it: a study window from there, or something to place.'),
+                    R('Study window', 'The Study button, or drag on the timeline (see Focus and study). Its band has Start, Edit and × to delete it at once; Undo brings it back.'),
+                    R('Trains', 'Your trains and buses in a column right of the day, at their times (→ outbound, ← return). Tap a run to take it: it becomes busy time. With study away from home, the run that gets you there and the first one back are marked; the last one back is marked when you study later than it.'),
+                    R('The train button', 'Which trains show, and which other timetables (gym, office hours…) are drawn behind the day. Study places never are: they only say where and when you can study.'),
                     R('Meals', 'In a column beside the timeline (phone: in a strip under it), never over your blocks, and study sessions ignore them. The Meals button shows or hides them.'),
-                    R('Left column', 'In Edit: flexible tasks first, with most of the room; to-dos only when there are some; ghost layers at the bottom.'),
-                    R('Ghost layers', 'One row per kind (study places, transport, others), a chip per layer: tap it to show or hide it on the timeline, drag it to reorder or to another row, drag a row by its name, fold them all with the title.'),
                     R('Tomorrow', '{P} or `plan tomorrow` opens tomorrow to arrange it.', ['plan tomorrow'])
                 ]),
                 G('Week', [
-                    R('Seven days', 'Side by side, with all-day and timed events and the day phases.'),
-                    R('Ghost layers', 'Your places and timetables behind the days: study places, transport (→ outbound, ← return), anything else.')
+                    R('Seven days', 'Side by side, with all-day and timed events and the day phases. On the phone one line per day, from morning to night: tap a day to plan it.'),
+                    R('Layers', 'Your trains and other timetables behind the days. Study places are not drawn: they only say where and when you can study.')
                 ]),
                 G('Calendar', [
                     R('Month grid', 'Up to three dots a day, then +N.'),
@@ -298,11 +301,12 @@
                     R('Every session counts', 'Stopping keeps the minutes you did; the session leaves its block on today’s timeline and its hours in the Weekly review.')
                 ]),
                 G('Study windows', [
-                    R('Create', 'Press Study window and drag on the day’s timeline (phone: hold, then drag). It starts empty.'),
-                    R('Fill', 'Tick what to study and give each task its time, 15 minutes at a time; if it does not fit, you choose how much of each goes in.'),
+                    R('Create', 'Press Study: pick one of the free times of the day (morning, afternoon, evening), or drag on the timeline (phone: hold, then drag). It starts empty.'),
+                    R('Where', 'Your study places with their opening hours. A place closed that day, or at those hours, is greyed and can’t be picked (“closed on Mondays”); a window that runs past the closing time is cut to the opening hours. The hours it is closed are hatched on the timeline.'),
+                    R('Fill', 'Tick what to study (or “Add all that’s left”) and give each task its time, 15 minutes at a time; if it does not fit, you choose how much of each goes in.'),
                     R('Plan', 'Sessions of 30, 45 or 60 minutes with breaks of 5, 10 or 15, and 20 about every two hours. Breaks come on top of study time.'),
                     R('Three kinds of work', 'Theory (studio), Practice (esercizi), Review (Anki): each has its own light colour on every exam.'),
-                    R('Change it', 'On the timeline in Edit, stretch the window from its top or bottom edge, also while you are studying in it: new sessions fill the room and the total on the band follows. Edit on the band opens everything else. Sessions you moved or did stay where they are.'),
+                    R('Change it', 'On the timeline, stretch the window from its top or bottom edge, also while you are studying in it: new sessions fill the room and the total on the band follows. Edit on the band opens everything else. Sessions you moved or did stay where they are.'),
                     R('Delete it', '× on its band or on Today’s card, or Delete at the top of the editor. Undo brings it back.'),
                     R('It learns', 'Your usual session length and how you split time: Settings → Focus & study shows it (Forget clears it).')
                 ]),
@@ -393,16 +397,22 @@
             ]
         },
         {
-            id: 'health', title: 'Health',
-            intro: 'Gym and Diet.',
+            id: 'gym', title: 'Gym',
+            intro: 'The workout of the day and its weights. A section of its own: the phone can keep Gym and nothing else.',
             groups: [
                 G('Gym', [
                     R('Schedule', '⚙ → Schedule: which days and when. It becomes the “Palestra” task everywhere, Apple Calendar included.'),
                     R('Splits', 'A → B → C… in order. Cortex works out each day’s split from what you really did: a missed day does not use one up.'),
                     R('One day', 'Change its split, skip it, or train on a day off: everything after adjusts.'),
                     R('Done', 'Saves the weight of every set: next time you see it as “last time”.', ['gym', 'gym done'])
-                ]),
-                G('Diet', [
+                ])
+            ]
+        },
+        {
+            id: 'food', title: 'Food',
+            intro: 'Meals, what you ate and your weight. A section of its own, apart from Gym.',
+            groups: [
+                G('Food', [
                     R('Meals', 'One row per meal with its time and what to eat each weekday; in Plan → Day they stand beside the timeline.'),
                     R('What you ate', 'As planned, skipped, real grams, or extra food: calories and macros are what you really had.'),
                     R('Week', 'All the meals of the week in one grid.'),

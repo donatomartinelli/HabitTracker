@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#000000">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="manifest" href="manifest.json">
@@ -14,6 +15,32 @@
     <script>
         // Apply the chosen font before the first paint (VT323 is the default)
         try { var f = localStorage.getItem('cortex_font'); if (f && f !== 'vt323') document.documentElement.dataset.font = f; } catch (e) {}
+        // In the browser and on the phone: what the page may load, and the only places it may send your
+        // data to (GitHub Pages cannot send this as a header, so it is a <meta>). Not in the Windows app,
+        // which talks to its own Rust side (Tauri). 'unsafe-inline' for the onclick="" of the page,
+        // 'unsafe-eval' for your own backdrop formulas (js/modules/backdrop-engine.js, checked first).
+        (function () {
+            if (window.__TAURI__ || window.__TAURI_INTERNALS__ || /tauri/.test(location.hostname)) return;
+            var m = document.createElement('meta');
+            m.httpEquiv = 'Content-Security-Policy';
+            m.content = [
+                "default-src 'self'",
+                "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net",
+                "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+                "font-src 'self' data: https://cdn.jsdelivr.net",
+                "img-src 'self' data: blob:",
+                "media-src 'self' data: blob:",
+                "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.github.com https://gist.githubusercontent.com" +
+                    " https://generativelanguage.googleapis.com https://script.google.com https://script.googleusercontent.com https://cdn.jsdelivr.net",
+                "frame-src 'self'",
+                "worker-src 'self'",
+                "manifest-src 'self'",
+                "object-src 'none'",
+                "base-uri 'self'",
+                "form-action 'self'"
+            ].join('; ');
+            document.head.appendChild(m);
+        })();
     </script>
     <link rel="stylesheet" href="css/fonts.css">
     <link rel="stylesheet" href="css/base.css">
@@ -229,7 +256,8 @@
                                 <button class="btn btn-sm dropdown-btn ghost-layers-btn" onclick="document.getElementById('ghost-dropdown').classList.toggle('show')" title="Places and timetables shown behind the week">Layers ▾</button>
                                 <div id="ghost-dropdown" class="dropdown-content" style="right: 0;">
                                     <div id="reference-toggles-list" style="max-height: 200px; overflow-y: auto; padding: 8px;"></div>
-                                    <button class="btn btn-sm" style="width: calc(100% - 16px); margin: 8px; border-style: dashed;" onclick="openReferenceModal()">+ New Layer</button>
+                                    <div class="pl-note" style="margin: 0 8px;">Study places only appear when you plan a study window.</div>
+                                    <button class="btn btn-sm" style="width: calc(100% - 16px); margin: 8px; border-style: dashed;" onclick="openReferenceModal()">+ New place or timetable</button>
                                 </div>
                             </div>
                         </div>
@@ -310,52 +338,45 @@
         <!-- 12. READING (js/modules/reading.js) -->
         <div id="module-reading" class="module-container"></div>
 
-        <!-- 10. DAY PLANNER -->
+        <!-- 10. DAY PLANNER: the week, what is left to place, the day (js/modules/tasks.js, js/modules/day-side.js) -->
         <div id="module-plan" class="module-container">
-            <div class="module-body-padded" style="flex: 1; display: flex; flex-direction: column; gap: 12px; overflow: hidden; min-height: 0;">
-                <div class="section-header-row" style="margin-bottom: 0; flex-wrap: wrap; gap: 8px; flex-shrink: 0;">
-                    <div>
-                        <span class="section-label">Day</span>
-                        <span id="plan-mod-date-label" style="font-size: var(--font-xs); color: var(--text-dim); margin-left: 6px;"></span>
+            <div class="module-body-padded plan-day">
+                <div class="plan-head">
+                    <div class="plan-head-main">
+                        <span class="section-label plan-head-title">Day</span>
+                        <span id="plan-mod-date-label" class="plan-head-date"></span>
                         <span id="plan-mod-study-total" class="plan-study-total"></span>
                     </div>
-
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        <button type="button" id="plan-meals-toggle" class="ghost-btn plan-toggle" aria-pressed="true" aria-label="Meals beside the timeline" title="Meals beside the timeline" data-icon="diet" data-icon-size="16" hidden></button>
-                        <button type="button" class="ghost-btn" onclick="if (window.CortexStudy) CortexStudy.openEditor(typeof ensurePlanBuilderDateValid === 'function' ? ensurePlanBuilderDateValid() : todayStr)" title="Pick a place and a time: Cortex fills it with study sessions" data-icon="study" data-icon-size="16">Study</button>
-                        <label class="notes-toggle is-icons" title="Look at the day, or change it">
-                            <input type="checkbox" id="day-plan-mode-checkbox" onchange="toggleDayPlanMode()" aria-label="Edit the day">
-                            <span class="notes-slider">
-                                <span class="t-label write" data-icon="eye" data-icon-size="16"></span>
-                                <span class="t-label browse" data-icon="edit" data-icon-size="16"></span>
-                            </span>
-                        </label>
+                    <div class="plan-head-tools">
+                        <button type="button" id="plan-layers-btn" class="ghost-btn plan-tool" aria-haspopup="menu" aria-expanded="false" aria-label="Trains and timetables" title="Trains and timetables" data-icon="train" data-icon-size="16" hidden></button>
+                        <button type="button" id="plan-meals-toggle" class="ghost-btn plan-tool" aria-pressed="true" aria-label="Meals beside the timeline" title="Meals beside the timeline" data-icon="diet" data-icon-size="16" hidden></button>
+                        <button type="button" class="btn btn-primary btn-sm plan-study-btn" onclick="if (window.CortexStudy) CortexStudy.openEditor(typeof ensurePlanBuilderDateValid === 'function' ? ensurePlanBuilderDateValid() : todayStr)" title="Pick when and where: Cortex fills it with study sessions" data-icon="study" data-icon-size="16">Study</button>
                     </div>
                 </div>
+                <div id="plan-week-strip" class="plan-week-strip" role="group" aria-label="Days of the week"></div>
 
-                <div style="display: flex; gap: 16px; flex: 1; min-height: 0; overflow: hidden;">
-                    <div id="plan-mod-left-col" class="plan-left" style="display: none;">
-                        <div id="plan-sec-ghosts" class="plan-edit-sec is-ghosts" hidden></div>
-
+                <div class="plan-body">
+                    <div id="plan-mod-left-col" class="plan-left">
                         <div id="plan-sec-flex" class="plan-edit-sec is-flex">
                             <div class="sub-column-header plan-sec-head">
-                                <span>Flexible Tasks</span>
-                                <span id="plan-mod-workload-badge" class="plan-sec-badge">0.0H</span>
+                                <span>To place</span>
+                                <span id="plan-mod-workload-badge" class="plan-sec-badge"></span>
                             </div>
                             <div id="plan-mod-available-blocks" class="plan-sec-list"></div>
                         </div>
-
                         <div id="plan-sec-todo" class="plan-edit-sec is-todo" hidden>
-                            <div class="sub-column-header plan-sec-head"><span>To-Do</span></div>
+                            <div class="sub-column-header plan-sec-head"><span>To-do</span></div>
                             <div id="plan-mod-inbox" class="plan-sec-list"></div>
                         </div>
                     </div>
 
-                    <div style="flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden;">
-                        <div id="plan-mod-timeline-scroll" style="flex: 1; display: flex; overflow-y: auto; position: relative; border: 1px solid var(--border-color); background: rgba(255,255,255,0.01); padding-top: 10px; user-select: none;">
+                    <div class="plan-main">
+                        <div id="plan-tray" class="plan-tray" hidden></div>
+                        <div id="plan-mod-timeline-scroll" class="plan-timeline">
                             <div id="plan-mod-phase-labels" class="planner-phase-labels"></div>
                             <div id="plan-mod-time-labels" class="planner-time-labels"></div>
-                            <div id="plan-mod-day-canvas" class="planner-col-absolute" style="flex: 1; position: relative;"></div>
+                            <div id="plan-mod-day-canvas" class="planner-col-absolute"></div>
+                            <div id="plan-mod-trips-col" class="plan-trips-col" hidden></div>
                             <div id="plan-mod-meals-col" class="plan-meals-col" hidden></div>
                         </div>
                         <div id="plan-mod-meals-below" class="plan-meals-below" hidden></div>

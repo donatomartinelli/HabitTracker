@@ -181,7 +181,7 @@ body:not(.mobile-view-mode) .cx-nav-item { min-height: 34px; padding: 0 12px; bo
 body:not(.mobile-view-mode) .cx-nav-item.active { background: var(--chip-hi); }
 
 /* what floats: dialogs, sheets, menus, messages */
-.modal-content, .cx-settings, .modules-panel, .study-sheet, .meal-sheet, .more-panel, .ev-pop, .action-toast, #terminal-toast, .view-menu {
+.modal-content, .cx-settings, .modules-panel, .study-sheet, .meal-sheet, .more-panel, .ev-pop, .action-toast, #terminal-toast, .view-menu, .plan-sheet, .plan-layers-menu {
     border-radius: var(--r-3);
     border-color: transparent;
     box-shadow: var(--rim), 0 24px 64px rgba(0, 0, 0, 0.5);

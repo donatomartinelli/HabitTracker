@@ -1313,7 +1313,7 @@ function renderGhostLayersManagerList() {
     cont.innerHTML = '';
 
     if (!Array.isArray(referenceLayers) || referenceLayers.length === 0) {
-        cont.innerHTML = '<div class="empty-state">No ghost layers configured — click "+ new ghost layer" above</div>';
+        cont.innerHTML = '<div class="empty-state">No places or timetables yet: press "+ New" above</div>';
         return;
     }
 
@@ -1935,23 +1935,13 @@ function openPlanTomorrowModal() {
     renderDayPlannerModule();
 }
 
-let currentDayPlanMode = 'view'; // 'view' | 'edit'
-
-function toggleDayPlanMode(forceMode = null) {
-    const cb = document.getElementById('day-plan-mode-checkbox');
-    if (forceMode === 'edit' && cb) cb.checked = true;
-    else if (forceMode === 'view' && cb) cb.checked = false;
-
-    currentDayPlanMode = (cb && cb.checked) ? 'edit' : 'view';
-    if (currentDayPlanMode === 'view') {
-        mobileSelectedPlanItemToPlace = null;
-    }
-    const leftCol = document.getElementById('plan-mod-left-col');
-    if (leftCol) {
-        leftCol.style.display = currentDayPlanMode === 'edit' ? 'flex' : 'none';
-    }
-    renderDayPlannerModule();
-}
+// Plan → Day is always editable (the view / edit switch is gone, December 2026):
+//   computer  drag a block to move it, its lower edge to stretch it, right click to remove it
+//   phone     hold a block, then drag; or tap it: its sheet moves it 15 minutes at a time
+//   both      tap something "to place", then one of the free slots that appear on the day;
+//             tap an empty hour for what you can put there (a task, a study window)
+let currentDayPlanMode = 'edit';
+function toggleDayPlanMode() { renderDayPlannerModule(); }   // old buttons and commands still call it
 
 function setPlanBuilderDate(dateStr) {
     const clamped = (!dateStr || dateStr < todayStr) ? todayStr : dateStr;
@@ -1971,16 +1961,35 @@ function shiftPlanBuilderDate(daysOffset) {
     setPlanBuilderDate(nextStr < todayStr ? todayStr : nextStr);
 }
 
+// Which places and timetables show on this device's Day (kept on the device, not synced):
+// trains and buses beside the timeline unless you hide them, other timetables only if you show them,
+// study places never (they only say where and when you can study, in the study window)
 let dayPlanRefToggles = safeJsonParse(cortexStore.getItem('day_plan_ref_toggles'), {});
 
+function isPlanLayerShown(ref) {
+    if (!ref) return false;
+    const kind = typeof ghostKindOf === 'function' ? ghostKindOf(ref) : 'other';
+    if (kind === 'study') return false;
+    const v = dayPlanRefToggles[ref.id];
+    return kind === 'transport' ? v !== false : v === true;
+}
+
 function togglePlanGhostLayer(refId) {
-    dayPlanRefToggles[refId] = !dayPlanRefToggles[refId];
+    const ref = (referenceLayers || []).find(r => r && r.id === refId);
+    if (!ref) return;
+    dayPlanRefToggles[refId] = !isPlanLayerShown(ref);
     try {
         cortexStore.setItem('day_plan_ref_toggles', JSON.stringify(dayPlanRefToggles));
     } catch (e) {}
     renderDayPlannerModule();
 }
 
+const planUndoToast = (msg) => {
+    if (typeof window.cortexActionToast === 'function' && typeof performGlobalUndo === 'function') window.cortexActionToast(msg, () => performGlobalUndo());
+    else if (typeof showToast === 'function') showToast(msg);
+};
+
+// A run of a train or bus becomes part of the day (and counts as busy time), or stops being it
 function toggleConfirmTransportSlot(dateStr, refId, refTitle, color, startStr, endStr) {
     if (!Array.isArray(ephemeralData[dateStr])) {
         ephemeralData[dateStr] = [];
@@ -1990,11 +1999,9 @@ function toggleConfirmTransportSlot(dateStr, refId, refTitle, color, startStr, e
         b.isTransport && b.refId === refId && b.start === startStr && b.end === endStr
     );
 
-    if (existingIdx !== -1) {
+    const taking = existingIdx === -1;
+    if (!taking) {
         ephemeralData[dateStr].splice(existingIdx, 1);
-        if (typeof showToast === 'function') {
-            showToast(`[TRANSPORT UNLOCKED] Removed "${refTitle} (${startStr}-${endStr})" from ${dateStr}`);
-        }
     } else {
         const durMins = Math.max(5, timeToMinutes(endStr) - timeToMinutes(startStr));
         ephemeralData[dateStr].push({
@@ -2009,21 +2016,21 @@ function toggleConfirmTransportSlot(dateStr, refId, refTitle, color, startStr, e
             minutes: durMins,
             blocksUsed: 1
         });
-        if (typeof showToast === 'function') {
-            showToast(`[TRANSPORT LOCKED] "${refTitle} (${startStr}-${endStr})" fixed on ${dateStr}`);
-        }
     }
 
     saveData();
     renderDayPlannerModule();
     renderTasks();
     if (typeof renderWeeklyPlanner === 'function') renderWeeklyPlanner();
+    if (taking) planUndoToast(`${refTitle} ${startStr} is on your day`);
 }
 
-function placeItemOnDayTimeline(payload, targetDateStr, startTimeStr) {
+// maxMins: the room there is where you put it (a free slot): a longer task takes only that much
+function placeItemOnDayTimeline(payload, targetDateStr, startTimeStr, maxMins = null) {
     if (!Array.isArray(ephemeralData[targetDateStr])) {
         ephemeralData[targetDateStr] = [];
     }
+    const fit = (mins) => (maxMins && maxMins >= 5 ? Math.min(mins, maxMins) : mins);
 
     if (payload.sourceType === 'unassigned_todo') {
         const todoItem = generalTodos.find(x => x.id === payload.todoId);
@@ -2055,7 +2062,7 @@ function placeItemOnDayTimeline(payload, targetDateStr, startTimeStr) {
         selectedTodos.delete(payload.todoId);
 
         const startMins = timeToMinutes(startTimeStr);
-        const endMins = Math.min(24 * 60, startMins + 15);
+        const endMins = Math.min(24 * 60, startMins + fit(15));
         ephemeralData[targetDateStr].push({
             id: 'eb_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
             templateId: newTemplateId,
@@ -2072,6 +2079,7 @@ function placeItemOnDayTimeline(payload, targetDateStr, startTimeStr) {
         renderDayPlannerModule();
         renderTasks();
         if (typeof renderWeeklyPlanner === 'function') renderWeeklyPlanner();
+        planUndoToast(`${todoItem.title} at ${minutesToTimeStr(startMins)}`);
         return;
     }
 
@@ -2080,7 +2088,9 @@ function placeItemOnDayTimeline(payload, targetDateStr, startTimeStr) {
 
     const isTodo = isSingleDayTodoTemplate(t);
     const rawMins = typeof getTaskDurationMinutes === 'function' ? getTaskDurationMinutes(t, targetDateStr) : (t.timerMinutes || 0);
-    const durationMins = isTodo ? 15 : Math.max(5, rawMins > 0 ? rawMins : 15);
+    // what is left of it (from the "to place" list), else one unit
+    const want = payload.durationMins || (rawMins > 0 ? rawMins : 15);
+    const durationMins = isTodo ? fit(15) : fit(Math.max(5, want));
 
     const startMins = timeToMinutes(startTimeStr);
     const endMins = Math.min(24 * 60, startMins + durationMins);
@@ -2101,6 +2111,7 @@ function placeItemOnDayTimeline(payload, targetDateStr, startTimeStr) {
     renderDayPlannerModule();
     renderTasks();
     if (typeof renderWeeklyPlanner === 'function') renderWeeklyPlanner();
+    planUndoToast(`${t.title} at ${minutesToTimeStr(startMins)}–${minutesToTimeStr(endMins)}`);
 }
 
 function removeTomorrowTimelineBlock(dateStr, blockId) {
@@ -2116,6 +2127,131 @@ function renderPlanTomorrowModal() {
     renderDayPlannerModule();
 }
 
+// ----------------------------------------------------------------------------
+// What is free on a day: everything not taken by a block, a study window, a fixed task,
+// a routine, an event or a train you take; on today only from now. Meals don't count.
+// ----------------------------------------------------------------------------
+function planFreeSlots(date, minLen = 15) {
+    const S = window.CortexStudy;
+    if (!S) return [];
+    const busy = S.busyIntervals(date, null);
+    S.getWindows(date).forEach(w => {
+        const s = timeToMinutes(w.start), e = timeToMinutes(w.end);
+        if (e > s) busy.push({ s, e });
+    });
+    busy.sort((a, b) => a.s - b.s);
+    let from = Math.round(CORTEX_DAY.start * 60);
+    if (date === todayStr) {
+        const n = getNow();
+        from = Math.max(from, Math.ceil((n.getHours() * 60 + n.getMinutes()) / 15) * 15);
+    }
+    const to = Math.round(CORTEX_DAY.end * 60);
+    return S.freeSegments(from, to, busy).filter(g => g.e - g.s >= minLen);
+}
+
+// ----------------------------------------------------------------------------
+// The week, one row: a day = its name, its date and the study planned on it
+// ----------------------------------------------------------------------------
+function renderPlanWeekStrip(targetDate) {
+    const box = document.getElementById('plan-week-strip');
+    if (!box) return;
+    const ws = getWeekStart(targetDate);
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const prevEnd = new Date(ws); prevEnd.setDate(ws.getDate() - 1);
+    const days = names.map((n, i) => {
+        const d = new Date(ws); d.setDate(ws.getDate() + i);
+        const ds = formatDate(d);
+        const past = ds < todayStr;
+        const study = window.CortexStudy && !past ? CortexStudy.dayStudy(ds).total : 0;
+        const h = study >= 60 ? `${(study / 60).toFixed(study % 60 ? 1 : 0)}h` : (study > 0 ? `${study}m` : '');
+        return `<button type="button" class="pw-day ${ds === targetDate ? 'is-sel' : ''} ${ds === todayStr ? 'is-today' : ''}" data-pw-date="${ds}" ${past ? 'disabled' : ''} aria-pressed="${ds === targetDate}" aria-label="${d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}${study ? `, ${h} of study` : ''}">
+            <span class="pw-wd">${n}</span><b>${d.getDate()}</b><small>${h}</small>
+        </button>`;
+    }).join('');
+    box.innerHTML = `
+        <button type="button" class="pw-nav" data-pw-shift="-7" aria-label="Week before" ${formatDate(prevEnd) < todayStr ? 'disabled' : ''}>${cxIcon('left', 16)}</button>
+        <div class="pw-days">${days}</div>
+        <button type="button" class="pw-nav" data-pw-shift="7" aria-label="Week after">${cxIcon('right', 16)}</button>`;
+    if (!box.dataset.bound) {
+        box.dataset.bound = '1';
+        box.addEventListener('click', (e) => {
+            const d = e.target.closest('[data-pw-date]');
+            if (d && !d.disabled) { setPlanBuilderDate(d.dataset.pwDate); return; }
+            const s = e.target.closest('[data-pw-shift]');
+            if (s && !s.disabled) shiftPlanBuilderDate(parseInt(s.dataset.pwShift, 10));
+        });
+    }
+}
+
+// ----------------------------------------------------------------------------
+// To place: flexible tasks with what is left of them today, to-dos of the day, the to-do inbox
+// ----------------------------------------------------------------------------
+function planToPlaceItems(targetDate, customBlocks) {
+    const fmtH = (m) => (window.CortexStudy ? CortexStudy.fmtDur(m) : `${m}m`);
+    const flex = [];
+    let totalCommittedMins = 0;
+    templates.filter(t => {
+        if (!t || t.type === 'medicine' || isSingleDayTodoTemplate(t)) return false;
+        if (t.type === 'timed' || (t.timeWindows && t.timeWindows.length > 0)) return false;
+        return isTaskActiveOnDate(t, targetDate);
+    }).forEach(t => {
+        const rawMins = typeof getTaskDurationMinutes === 'function' ? getTaskDurationMinutes(t, targetDate) : (t.timerMinutes || 0);
+        let unitMins = rawMins > 0 ? rawMins : 15;
+        const totalInstances = t.instances || 1;
+        const timeBased = rawMins > 0 && window.CortexStudy;
+        const targetMins = timeBased ? CortexStudy.targetFor(t, targetDate) : totalInstances * unitMins;
+        // left = target − what you already did (timer or ticks) − what is still planned ahead
+        const doneMins = timeBased ? CortexStudy.progress(t, targetDate).done : 0;
+        const placedMins = customBlocks
+            .filter(b => b.templateId === t.id && (!timeBased || CortexStudy.isAhead(b, targetDate)))
+            .reduce((acc, b) => acc + ((timeToMinutes(b.end) - timeToMinutes(b.start)) || b.minutes || 0), 0);
+        const leftMins = Math.max(0, targetMins - doneMins - placedMins);
+        const remaining = timeBased ? (leftMins >= 5 ? 1 : 0) : Math.max(0, totalInstances - customBlocks.filter(b => b.templateId === t.id).length);
+        if (timeBased && leftMins > 0) unitMins = Math.min(unitMins, leftMins);
+        totalCommittedMins += timeBased ? targetMins : totalInstances * unitMins;
+        flex.push({
+            key: 't:' + t.id,
+            payload: { kind: 'new_item', sourceType: 'flexible_task', templateId: t.id, title: t.title, durationMins: unitMins, color: t.color || '#ffffff' },
+            title: t.title,
+            cat: t.category || '',
+            color: t.color || '#ffffff',
+            open: remaining > 0,
+            short: remaining <= 0 ? (timeBased && doneMins >= targetMins ? 'done' : 'placed') : (timeBased ? `${fmtH(leftMins)} left` : `${remaining} left`),
+            sub: timeBased
+                ? `${fmtH(targetMins)} today · ${doneMins > 0 ? `${fmtH(doneMins)} done · ` : ''}${placedMins > 0 ? `${fmtH(placedMins)} planned · ` : ''}<strong>${leftMins > 0 ? `${fmtH(leftMins)} left` : (doneMins >= targetMins ? 'done ✓' : 'all planned')}</strong>`
+                : `${totalInstances}× · <strong>${remaining} left</strong>`
+        });
+    });
+
+    const todo = [];
+    templates.filter(t => isSingleDayTodoTemplate(t) && isTaskActiveOnDate(t, targetDate) && !customBlocks.some(b => b.templateId === t.id)).forEach(t => {
+        todo.push({
+            key: 't:' + t.id,
+            payload: { kind: 'new_item', sourceType: 'assigned_todo', templateId: t.id, title: t.title, durationMins: 15, color: '#ffffff' },
+            title: t.title, cat: 'To-do', color: '#ffffff', open: true, short: '15m', sub: 'For this day · 15m'
+        });
+    });
+    generalTodos.forEach(item => {
+        todo.push({
+            key: 'g:' + item.id,
+            payload: { kind: 'new_item', sourceType: 'unassigned_todo', todoId: item.id, title: item.title, durationMins: 15, color: '#ffffff' },
+            title: item.title, cat: 'Inbox', color: 'var(--text-dim)', open: true, short: '15m', sub: 'Inbox · 15m', loose: true
+        });
+    });
+    return { flex, todo, totalCommittedMins };
+}
+
+const planItemKeyOf = (p) => (p ? (p.todoId ? 'g:' + p.todoId : 't:' + p.templateId) : '');
+
+function selectPlanItemToPlace(payload) {
+    const same = planItemKeyOf(mobileSelectedPlanItemToPlace) === planItemKeyOf(payload);
+    mobileSelectedPlanItemToPlace = same ? null : payload;
+    planScrollToSlot = !same;
+    closePlanSheet();
+    renderDayPlannerModule();
+}
+let planScrollToSlot = false;
+
 function renderDayPlannerModule() {
     // an edge of a study window is being dragged: redrawing now would pull it from under your finger
     if (window.CortexStudy && CortexStudy.isStretching && CortexStudy.isStretching()) return;
@@ -2124,196 +2260,96 @@ function renderDayPlannerModule() {
     if (!dateLbl) return;
 
     const isMob = typeof isMobileViewMode !== 'undefined' && isMobileViewMode;
-    const dayNamesFull = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const targetDateObj = parseLocalDate(targetDate);
-    const targetDayIdx = targetDateObj.getDay();
 
-    dateLbl.textContent = targetDateObj.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+    dateLbl.textContent = targetDateObj.toLocaleDateString('en-GB', isMob ? { weekday: 'long', day: 'numeric', month: 'short' } : { weekday: 'long', day: 'numeric', month: 'long' });
     const totalEl = document.getElementById('plan-mod-study-total');
     if (totalEl) totalEl.textContent = window.CortexStudy ? CortexStudy.totalText(CortexStudy.dayStudy(targetDate)) : '';
-
-    const leftCol = document.getElementById('plan-mod-left-col');
+    renderPlanWeekStrip(targetDate);
 
     const customBlocks = Array.isArray(ephemeralData[targetDate]) ? ephemeralData[targetDate] : [];
 
-    // Ghost layers (chips by kind) and meals stand beside the timeline: js/modules/day-side.js
+    // Trains and buses, the layers menu and the meals beside the timeline: js/modules/day-side.js
     if (window.CortexDaySide) CortexDaySide.render(targetDate);
 
-    // Flexible tasks
-    const availCont = document.getElementById('plan-mod-available-blocks');
-    if (availCont) {
-        availCont.innerHTML = '';
+    const { flex, todo, totalCommittedMins } = planToPlaceItems(targetDate, customBlocks);
+    const selKey = planItemKeyOf(mobileSelectedPlanItemToPlace);
+    // the item you picked was placed or is gone: nothing is picked any more
+    if (selKey && ![...flex, ...todo].some(it => it.key === selKey && it.open)) mobileSelectedPlanItemToPlace = null;
+    const sel = planItemKeyOf(mobileSelectedPlanItemToPlace);
+    const draft = Boolean(window.CortexStudyDraft && CortexStudyDraft.isActive('plan'));
 
-        const flexTasksForDay = templates.filter(t => {
-            if (!t || t.type === 'medicine' || isSingleDayTodoTemplate(t)) return false;
-            if (t.type === 'timed' || (t.timeWindows && t.timeWindows.length > 0)) return false;
-            return isTaskActiveOnDate(t, targetDate);
+    // Computer: the column on the left, only when something waits (or a study window is being drawn)
+    const leftCol = document.getElementById('plan-mod-left-col');
+    const anyOpen = [...flex, ...todo].some(it => it.open);
+    if (leftCol) leftCol.hidden = isMob || (!draft && !anyOpen && !flex.length);
+
+    const rowHtml = (it) => `
+        <div class="plan-item ${it.open ? '' : 'is-done'} ${sel === it.key ? 'is-selected' : ''} ${it.loose ? 'is-loose' : ''}" data-plan-item="${escapeHtml(it.key)}" style="--c:${escapeHtml(it.color)}" ${it.open ? 'role="button" tabindex="0"' : ''} title="${it.open ? 'Click, then click a free time on the day (or drag it there)' : ''}">
+            <div class="plan-item-main">
+                <div class="plan-item-title">${it.cat ? `<span class="u-dim">${escapeHtml(it.cat)}</span> ` : ''}${escapeHtml(it.title)}</div>
+                <div class="plan-item-sub">${it.sub}</div>
+            </div>
+            ${sel === it.key ? '<span class="plan-item-hint">pick a free time</span>' : ''}
+        </div>`;
+    const bindRows = (root, list) => {
+        root.querySelectorAll('[data-plan-item]').forEach(el => {
+            const it = list.find(x => x.key === el.dataset.planItem);
+            if (!it || !it.open) return;
+            el.addEventListener('click', () => selectPlanItemToPlace(it.payload));
+            el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectPlanItemToPlace(it.payload); } });
+            if (!isMob) bindPlanTimelineDragSource(el, it.payload);
         });
+    };
 
-        let totalCommittedMins = 0;
-
-        if (flexTasksForDay.length === 0) {
-            availCont.innerHTML = '<div class="empty-state u-py-1">No flexible tasks for this day</div>';
-        } else {
-            flexTasksForDay.forEach(t => {
-                const rawMins = typeof getTaskDurationMinutes === 'function' ? getTaskDurationMinutes(t, targetDate) : (t.timerMinutes || 0);
-                let unitMins = rawMins > 0 ? rawMins : 15;
-                const totalInstances = t.instances || 1;
-                // Time-based: how much of the day's target is already on the timeline
-                const fmtH = (m) => (window.CortexStudy ? CortexStudy.fmtDur(m) : `${m}m`);
-                const targetMins = rawMins > 0 && window.CortexStudy ? CortexStudy.targetFor(t, targetDate) : totalInstances * unitMins;
-                // Left = target − what you already did (timer or ticks) − what is still planned ahead
-                const timeBased = rawMins > 0 && window.CortexStudy;
-                const doneMins = timeBased ? CortexStudy.progress(t, targetDate).done : 0;
-                const placedMins = customBlocks
-                    .filter(b => b.templateId === t.id && (!timeBased || CortexStudy.isAhead(b, targetDate)))
-                    .reduce((acc, b) => acc + ((timeToMinutes(b.end) - timeToMinutes(b.start)) || b.minutes || 0), 0);
-                const leftMins = Math.max(0, targetMins - doneMins - placedMins);
-                const remainingBlocks = rawMins > 0 ? (leftMins >= 5 ? 1 : 0) : Math.max(0, totalInstances - customBlocks.filter(b => b.templateId === t.id).length);
-                if (rawMins > 0 && leftMins > 0) unitMins = Math.min(unitMins, leftMins);
-
-                totalCommittedMins += rawMins > 0 ? targetMins : totalInstances * unitMins;
-
-                const isTapSelected = mobileSelectedPlanItemToPlace &&
-                    mobileSelectedPlanItemToPlace.templateId === t.id;
-
-                const row = document.createElement('div');
-                row.className = 'plan-draggable-card';
-                row.style.cssText = `display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; background: ${isTapSelected ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.02)'}; border: 1px solid ${isTapSelected ? 'var(--text-main)' : 'var(--border-color)'}; border-left: 3px solid ${t.color || '#fff'}; font-size: var(--font-xs); opacity: ${remainingBlocks > 0 ? '1' : '0.4'}; cursor: ${remainingBlocks > 0 ? 'pointer' : 'default'}; user-select: none;`;
-
-                const rightHint = remainingBlocks <= 0
-                    ? (timeBased && doneMins >= targetMins ? 'Done' : 'Placed')
-                    : (isTapSelected ? 'Tap time below ↓' : (isMob ? 'Tap to select' : 'Drag'));
-
-                row.innerHTML = `
-                    <div class="u-grow u-minw0">
-                        <div class="u-bold u-main u-clip u-nowrap" style="text-overflow:ellipsis;">
-                            <span class="u-dim">${escapeHtml(t.category)}</span> ${escapeHtml(t.title)}
-                        </div>
-                        <div class="u-fs-2xs u-dim" style="margin-top:2px;">
-                            ${rawMins > 0
-                                ? `${fmtH(targetMins)} today · ${doneMins > 0 ? `${fmtH(doneMins)} done · ` : ''}${placedMins > 0 ? `${fmtH(placedMins)} planned · ` : ''}<strong>${leftMins > 0 ? `${fmtH(leftMins)} left` : (doneMins >= targetMins ? 'done ✓' : 'all planned')}</strong>`
-                                : `${totalInstances}× · <strong>${remainingBlocks} left</strong>`}
-                        </div>
-                    </div>
-                    <span style="font-size:var(--font-2xs); color: ${isTapSelected ? 'var(--accent-gold)' : 'var(--text-dim)'}; font-weight:bold;">${rightHint}</span>
-                `;
-
-                if (remainingBlocks > 0) {
-                    const itemPayload = {
-                        kind: 'new_item',
-                        sourceType: 'flexible_task',
-                        templateId: t.id,
-                        title: t.title,
-                        durationMins: unitMins,
-                        color: t.color || '#ffffff'
-                    };
-
-                    if (isMob) {
-                        row.onclick = () => {
-                            if (isTapSelected) {
-                                mobileSelectedPlanItemToPlace = null;
-                            } else {
-                                mobileSelectedPlanItemToPlace = itemPayload;
-                                if (typeof showToast === 'function') {
-                                    showToast(`[SELECTED] Now tap an hour on the timeline below to place "${t.title}"`);
-                                }
-                            }
-                            renderDayPlannerModule();
-                        };
-                    } else {
-                        bindPlanTimelineDragSource(row, itemPayload);
-                    }
-                }
-
-                availCont.appendChild(row);
-            });
-        }
-
+    const availCont = document.getElementById('plan-mod-available-blocks');
+    if (availCont && !isMob) {
+        availCont.innerHTML = flex.length ? flex.map(rowHtml).join('') : '<div class="empty-state u-py-1">No flexible tasks for this day</div>';
+        bindRows(availCont, flex);
         const badgeEl = document.getElementById('plan-mod-workload-badge');
-        if (badgeEl) badgeEl.textContent = `${(totalCommittedMins / 60).toFixed(1)}h with no fixed time`;
+        if (badgeEl) badgeEl.textContent = totalCommittedMins ? `${(totalCommittedMins / 60).toFixed(1)}h with no fixed time` : '';
+    }
+    const inboxCont = document.getElementById('plan-mod-inbox');
+    const todoSec = document.getElementById('plan-sec-todo');
+    if (todoSec) todoSec.hidden = isMob || !todo.length;
+    if (inboxCont && !isMob) {
+        inboxCont.innerHTML = todo.map(rowHtml).join('');
+        bindRows(inboxCont, todo);
     }
 
-    // To-do: the section is there only when something is waiting
-    const inboxCont = document.getElementById('plan-mod-inbox');
-    if (inboxCont) {
-        inboxCont.innerHTML = '';
-
-        const assignedUnplacedTodos = templates.filter(t =>
-            isSingleDayTodoTemplate(t) &&
-            isTaskActiveOnDate(t, targetDate) &&
-            !customBlocks.some(b => b.templateId === t.id)
-        );
-
-        const todoSec = document.getElementById('plan-sec-todo');
-        const noTodo = assignedUnplacedTodos.length === 0 && generalTodos.length === 0;
-        if (todoSec) todoSec.hidden = noTodo;
-        if (!noTodo) {
-            assignedUnplacedTodos.forEach(t => {
-                const isTapSelected = mobileSelectedPlanItemToPlace && mobileSelectedPlanItemToPlace.templateId === t.id;
-                const row = document.createElement('div');
-                row.className = 'plan-draggable-card';
-                row.style.cssText = `display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: ${isTapSelected ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.03)'}; border: 1px solid ${isTapSelected ? 'var(--text-main)' : 'var(--border-bright)'}; border-left: 3px solid #ffffff; font-size: var(--font-xs); cursor: pointer; user-select: none;`;
-                row.innerHTML = `
-                    <span class="u-clip u-nowrap" style="text-overflow:ellipsis;"><strong>Assigned</strong> ${escapeHtml(t.title)}</span>
-                    <span style="font-size:var(--font-2xs); color: ${isTapSelected ? 'var(--accent-gold)' : 'var(--text-dim)'}; flex-shrink:0; margin-left:var(--space-2);">${isTapSelected ? 'Tap below ↓' : (isMob ? '[TAP 15m]' : '[:: 15m]')}</span>
-                `;
-                const payload = {
-                    kind: 'new_item',
-                    sourceType: 'assigned_todo',
-                    templateId: t.id,
-                    title: t.title,
-                    durationMins: 15,
-                    color: '#ffffff'
-                };
-                if (isMob) {
-                    row.onclick = () => {
-                        mobileSelectedPlanItemToPlace = isTapSelected ? null : payload;
-                        renderDayPlannerModule();
-                    };
-                } else {
-                    bindPlanTimelineDragSource(row, payload);
-                }
-                inboxCont.appendChild(row);
+    // Phone: what is left to place in one row above the day (nothing left = no row)
+    const tray = document.getElementById('plan-tray');
+    if (tray) {
+        const open = [...flex, ...todo].filter(it => it.open);
+        tray.hidden = !isMob || draft || !open.length;
+        if (!tray.hidden) {
+            const picked = open.find(it => it.key === sel);
+            tray.innerHTML = `
+                <div class="plan-tray-head">${picked
+                    ? `<span><b>${escapeHtml(picked.title)}</b>: tap a free time on the day</span><button type="button" class="ghost-btn" data-tray-cancel>Cancel</button>`
+                    : `<span>To place</span><span class="u-dim">tap one, then a free time</span>`}</div>
+                <div class="plan-tray-row">${open.map(it => `
+                    <button type="button" class="plan-chip ${sel === it.key ? 'is-selected' : ''}" data-plan-item="${escapeHtml(it.key)}" style="--c:${escapeHtml(it.color)}" aria-pressed="${sel === it.key}">
+                        <span class="plan-chip-t">${escapeHtml(it.title)}</span><span class="plan-chip-s">${escapeHtml(it.short)}</span>
+                    </button>`).join('')}</div>`;
+            tray.querySelectorAll('[data-plan-item]').forEach(el => {
+                const it = open.find(x => x.key === el.dataset.planItem);
+                if (it) el.addEventListener('click', () => selectPlanItemToPlace(it.payload));
             });
-
-            generalTodos.forEach(item => {
-                const isTapSelected = mobileSelectedPlanItemToPlace && mobileSelectedPlanItemToPlace.todoId === item.id;
-                const row = document.createElement('div');
-                row.className = 'plan-draggable-card';
-                row.style.cssText = `display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: ${isTapSelected ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.02)'}; border: 1px ${isTapSelected ? 'solid var(--text-main)' : 'dashed var(--border-color)'}; font-size: var(--font-xs); cursor: pointer; user-select: none;`;
-                row.innerHTML = `
-                    <span class="u-clip u-nowrap" style="text-overflow:ellipsis;">${escapeHtml(item.title)}</span>
-                    <span style="font-size:var(--font-2xs); color: ${isTapSelected ? 'var(--accent-gold)' : 'var(--text-dim)'}; flex-shrink:0; margin-left:var(--space-2);">${isTapSelected ? 'Tap below ↓' : (isMob ? '[TAP 15m]' : '[:: DRAG 15m]')}</span>
-                `;
-                const payload = {
-                    kind: 'new_item',
-                    sourceType: 'unassigned_todo',
-                    todoId: item.id,
-                    title: item.title,
-                    durationMins: 15,
-                    color: '#ffffff'
-                };
-                if (isMob) {
-                    row.onclick = () => {
-                        mobileSelectedPlanItemToPlace = isTapSelected ? null : payload;
-                        renderDayPlannerModule();
-                    };
-                } else {
-                    bindPlanTimelineDragSource(row, payload);
-                }
-                inboxCont.appendChild(row);
-            });
+            tray.querySelector('[data-tray-cancel]')?.addEventListener('click', () => selectPlanItemToPlace(mobileSelectedPlanItemToPlace));
+        } else {
+            tray.innerHTML = '';
         }
     }
 
     renderDayPlannerTimelineCanvas(targetDate);
     // A study window being drawn on this day: its panel and the window over the timeline (study-draft.js)
     if (window.CortexStudyDraft) CortexStudyDraft.mountPlan();
+    refreshPlanSheet();
 }
 
 // ============================================================================
-// TIMELINE GIORNALIERA INTERATTIVA + MOBILE TAP-TO-PLACE & SCROLL PROTECTION
+// TIMELINE OF THE DAY: blocks, free slots, sheets
 // ============================================================================
 
 function ensurePlanTimelineGhostEl() {
@@ -2344,16 +2380,240 @@ function bindPlanTimelineDragSource(el, payload) {
     });
 }
 
+// A block gets new times: one of yours moves; a fixed task (or an event) changes only on that day
+function applyPlanBlockTimes(targetDate, p, startMins, durMins) {
+    if (!Array.isArray(ephemeralData[targetDate])) ephemeralData[targetDate] = [];
+    const list = ephemeralData[targetDate];
+    const s = Math.max(0, Math.min(24 * 60 - 5, startMins));
+    const endMins = Math.min(24 * 60, s + Math.max(5, durMins));
+    const newStartStr = minutesToTimeStr(s);
+    const newEndStr = minutesToTimeStr(endMins);
+    let newId = p.blockId;
+
+    if (p.blockKind === 'ephemeral_task') {
+        const b = list.find(x => x.id === p.blockId);
+        if (!b) return null;
+        b.start = newStartStr;
+        b.end = newEndStr;
+        b.minutes = endMins - s;
+        if (window.CortexStudy) CortexStudy.markPinned(b);
+    } else if (p.blockKind === 'event') {
+        const ev = specificEvents.find(x => x.id === p.blockId);
+        if (!ev) return null;
+        ev.start = newStartStr;
+        ev.end = newEndStr;
+    } else if (p.blockKind === 'fixed_task') {
+        plannerExceptions[`${p.blockId}_${targetDate}_${p.origStart}`] = true;
+        newId = 'eb_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+        list.push({
+            id: newId,
+            templateId: p.blockId,
+            title: p.title,
+            category: p.category,
+            color: p.color,
+            start: newStartStr,
+            end: newEndStr,
+            minutes: endMins - s,
+            blocksUsed: 1
+        });
+    } else {
+        return null;
+    }
+
+    saveData();
+    renderDayPlannerModule();
+    renderTasks();
+    if (typeof renderWeeklyPlanner === 'function') renderWeeklyPlanner();
+    if (typeof renderCalendar === 'function') renderCalendar();
+    return { id: newId, kind: p.blockKind === 'fixed_task' ? 'ephemeral_task' : p.blockKind, start: newStartStr, end: newEndStr };
+}
+
+let planJustDragged = 0;
+
+// ----------------------------------------------------------------------------
+// The sheet: a block (move it 15 minutes at a time, longer, shorter, remove) or an empty hour
+// (what can go there). Under the finger on a computer, at the bottom on the phone.
+// ----------------------------------------------------------------------------
+let planSheetState = null;
+
+function closePlanSheet() {
+    planSheetState = null;
+    document.getElementById('plan-sheet')?.remove();
+}
+
+function planSheetEl(anchor) {
+    let el = document.getElementById('plan-sheet');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'plan-sheet';
+        el.className = 'plan-sheet';
+        el.setAttribute('role', 'dialog');
+        document.body.appendChild(el);
+        el.addEventListener('click', onPlanSheetClick);
+    }
+    const isMob = typeof isMobileViewMode !== 'undefined' && isMobileViewMode;
+    el.classList.toggle('is-docked', isMob);
+    if (!isMob && anchor) {
+        const w = 280;
+        el.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, anchor.x + 12))}px`;
+        el.style.top = `${Math.max(8, Math.min(window.innerHeight - 260, anchor.y - 20))}px`;
+    } else {
+        el.style.left = el.style.top = '';
+    }
+    return el;
+}
+
+function openPlanBlockSheet(date, b, anchor) {
+    planSheetState = { type: 'block', date, kind: b.kind, id: b.id, anchor };
+    refreshPlanSheet();
+}
+
+function openPlanAddSheet(date, mins, anchor) {
+    planSheetState = { type: 'add', date, mins, anchor };
+    refreshPlanSheet();
+}
+
+// The block of the sheet, as it is now (after a move it may have a new id: a fixed task became yours)
+function planSheetBlock() {
+    const st = planSheetState;
+    if (!st || st.type !== 'block') return null;
+    const list = Array.isArray(ephemeralData[st.date]) ? ephemeralData[st.date] : [];
+    if (st.kind === 'ephemeral_task') {
+        const b = list.find(x => x.id === st.id);
+        return b ? { kind: st.kind, id: b.id, title: b.title, category: b.category, color: b.color, start: b.start, end: b.end, windowId: b.studyWindowId || '', isTransport: b.isTransport, phase: b.phase } : null;
+    }
+    if (st.kind === 'event') {
+        const ev = specificEvents.find(x => x.id === st.id);
+        return ev ? { kind: 'event', id: ev.id, title: ev.title, category: 'Event', color: ev.color, start: ev.start, end: ev.end } : null;
+    }
+    if (st.kind === 'fixed_task') {
+        const t = templates.find(x => x.id === st.id);
+        return t && st.start ? { kind: 'fixed_task', id: t.id, title: taskTitleOn(t, st.date), category: t.category, color: t.color, start: st.start, end: st.end } : null;
+    }
+    return null;
+}
+
+function refreshPlanSheet() {
+    const st = planSheetState;
+    if (!st) return;
+    if (st.date !== (typeof planBuilderDateStr !== 'undefined' ? planBuilderDateStr : st.date)) { closePlanSheet(); return; }
+    const fmtH = (m) => (window.CortexStudy ? CortexStudy.fmtDur(m) : `${m}m`);
+    if (st.type === 'block') {
+        const b = planSheetBlock();
+        if (!b) { closePlanSheet(); return; }
+        const s = timeToMinutes(b.start), e = timeToMinutes(b.end);
+        const el = planSheetEl(st.anchor);
+        el.style.setProperty('--c', b.color || 'var(--text-main)');
+        el.innerHTML = `
+            <div class="plan-sheet-head">
+                <div class="plan-sheet-title">${b.isTransport ? cxIcon('train', 14) + ' ' : ''}${escapeHtml(b.title)}</div>
+                <button type="button" class="hdr-icon" data-ps="close" aria-label="Close">${cxIcon('close', 16)}</button>
+            </div>
+            <div class="plan-sheet-time"><b>${escapeHtml(b.start)}–${escapeHtml(b.end)}</b> <span class="u-dim">· ${fmtH(e - s)}${b.category ? ` · ${escapeHtml(b.category)}` : ''}</span></div>
+            ${b.isTransport ? '' : `
+            <div class="plan-sheet-grid">
+                <span class="u-dim">Move</span>
+                <button type="button" class="btn btn-sm" data-ps="move" data-d="-15">−15m</button>
+                <button type="button" class="btn btn-sm" data-ps="move" data-d="15">+15m</button>
+                <span class="u-dim">Length</span>
+                <button type="button" class="btn btn-sm" data-ps="len" data-d="-15" ${e - s <= 15 ? 'disabled' : ''}>Shorter</button>
+                <button type="button" class="btn btn-sm" data-ps="len" data-d="15">Longer</button>
+            </div>`}
+            <div class="plan-sheet-foot">
+                ${b.windowId && window.CortexStudy ? `<button type="button" class="btn btn-sm" data-ps="window">Study window</button>` : '<span></span>'}
+                <button type="button" class="btn btn-sm plan-sheet-del" data-ps="remove">${b.isTransport ? 'Not taking it' : 'Remove'}</button>
+            </div>`;
+        return;
+    }
+    // an empty hour
+    const m = st.mins;
+    const gap = planFreeSlots(st.date, 5).find(g => m >= g.s && m < g.e);
+    const room = gap ? gap.e - m : 60;
+    const { flex, todo } = planToPlaceItems(st.date, Array.isArray(ephemeralData[st.date]) ? ephemeralData[st.date] : []);
+    const open = [...flex, ...todo].filter(it => it.open);
+    st.items = open;
+    st.room = room;
+    const el = planSheetEl(st.anchor);
+    el.style.removeProperty('--c');
+    el.innerHTML = `
+        <div class="plan-sheet-head">
+            <div class="plan-sheet-title">${minutesToTimeStr(m)}${gap ? ` <span class="u-dim">· free until ${minutesToTimeStr(gap.e)}</span>` : ''}</div>
+            <button type="button" class="hdr-icon" data-ps="close" aria-label="Close">${cxIcon('close', 16)}</button>
+        </div>
+        ${window.CortexStudy ? `<button type="button" class="btn btn-primary btn-sm plan-sheet-study" data-ps="study">${cxIcon('study', 14)} Study window from ${minutesToTimeStr(m)}</button>` : ''}
+        ${open.length ? `<div class="plan-sheet-label u-dim">Put here</div>
+        <div class="plan-sheet-items">${open.map((it, i) => `<button type="button" class="plan-chip" data-ps="place" data-i="${i}" style="--c:${escapeHtml(it.color)}"><span class="plan-chip-t">${escapeHtml(it.title)}</span><span class="plan-chip-s">${escapeHtml(it.short)}</span></button>`).join('')}</div>` : ''}`;
+}
+
+function onPlanSheetClick(e) {
+    const btn = e.target.closest('[data-ps]');
+    const st = planSheetState;
+    if (!btn || !st) return;
+    const act = btn.dataset.ps;
+    if (act === 'close') { closePlanSheet(); return; }
+    if (st.type === 'add') {
+        if (act === 'study') {
+            const start = minutesToTimeStr(st.mins);
+            const end = minutesToTimeStr(Math.min(CORTEX_DAY.end * 60, st.mins + Math.max(30, Math.min(120, st.room || 120))));
+            closePlanSheet();
+            CortexStudy.openEditor(st.date, { host: 'plan', start, end });
+            return;
+        }
+        if (act === 'place') {
+            const it = (st.items || [])[parseInt(btn.dataset.i, 10)];
+            closePlanSheet();
+            if (it) { mobileSelectedPlanItemToPlace = null; placeItemOnDayTimeline(it.payload, st.date, minutesToTimeStr(st.mins), st.room); }
+        }
+        return;
+    }
+    const b = planSheetBlock();
+    if (!b) { closePlanSheet(); return; }
+    const s = timeToMinutes(b.start), len = timeToMinutes(b.end) - s;
+    const p = { blockKind: b.kind, blockId: b.id, origStart: b.start, title: b.title, category: b.category, color: b.color };
+    const d = parseInt(btn.dataset.d, 10) || 0;
+    if (act === 'move' || act === 'len') {
+        const r = act === 'move' ? applyPlanBlockTimes(st.date, p, s + d, len) : applyPlanBlockTimes(st.date, p, s, Math.max(15, len + d));
+        if (r) { st.kind = r.kind; st.id = r.id; refreshPlanSheet(); }
+        return;
+    }
+    if (act === 'window') { closePlanSheet(); CortexStudy.openEditor(st.date, { id: b.windowId, host: 'plan' }); return; }
+    if (act === 'remove') {
+        closePlanSheet();
+        if (b.kind === 'ephemeral_task') removeTomorrowTimelineBlock(st.date, b.id);
+        else if (b.kind === 'fixed_task') {
+            plannerExceptions[`${b.id}_${st.date}_${b.start}`] = true;
+            saveData();
+            renderWeeklyPlanner();
+            renderDayPlannerModule();
+            renderTasks();
+            renderTracker();
+            planUndoToast(`${b.title} is off this day`);
+        } else if (b.kind === 'event') deleteEvent(b.id);
+    }
+}
+
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && planSheetState) closePlanSheet(); });
+document.addEventListener('pointerdown', (e) => {
+    if (!planSheetState) return;
+    if (e.target.closest('#plan-sheet, #plan-mod-day-canvas, #plan-tray, #action-toast')) return;
+    closePlanSheet();
+}, true);
+
 function renderDayPlannerTimelineCanvas(targetDate) {
     const labelsCol = document.getElementById('plan-mod-time-labels');
     const canvasCol = document.getElementById('plan-mod-day-canvas');
     if (!labelsCol || !canvasCol) return;
 
     const isMob = typeof isMobileViewMode !== 'undefined' && isMobileViewMode;
-    const isInteractiveEdit = !isMob || (currentDayPlanMode === 'edit');
 
     const startHour = CORTEX_DAY.start; // Settings → Appearance → Day hours
     const totalHeight = (CORTEX_DAY.end - startHour) * tmwTimelineZoom;
+    const minAtY = (clientY, step = 15) => {
+        const rect = canvasCol.getBoundingClientRect();
+        const relY = Math.max(0, Math.min(totalHeight, clientY - rect.top));
+        const rawMins = Math.round(((relY / tmwTimelineZoom) + startHour) * 60);
+        return Math.max(Math.round(startHour * 60), Math.min(CORTEX_DAY.end * 60 - step, Math.floor(rawMins / step) * step));
+    };
 
     const phaseCol = document.getElementById('plan-mod-phase-labels');
     if (typeof renderPhaseLabelsColumn === 'function') {
@@ -2379,23 +2639,22 @@ function renderDayPlannerTimelineCanvas(targetDate) {
 
     canvasCol.innerHTML = '';
     canvasCol.style.height = `${totalHeight}px`;
+    canvasCol.classList.toggle('is-placing', Boolean(mobileSelectedPlanItemToPlace));
 
-    // Su Mobile, se hai selezionato una task sopra (Tap-to-Place), toccando un punto della timeline la piazzi lì!
+    // A tap on the day: with something picked it goes there; on an empty hour, what can go there
     canvasCol.onclick = (e) => {
-        if (!mobileSelectedPlanItemToPlace) return;
-        if (e.target.closest('button')) return;
-        const rect = canvasCol.getBoundingClientRect();
-        const relY = Math.max(0, Math.min(totalHeight, e.clientY - rect.top));
-        const rawMins = Math.round(((relY / tmwTimelineZoom) + startHour) * 60);
-        const snappedMins = Math.max(Math.round(startHour * 60), Math.min(CORTEX_DAY.end * 60 - 15, Math.round(rawMins / 15) * 15));
-        const timeStr = minutesToTimeStr(snappedMins);
-
-        const toPlace = mobileSelectedPlanItemToPlace;
-        mobileSelectedPlanItemToPlace = null;
-        placeItemOnDayTimeline(toPlace, targetDate, timeStr);
-        if (typeof showToast === 'function') {
-            showToast(`[PLACED] "${toPlace.title}" at ${timeStr}`);
+        if (e.target.closest('button, .block-absolute, .study-band, .study-grip, .sd-overlay, .plan-slot')) return;
+        if (Date.now() - planJustDragged < 350) return;
+        if (window.CortexStudyDraft && CortexStudyDraft.isActive('plan')) return;
+        const mins = minAtY(e.clientY);
+        if (mobileSelectedPlanItemToPlace) {
+            const toPlace = mobileSelectedPlanItemToPlace;
+            mobileSelectedPlanItemToPlace = null;
+            const gap = planFreeSlots(targetDate, 5).find(g => mins >= g.s && mins < g.e);
+            placeItemOnDayTimeline(toPlace, targetDate, minutesToTimeStr(mins), gap ? gap.e - mins : null);
+            return;
         }
+        openPlanAddSheet(targetDate, mins, { x: e.clientX, y: e.clientY });
     };
 
     if (typeof appendDayPhaseBandsToColumn === 'function') {
@@ -2411,60 +2670,44 @@ function renderDayPlannerTimelineCanvas(targetDate) {
         canvasCol.appendChild(line);
     }
 
-    // Study windows: the band behind the sessions (js/modules/study.js). Meals have their own column (day-side.js)
+    // Study windows: the band behind the sessions (js/modules/study.js). Meals and trains have their own columns (day-side.js)
     if (window.CortexStudy) CortexStudy.decorateDayCanvas(canvasCol, targetDate, tmwTimelineZoom, startHour);
 
     const dropIndicator = document.createElement('div');
     dropIndicator.id = 'plan-mod-drop-indicator';
-    dropIndicator.style.cssText = 'display:none; position:absolute; left:0; right:0; border:1px dashed var(--text-main); background:rgba(255,255,255,0.12); z-index:80; pointer-events:none;';
+    dropIndicator.className = 'plan-drop';
     const dropBadge = document.createElement('span');
     dropBadge.id = 'plan-mod-drop-badge';
-    dropBadge.style.cssText = 'position:absolute; right:6px; top:2px; background:#000; color:var(--text-main); border:1px solid var(--text-main); font-size:var(--font-2xs); padding:1px var(--space-2); font-weight:bold;';
     dropIndicator.appendChild(dropBadge);
     canvasCol.appendChild(dropIndicator);
 
     const dayIdx = parseLocalDate(targetDate).getDay();
     const customBlocks = Array.isArray(ephemeralData[targetDate]) ? ephemeralData[targetDate] : [];
 
-    // 1. Ghost Layers sulla Timeline (Visibili SOLO in modalità EDIT del Day Planner)
-    if (currentDayPlanMode === 'edit') {
-        referenceLayers.forEach(ref => {
-            if (!ref || !dayPlanRefToggles[ref.id] || !Array.isArray(ref.timeWindows)) return;
-            ref.timeWindows.forEach(tw => {
-                if (tw.days && tw.days.includes(dayIdx)) {
-                    const alreadyConfirmed = customBlocks.some(b =>
-                        b.isTransport && b.refId === ref.id && b.start === tw.start && b.end === tw.end
-                    );
-                    if (alreadyConfirmed) return;
-                
-                    const top = timeToPx(tw.start, tmwTimelineZoom);
-                    const height = Math.max(timeToPx(tw.end, tmwTimelineZoom) - top, 12);
-                    const block = document.createElement('div');
-                    block.className = 'block-absolute block-ref';
-                    block.style.cssText = `top:${top}px; height:${height}px; border: 1px dashed ${ref.color || '#555'}; background-color:${hexToRgba(ref.color || '#555555', 0.06)}; padding: 1px 6px; color: var(--text-dim); opacity: 0.55; cursor: pointer; display: flex; justify-content: space-between; align-items: center; z-index: 3;`;
-                    block.innerHTML = `
-                        <span class="u-fs-2xs u-clip u-nowrap" style="text-overflow:ellipsis;">${ghostKindOf(ref) === 'transport' && ghostDirArrow(tw) ? ghostDirArrow(tw) + ' ' : ''}${escapeHtml(ref.title)} (${tw.start}–${tw.end})</span>
-                        <span class="u-flex u-gap-2 u-noshrink u-ml-2">
-                            ${ghostKindOf(ref) === 'study' && window.CortexStudy ? '<button type="button" class="ghost-btn u-fs-2xs" data-study-here title="A study window in this place">Study here</button>' : ''}
-                            <span class="u-fs-2xs u-muted">Lock</span>
-                        </span>
-                    `;
-                    block.querySelector('[data-study-here]')?.addEventListener('click', (ev) => {
-                        ev.stopPropagation();
-                        CortexStudy.openEditor(targetDate, { refId: ref.id, host: 'plan' });
-                    });
-                    block.onclick = (e) => {
-                        if (mobileSelectedPlanItemToPlace) return;
-                        e.stopPropagation();
-                        toggleConfirmTransportSlot(targetDate, ref.id, ref.title, ref.color, tw.start, tw.end);
-                    };
-                    canvasCol.appendChild(block);
-                }
-            });
+    // 1. Other timetables you chose to see (gym hours, office hours…): a light hatch behind the day.
+    //    A tap puts that time on your day. Trains are in their own column, study places never here.
+    (referenceLayers || []).forEach(ref => {
+        if (!ref || !Array.isArray(ref.timeWindows) || ghostKindOf(ref) !== 'other' || !isPlanLayerShown(ref)) return;
+        ref.timeWindows.forEach(tw => {
+            if (!tw.days || !tw.days.includes(dayIdx)) return;
+            if (customBlocks.some(b => b.isTransport && b.refId === ref.id && b.start === tw.start && b.end === tw.end)) return;
+            const top = timeToPx(tw.start, tmwTimelineZoom);
+            const height = Math.max(timeToPx(tw.end, tmwTimelineZoom) - top, 12);
+            const block = document.createElement('div');
+            block.className = 'block-absolute block-ref kind-other plan-ref';
+            block.style.cssText = `top:${top}px; height:${height}px; --ref-color:${ref.color || '#777777'};`;
+            block.title = `${ref.title} ${tw.start}–${tw.end}: tap to put it on your day`;
+            if (height >= 18) block.innerHTML = `<span class="ref-label">${escapeHtml(ref.title)} <span class="u-dim">${tw.start}–${tw.end}</span></span>`;
+            block.onclick = (e) => {
+                e.stopPropagation();
+                if (mobileSelectedPlanItemToPlace) return;
+                toggleConfirmTransportSlot(targetDate, ref.id, ref.title, ref.color, tw.start, tw.end);
+            };
+            canvasCol.appendChild(block);
         });
-    }
-    
-    // 2. Blocchi attivi sulla Timeline
+    });
+
+    // 2. The blocks of the day
     const timelineBlocks = [];
 
     templates.forEach(t => {
@@ -2474,16 +2717,10 @@ function renderDayPlannerTimelineCanvas(targetDate) {
                     if (plannerExceptions[`${t.id}_${targetDate}_${tw.start}`]) return;
                     const top = timeToPx(tw.start, tmwTimelineZoom);
                     const height = Math.max(timeToPx(tw.end, tmwTimelineZoom) - top, 10);
-                    const durMins = timeToMinutes(tw.end) - timeToMinutes(tw.start);
                     timelineBlocks.push({
-                        kind: 'fixed_task',
-                        id: t.id,
-                        title: taskTitleOn(t, targetDate),
-                        category: t.category,
-                        color: t.color || '#ffffff',
-                        start: tw.start,
-                        end: tw.end,
-                        minutes: durMins,
+                        kind: 'fixed_task', id: t.id, title: taskTitleOn(t, targetDate), category: t.category,
+                        color: t.color || '#ffffff', start: tw.start, end: tw.end,
+                        minutes: timeToMinutes(tw.end) - timeToMinutes(tw.start),
                         top, height, bottom: top + height
                     });
                 }
@@ -2498,13 +2735,8 @@ function renderDayPlannerTimelineCanvas(targetDate) {
                     const top = timeToPx(tw.start, tmwTimelineZoom);
                     const height = Math.max(timeToPx(tw.end, tmwTimelineZoom) - top, 10);
                     timelineBlocks.push({
-                        kind: 'routine',
-                        id: r.id,
-                        title: r.title,
-                        category: 'Routine',
-                        color: r.color || '#b08d43',
-                        start: tw.start,
-                        end: tw.end,
+                        kind: 'routine', id: r.id, title: r.title, category: 'Routine',
+                        color: r.color || '#b08d43', start: tw.start, end: tw.end,
                         minutes: timeToMinutes(tw.end) - timeToMinutes(tw.start),
                         top, height, bottom: top + height
                     });
@@ -2538,13 +2770,8 @@ function renderDayPlannerTimelineCanvas(targetDate) {
             const top = timeToPx(e.start, tmwTimelineZoom);
             const height = Math.max(timeToPx(e.end, tmwTimelineZoom) - top, 10);
             timelineBlocks.push({
-                kind: 'event',
-                id: e.id,
-                title: e.title,
-                category: 'Event',
-                color: e.color || '#b84b4b',
-                start: e.start,
-                end: e.end,
+                kind: 'event', id: e.id, title: e.title, category: 'Event',
+                color: e.color || '#b84b4b', start: e.start, end: e.end,
                 minutes: timeToMinutes(e.end) - timeToMinutes(e.start),
                 top, height, bottom: top + height
             });
@@ -2555,12 +2782,12 @@ function renderDayPlannerTimelineCanvas(targetDate) {
 
     timelineBlocks.forEach(b => {
         const block = document.createElement('div');
-        block.className = `block-absolute ${b.kind === 'event' ? 'block-event' : 'block-task'}`;
+        block.className = `block-absolute ${b.kind === 'event' ? 'block-event' : 'block-task'} ${b.isTransport ? 'is-trip' : ''}`;
         if (b.windowId) { block.dataset.win = b.windowId; block.dataset.block = b.id; }
         const widthPct = 100 / (b.totalCols || 1);
         const leftPct = (b.colIndex || 0) * widthPct;
         const isSmall = b.height < 18;
-        const isDraggableKind = isInteractiveEdit && (b.kind === 'ephemeral_task' || b.kind === 'fixed_task' || b.kind === 'event');
+        const isDraggableKind = (b.kind === 'ephemeral_task' && !b.isTransport) || b.kind === 'fixed_task' || b.kind === 'event';
 
         block.style.cssText = `
             top: ${b.top}px;
@@ -2573,14 +2800,13 @@ function renderDayPlannerTimelineCanvas(targetDate) {
             align-items: center;
             padding: ${isSmall ? '0 6px' : '3px 8px'};
             font-size: ${isSmall ? '0.62rem' : 'var(--font-xs)'};
-            cursor: ${isDraggableKind ? 'grab' : 'default'};
+            cursor: ${isDraggableKind ? 'grab' : 'pointer'};
             z-index: 10;
         `;
 
         const infoSpan = document.createElement('span');
         infoSpan.style.cssText = 'overflow:hidden; text-overflow:ellipsis; white-space:nowrap; pointer-events:none;';
-        const trPrefix = b.isTransport ? '🚆 ' : '';
-        infoSpan.innerHTML = `<b>${trPrefix}${escapeHtml(b.title)}</b>&ensp;<span class="u-dim">${b.start}–${b.end}${b.phase ? ` · ${escapeHtml(b.phase)}` : ''}</span>`;
+        infoSpan.innerHTML = `${b.isTransport ? cxIcon('train', 12) + ' ' : ''}<b>${escapeHtml(b.title)}</b>&ensp;<span class="u-dim">${b.start}–${b.end}${b.phase ? ` · ${escapeHtml(b.phase)}` : ''}</span>`;
         block.appendChild(infoSpan);
 
         const removeBlockAction = (ev) => {
@@ -2600,18 +2826,28 @@ function renderDayPlannerTimelineCanvas(targetDate) {
             }
         };
 
-        if (isInteractiveEdit) {
+        if (b.kind !== 'routine') {
             block.oncontextmenu = removeBlockAction;
+            // a tap (not the end of a drag): the sheet of the block
+            block.addEventListener('click', (e) => {
+                if (e.target.closest('button, .plan-block-resize-handle')) return;
+                if (Date.now() - planJustDragged < 350) return;
+                e.stopPropagation();
+                openPlanBlockSheet(targetDate, b, { x: e.clientX, y: e.clientY });
+            });
         }
 
-        if (isDraggableKind) {
+        if (isDraggableKind || b.isTransport) {
             const delBtn = document.createElement('button');
             delBtn.className = 'icon-btn delete';
             delBtn.style.cssText = 'font-size:var(--font-2xs); z-index:15;';
             delBtn.textContent = '×';
+            delBtn.title = b.isTransport ? 'Not taking it' : 'Remove from this day';
             delBtn.onclick = removeBlockAction;
             block.appendChild(delBtn);
+        }
 
+        if (isDraggableKind) {
             bindPlanTimelineDragSource(block, {
                 kind: 'move_block',
                 blockKind: b.kind,
@@ -2643,7 +2879,7 @@ function renderDayPlannerTimelineCanvas(targetDate) {
                     },
                     startX: e.clientX,
                     startY: e.clientY,
-                    isDragging: true,
+                    isDragging: false,          // a tap on the edge is a tap: it opens the sheet
                     currentSnappedTime: b.start,
                     currentDurationMins: b.minutes
                 };
@@ -2654,6 +2890,61 @@ function renderDayPlannerTimelineCanvas(targetDate) {
 
         canvasCol.appendChild(block);
     });
+
+    // 3. Something picked to place: the free slots of the day, one tap each
+    if (mobileSelectedPlanItemToPlace) {
+        const p = mobileSelectedPlanItemToPlace;
+        const fmtH = (m) => (window.CortexStudy ? CortexStudy.fmtDur(m) : `${m}m`);
+        const slots = planFreeSlots(targetDate, 15);
+        const dur = p.durationMins || 15;
+        // where in the slot it goes: where you point (15 minutes at a time), as far as it fits
+        const startIn = (g, clientY) => {
+            const takes = Math.min(dur, g.e - g.s);
+            const at = clientY === null ? g.s : minAtY(clientY);
+            return { s: Math.max(g.s, Math.min(at, g.e - takes)), takes };
+        };
+        const indicator = dropIndicator;
+        slots.forEach(g => {
+            const top = ((g.s / 60) - startHour) * tmwTimelineZoom;
+            const h = ((g.e - g.s) / 60) * tmwTimelineZoom;
+            const short = g.e - g.s < dur;
+            const slot = document.createElement('button');
+            slot.type = 'button';
+            slot.className = 'plan-slot';
+            slot.style.cssText = `top:${top + 1}px; height:${Math.max(16, h - 2)}px;`;
+            slot.innerHTML = `<span>${cxIcon('add', 14)} ${minutesToTimeStr(g.s)}–${minutesToTimeStr(g.e)} free${short ? ` <span class="u-dim">· ${fmtH(g.e - g.s)} fit</span>` : ''}</span>`;
+            slot.setAttribute('aria-label', `Put ${p.title} at ${minutesToTimeStr(g.s)}`);
+            // a computer shows where it would go
+            slot.addEventListener('mousemove', (e) => {
+                const at = startIn(g, e.clientY);
+                indicator.style.display = 'block';
+                indicator.style.top = `${((at.s / 60) - startHour) * tmwTimelineZoom}px`;
+                indicator.style.height = `${Math.max(10, (at.takes / 60) * tmwTimelineZoom)}px`;
+                indicator.firstChild.textContent = `${minutesToTimeStr(at.s)}–${minutesToTimeStr(at.s + at.takes)}`;
+            });
+            slot.addEventListener('mouseleave', () => { indicator.style.display = 'none'; });
+            slot.onclick = (e) => {
+                e.stopPropagation();
+                const at = startIn(g, e.detail === 0 ? null : e.clientY);   // keyboard: the start of the slot
+                mobileSelectedPlanItemToPlace = null;
+                placeItemOnDayTimeline(p, targetDate, minutesToTimeStr(at.s), g.e - at.s);
+            };
+            canvasCol.appendChild(slot);
+        });
+        if (!slots.length) {
+            const none = document.createElement('div');
+            none.className = 'plan-slot-none';
+            none.textContent = 'No free time left on this day: tap an hour to put it there anyway.';
+            canvasCol.appendChild(none);
+        }
+        // bring the first free slot into view (once, when you pick)
+        if (planScrollToSlot && slots.length) {
+            planScrollToSlot = false;
+            const scroller = document.getElementById('plan-mod-timeline-scroll');
+            const y = ((slots[0].s / 60) - startHour) * tmwTimelineZoom;
+            if (scroller) requestAnimationFrame(() => scroller.scrollTo({ top: Math.max(0, y - 40), behavior: 'smooth' }));
+        }
+    }
 
     if (typeof drawCurrentTimeLine === 'function') {
         drawCurrentTimeLine();
@@ -2668,7 +2959,7 @@ window.addEventListener('mousemove', (e) => {
         planTimelineDragState.isDragging = true;
         if (planTimelineDragState.mode !== 'resize_block') {
             const ghost = ensurePlanTimelineGhostEl();
-            ghost.textContent = `[:: ${planTimelineDragState.payload.title}]`;
+            ghost.textContent = planTimelineDragState.payload.title;
             ghost.style.display = 'block';
             document.body.style.cursor = 'grabbing';
         }
@@ -2743,91 +3034,19 @@ window.addEventListener('mouseup', () => {
     document.body.style.cursor = '';
 
     if (!state.isDragging) return;
+    planJustDragged = Date.now();
 
     const targetDate = ensurePlanBuilderDateValid();
-    if (!Array.isArray(ephemeralData[targetDate])) ephemeralData[targetDate] = [];
-    const list = ephemeralData[targetDate];
 
     if (state.mode === 'resize_block' && state.currentDurationMins >= 5) {
         const p = state.payload;
-        const startMins = timeToMinutes(p.startTimeStr);
-        const endMins = Math.min(24 * 60, startMins + state.currentDurationMins);
-        const newEndStr = minutesToTimeStr(endMins);
-
-        if (p.blockKind === 'ephemeral_task') {
-            const b = list.find(x => x.id === p.blockId);
-            if (b) {
-                b.end = newEndStr;
-                b.minutes = endMins - startMins;
-                if (window.CortexStudy) CortexStudy.markPinned(b);
-            }
-        } else if (p.blockKind === 'event') {
-            const ev = specificEvents.find(x => x.id === p.blockId);
-            if (ev) ev.end = newEndStr;
-        } else if (p.blockKind === 'fixed_task') {
-            plannerExceptions[`${p.blockId}_${targetDate}_${p.origStart}`] = true;
-            list.push({
-                id: 'eb_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-                templateId: p.blockId,
-                title: p.title,
-                category: p.category,
-                color: p.color,
-                start: p.startTimeStr,
-                end: newEndStr,
-                minutes: endMins - startMins,
-                blocksUsed: 1
-            });
-        }
-
-        saveData();
-        renderDayPlannerModule();
-        renderTasks();
-        if (typeof renderWeeklyPlanner === 'function') renderWeeklyPlanner();
-        if (typeof renderCalendar === 'function') renderCalendar();
+        applyPlanBlockTimes(targetDate, p, timeToMinutes(p.startTimeStr), state.currentDurationMins);
         return;
     }
 
     if (state.mode === 'move_block' && state.currentSnappedTime) {
         const p = state.payload;
-        const dur = p.durationMins || 15;
-        const startMins = timeToMinutes(state.currentSnappedTime);
-        const endMins = Math.min(24 * 60, startMins + dur);
-        const newStartStr = minutesToTimeStr(startMins);
-        const newEndStr = minutesToTimeStr(endMins);
-
-        if (p.blockKind === 'ephemeral_task') {
-            const b = list.find(x => x.id === p.blockId);
-            if (b) {
-                b.start = newStartStr;
-                b.end = newEndStr;
-                if (window.CortexStudy) CortexStudy.markPinned(b);
-            }
-        } else if (p.blockKind === 'event') {
-            const ev = specificEvents.find(x => x.id === p.blockId);
-            if (ev) {
-                ev.start = newStartStr;
-                ev.end = newEndStr;
-            }
-        } else if (p.blockKind === 'fixed_task') {
-            plannerExceptions[`${p.blockId}_${targetDate}_${p.origStart}`] = true;
-            list.push({
-                id: 'eb_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-                templateId: p.blockId,
-                title: p.title,
-                category: p.category,
-                color: p.color,
-                start: newStartStr,
-                end: newEndStr,
-                minutes: endMins - startMins,
-                blocksUsed: 1
-            });
-        }
-
-        saveData();
-        renderDayPlannerModule();
-        renderTasks();
-        if (typeof renderWeeklyPlanner === 'function') renderWeeklyPlanner();
-        if (typeof renderCalendar === 'function') renderCalendar();
+        applyPlanBlockTimes(targetDate, p, timeToMinutes(state.currentSnappedTime), p.durationMins || 15);
         return;
     }
 

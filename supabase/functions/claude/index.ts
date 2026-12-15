@@ -44,6 +44,7 @@ function authHeaders(): Record<string, string> {
 
 async function rest(path: string, init: RequestInit = {}) {
   const res = await fetch(`${SB_URL}/rest/v1/${path}`, {
+    signal: AbortSignal.timeout(8_000),
     ...init,
     headers: { ...authHeaders(), "Content-Type": "application/json", ...(init.headers as Record<string, string> ?? {}) },
   });

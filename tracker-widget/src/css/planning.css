@@ -79,6 +79,11 @@
 .study-chip .dim { font-size: var(--font-2xs); }
 .study-chip:hover { border-color: var(--border-bright); border-left-color: var(--chip-color, var(--border-bright)); }
 .study-chip.active { border-color: var(--accent); border-left-color: var(--chip-color, var(--accent)); background: var(--bg-elevated); }
+/* a place closed on that day or at those hours: there, but it can't be picked */
+.study-chip.is-closed, .study-chip:disabled { opacity: 0.45; cursor: not-allowed; border-left-style: dashed; }
+.study-chip.is-closed:hover { border-color: var(--border-color); }
+.sd-times .study-chip { font-variant-numeric: tabular-nums; }
+.sd-fill { margin-top: var(--space-2); }
 .study-place-input { margin-top: var(--space-2); max-width: 280px; }
 
 /* Focus done today that no task counts yet (Today → Study) */
@@ -275,54 +280,133 @@ body.is-stretching, body.is-stretching * { cursor: ns-resize !important; }
 .plan-study-total:empty { display: none; }
 
 /* ------------------------------------------------------------------
-   Day planner: the column on the left (edit) and the meals on the right
+   Plan → Day: the week, what is left to place, the day with its trains and meals
+   (js/modules/tasks.js, js/modules/day-side.js)
    ------------------------------------------------------------------ */
-.plan-left { width: 42%; min-width: 220px; flex-direction: column; gap: var(--space-4); min-height: 0; padding-right: var(--space-2); border-right: 1px solid var(--border-color); }
-.plan-edit-sec[hidden] { display: none !important; }
+.plan-day { flex: 1; display: flex; flex-direction: column; gap: var(--space-3); overflow: hidden; min-height: 0; }
+.plan-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); flex-shrink: 0; }
+.plan-head-main { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--space-2); min-width: 0; }
+.plan-head-date { font-size: var(--font-xs); color: var(--text-dim); }
+.plan-head-main .plan-study-total { margin-left: 0; }
+.plan-head-tools { position: relative; display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
+.plan-tool { border: 1px solid var(--border-color); padding: 3px var(--space-2); }
+.plan-tool.is-on { color: var(--text-main); border-color: var(--border-bright); }
+.plan-tool[hidden] { display: none; }
+.plan-study-btn { display: inline-flex; align-items: center; gap: var(--space-1); }
+
+/* The week: tap a day; past days are greyed, the number under a day = study planned on it */
+.plan-week-strip { display: flex; align-items: stretch; gap: var(--space-1); flex-shrink: 0; }
+.pw-days { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; min-width: 0; max-width: 620px; }
+.pw-day { display: flex; flex-direction: column; align-items: center; padding: 3px 0 2px; background: transparent; border: 1px solid transparent; color: var(--text-dim); font: inherit; cursor: pointer; min-width: 0; transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
+.pw-wd { font-size: var(--font-2xs); }
+.pw-day b { font-size: var(--font-md); color: var(--text-main); font-weight: normal; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.pw-day small { font-size: var(--font-2xs); color: var(--accent); min-height: 1.3em; font-variant-numeric: tabular-nums; }
+.pw-day:hover:not(:disabled) { border-color: var(--border-color); }
+.pw-day.is-today .pw-wd { color: var(--accent); }
+.pw-day.is-sel { border-color: var(--border-bright); background: color-mix(in srgb, var(--text-main) 6%, transparent); }
+.pw-day:disabled { opacity: 0.28; cursor: default; }
+.pw-day:disabled b { color: var(--text-dim); }
+.pw-nav { display: inline-flex; align-items: center; background: transparent; border: none; color: var(--text-dim); padding: 0 var(--space-1); cursor: pointer; }
+.pw-nav:hover:not(:disabled) { color: var(--text-main); }
+.pw-nav:disabled { opacity: 0.25; cursor: default; }
+
+.plan-body { display: flex; gap: var(--space-4); flex: 1; min-height: 0; overflow: hidden; }
+.plan-main { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+.plan-timeline { flex: 1; display: flex; overflow-y: auto; position: relative; border: 1px solid var(--border-color); background: rgba(255, 255, 255, 0.01); padding-top: 10px; user-select: none; }
+#plan-mod-day-canvas { flex: 1; position: relative; min-width: 0; }
+
+/* On a computer: what is left to place, on the left (only when something waits) */
+.plan-left { display: flex; width: 34%; min-width: 220px; max-width: 360px; flex-direction: column; gap: var(--space-4); min-height: 0; padding-right: var(--space-2); border-right: 1px solid var(--border-color); }
+.plan-left[hidden], .plan-edit-sec[hidden] { display: none !important; }
 .plan-edit-sec { display: flex; flex-direction: column; min-height: 0; }
-/* the flexible tasks take all the room the others leave */
 .plan-edit-sec.is-flex { flex: 1 1 0; min-height: 120px; }
-.plan-edit-sec.is-ghosts { flex: 0 0 auto; }
 .plan-edit-sec.is-todo { flex: 0 1 auto; max-height: 34%; }
 .plan-sec-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; }
 .plan-sec-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); flex-shrink: 0; margin-bottom: var(--space-2); }
-.plan-sec-badge { color: var(--text-main); font-weight: bold; font-size: var(--font-2xs); }
-.plan-fold { width: 100%; background: transparent; border: none; border-bottom: 1px solid var(--border-color); font: inherit; font-size: var(--font-xs); text-align: left; cursor: pointer; padding: 0 0 5px; }
-.plan-fold:hover { color: var(--text-main); }
-.plan-fold-sum { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none; letter-spacing: 0; color: var(--text-muted); }
-.plan-fold-ico { flex-shrink: 0; font-size: var(--font-md); line-height: 1; }
-.ghost-rows { display: flex; flex-direction: column; gap: 6px; }
-.ghost-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: var(--space-2); align-items: start; }
-.ghost-row.is-empty { display: none; }
-.is-dragging > .ghost-rows .ghost-row.is-empty { display: grid; }
-.ghost-row-name { font-size: var(--font-2xs); color: var(--text-dim); line-height: 22px; cursor: grab; touch-action: none; white-space: nowrap; }
-.ghost-row-name:hover { color: var(--text-main); }
-.ghost-row.is-moving { opacity: 0.6; }
-.ghost-chips { display: flex; flex-wrap: wrap; gap: 4px; min-height: 22px; }
-.is-dragging > .ghost-rows .ghost-chips { outline: 1px dashed var(--border-bright); outline-offset: 2px; }
-.ghost-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 22px; padding: 0 8px; background: transparent; border: 1px solid var(--border-color); color: var(--text-dim); font: inherit; font-size: var(--font-2xs); cursor: pointer; touch-action: pan-y; transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
-.ghost-chip i { width: 7px; height: 7px; flex-shrink: 0; border: 1px solid var(--chip); }
-.ghost-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ghost-chip b { font-weight: normal; color: var(--accent-green); font-variant-numeric: tabular-nums; }
-.ghost-chip:hover { color: var(--text-main); border-color: var(--border-bright); }
-.ghost-chip.is-on { color: var(--text-main); border-color: var(--chip); background: color-mix(in srgb, var(--chip) 16%, transparent); }
-.ghost-chip.is-on i { background: var(--chip); }
-.ghost-chip.is-moving { opacity: 0.6; cursor: grabbing; }
-body.mobile-view-mode .ghost-row { grid-template-columns: 78px minmax(0, 1fr); }
-body.mobile-view-mode .ghost-chip { height: 28px; }
-body.mobile-view-mode .ghost-row-name { line-height: 28px; }
-/* on the phone: one line per kind, it slides sideways */
-body.mobile-view-mode .ghost-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-body.mobile-view-mode .ghost-chips::-webkit-scrollbar { display: none; }
-body.mobile-view-mode .ghost-chip { flex: 0 0 auto; touch-action: pan-x pan-y; }
+.plan-sec-badge { color: var(--text-dim); font-size: var(--font-2xs); }
+.plan-item { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); padding: 7px 10px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-color); border-left: 3px solid var(--c); font-size: var(--font-xs); cursor: pointer; user-select: none; transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
+.plan-item:hover { border-color: var(--border-bright); border-left-color: var(--c); }
+.plan-item.is-selected { background: color-mix(in srgb, var(--text-main) 8%, transparent); border-color: var(--text-main); border-left-color: var(--c); }
+.plan-item.is-done { opacity: 0.4; cursor: default; }
+.plan-item.is-loose { border-style: dashed; border-left-style: solid; }
+.plan-item-main { flex: 1; min-width: 0; }
+.plan-item-title { color: var(--text-main); font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-item-sub { font-size: var(--font-2xs); color: var(--text-dim); margin-top: 2px; }
+.plan-item-hint { font-size: var(--font-2xs); color: var(--accent); white-space: nowrap; }
 body.sd-docked .plan-left { display: none !important; }
-/* the whole column scrolls as one */
-body.mobile-view-mode .plan-left { overflow-y: auto; gap: var(--space-3); }
-body.mobile-view-mode .plan-edit-sec { flex: 0 0 auto !important; max-height: none; }
-body.mobile-view-mode .plan-sec-list { overflow: visible; }
 
-.plan-toggle { border: 1px solid var(--border-color); padding: 2px var(--space-2); }
-.plan-toggle[aria-pressed="true"] { color: var(--text-main); border-color: var(--border-bright); }
+/* On the phone: what is left to place in one row above the day */
+.plan-tray { flex-shrink: 0; display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-2); }
+.plan-tray[hidden] { display: none; }
+.plan-tray-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); min-height: 24px; font-size: var(--font-xs); color: var(--text-dim); }
+.plan-tray-head b { color: var(--text-main); font-weight: normal; }
+.plan-tray-row { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.plan-tray-row::-webkit-scrollbar { display: none; }
+.plan-chip { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; max-width: 190px; min-height: 40px; justify-content: center; padding: 4px 10px; background: transparent; border: 1px solid var(--border-color); border-left: 3px solid var(--c); color: var(--text-main); font: inherit; font-size: var(--font-xs); text-align: left; cursor: pointer; }
+.plan-chip-t { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-chip-s { font-size: var(--font-2xs); color: var(--text-dim); }
+.plan-chip:hover { border-color: var(--border-bright); border-left-color: var(--c); }
+.plan-chip.is-selected { background: color-mix(in srgb, var(--text-main) 8%, transparent); border-color: var(--text-main); border-left-color: var(--c); }
+
+/* Something picked: the free slots of the day, one tap each */
+.plan-slot { position: absolute; left: 2px; right: 2px; z-index: 20; display: flex; align-items: flex-start; padding: 3px 8px; background: color-mix(in srgb, var(--accent) 9%, transparent); border: 1px dashed var(--accent); color: var(--text-main); font: inherit; font-size: var(--font-xs); text-align: left; cursor: pointer; animation: planSlotIn var(--dur-fast) var(--ease-out) both; }
+.plan-slot > span { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.plan-slot:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+@keyframes planSlotIn { from { opacity: 0; } }
+.plan-slot-none { position: absolute; top: 8px; left: 8px; right: 8px; z-index: 20; padding: var(--space-2) var(--space-3); border: 1px dashed var(--border-bright); background: var(--bg-sec); font-size: var(--font-xs); color: var(--text-dim); }
+#plan-mod-day-canvas.is-placing > .block-absolute, #plan-mod-day-canvas.is-placing > .study-band { opacity: 0.5; }
+.plan-drop { display: none; position: absolute; left: 0; right: 0; border: 1px dashed var(--text-main); background: rgba(255, 255, 255, 0.12); z-index: 80; pointer-events: none; }
+.plan-drop > span { position: absolute; right: 6px; top: 2px; background: var(--bg-main); color: var(--text-main); border: 1px solid var(--text-main); font-size: var(--font-2xs); padding: 1px var(--space-2); }
+.plan-ref { cursor: pointer; }
+#plan-mod-day-canvas .block-absolute.is-trip { border-style: solid; }
+body.mobile-view-mode #plan-mod-day-canvas .icon-btn.delete { display: none; }
+
+/* Trains and buses: every run at its time, right of the day */
+.plan-trips-col { position: relative; flex: 0 0 auto; border-left: 1px solid var(--border-color); }
+.plan-trips-col[hidden] { display: none; }
+.plan-trip { position: absolute; display: flex; align-items: flex-start; justify-content: center; padding: 2px 0 0; background: transparent; border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); color: var(--text-dim); font: inherit; font-size: var(--font-2xs); font-variant-numeric: tabular-nums; cursor: pointer; overflow: hidden; z-index: 2; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+.plan-trip i { font-style: normal; margin-right: 1px; color: var(--text-muted); }
+.plan-trip:hover { color: var(--text-main); border-color: var(--c); }
+.plan-trip.is-taken { background: color-mix(in srgb, var(--c) 38%, transparent); border-color: var(--c); color: var(--text-main); }
+.plan-trip.is-taken i { color: var(--text-main); }
+.plan-trip.is-suggested { border: 1px dashed var(--accent); color: var(--text-main); }
+.plan-trip.is-last { border: 1px dashed var(--accent-gold); color: var(--accent-gold); }
+.plan-trip.is-past { opacity: 0.35; }
+
+/* The train button: which trains and timetables show on this device */
+.plan-layers-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 300; width: 280px; max-width: calc(100vw - 24px); display: flex; flex-direction: column; gap: 1px; padding: var(--space-2); background: var(--bg-sec); border: 1px solid var(--border-bright); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); font-size: var(--font-xs); }
+.pl-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-1) var(--space-1); color: var(--text-dim); font-size: var(--font-2xs); }
+.pl-switch { background: transparent; border: 1px solid var(--border-color); color: var(--text-dim); font: inherit; font-size: var(--font-2xs); padding: 1px var(--space-2); cursor: pointer; }
+.pl-switch.is-on { color: var(--text-main); border-color: var(--border-bright); }
+.pl-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); padding: 6px var(--space-1); background: transparent; border: none; color: var(--text-muted); font: inherit; text-align: left; cursor: pointer; }
+.pl-row:hover:not(:disabled) { background: color-mix(in srgb, var(--text-main) 5%, transparent); color: var(--text-main); }
+.pl-row:disabled { opacity: 0.4; cursor: default; }
+.pl-row.is-on { color: var(--text-main); }
+.pl-box { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border: 1px solid var(--c); font-style: normal; }
+.pl-row.is-on .pl-box { background: color-mix(in srgb, var(--c) 40%, transparent); }
+.pl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-n { color: var(--text-dim); font-size: var(--font-2xs); white-space: nowrap; }
+.pl-note { margin-top: var(--space-1); padding: var(--space-2) var(--space-1); border-top: 1px solid var(--border-color); color: var(--text-dim); font-size: var(--font-2xs); line-height: var(--line-normal); }
+.pl-edit { display: inline-flex; align-items: center; gap: var(--space-2); padding: 5px var(--space-2); background: transparent; border: 1px solid var(--border-color); color: var(--text-main); font: inherit; cursor: pointer; }
+.pl-edit:hover { border-color: var(--border-bright); }
+
+/* The sheet of a block or of an empty hour */
+.plan-sheet { position: fixed; z-index: 1200; width: 280px; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); background: var(--bg-sec); border: 1px solid var(--border-bright); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); font-size: var(--font-sm); animation: planSlotIn var(--dur-fast) var(--ease-out) both; }
+.plan-sheet::before { content: ''; position: absolute; left: 14px; right: 14px; top: 0; height: 2px; background: var(--c, transparent); }
+.plan-sheet.is-docked { left: 8px; right: 8px; width: auto; bottom: calc(var(--dock-space, 84px) + 4px); }
+.plan-sheet-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+.plan-sheet-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-main); font-weight: bold; display: inline-flex; align-items: center; gap: 4px; }
+.plan-sheet-title .u-dim { font-weight: normal; }
+.plan-sheet-time { font-size: var(--font-xs); font-variant-numeric: tabular-nums; }
+.plan-sheet-time b { color: var(--text-main); font-weight: normal; }
+.plan-sheet-grid { display: grid; grid-template-columns: 56px 1fr 1fr; align-items: center; gap: var(--space-2); font-size: var(--font-xs); }
+.plan-sheet-foot { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+.plan-sheet-del:hover { color: var(--accent-red); border-color: var(--accent-red); }
+.plan-sheet-label { font-size: var(--font-2xs); }
+.plan-sheet-items { display: flex; flex-wrap: wrap; gap: 6px; max-height: 40vh; overflow-y: auto; }
+.plan-sheet-study { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
+body.mobile-view-mode .plan-sheet-grid .btn { min-height: 36px; }
+
 .plan-meals-col { position: relative; flex: 0 0 clamp(130px, 17%, 210px); border-left: 1px solid var(--border-color); }
 .plan-meals-col[hidden], .plan-meals-below[hidden] { display: none; }
 .plan-meal { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; text-align: left; background: transparent; border: 1px solid var(--border-faint); border-left: 2px solid var(--text-dim); color: var(--text-muted); font: inherit; font-size: var(--font-2xs); padding: 2px var(--space-2); cursor: pointer; overflow: hidden; }
@@ -776,6 +860,9 @@ body.mobile-view-mode .tv-row > .check-box { width: 22px; height: 22px; }
 /* The window on the timeline */
 .sd-overlay { position: absolute; inset: 0; z-index: 70; cursor: crosshair; touch-action: pan-y; }
 .sd-overlay.is-dragging { cursor: ns-resize; }
+/* the hours the chosen place is closed */
+.sd-closed { position: absolute; left: 0; right: 0; pointer-events: none; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent-red) 12%, transparent) 0, color-mix(in srgb, var(--accent-red) 12%, transparent) 2px, transparent 2px, transparent 9px); border-top: 1px dashed color-mix(in srgb, var(--accent-red) 40%, transparent); }
+.sd-closed span { position: sticky; top: 0; display: inline-block; margin: 2px 6px; font-size: var(--font-2xs); color: var(--text-dim); }
 .sd-hint-float { position: absolute; left: 8px; right: 8px; transform: translateY(-50%); padding: var(--space-2) var(--space-3); border: 1px dashed var(--accent); background: color-mix(in srgb, var(--bg-main) 88%, transparent); font-size: var(--font-xs); color: var(--text-main); pointer-events: none; text-align: center; }
 .sd-band { position: absolute; left: 2px; right: 2px; border: 1px dashed var(--accent); border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); cursor: default; }
 /* What is already on the day (a lecture, an event) stays visible through the window */
@@ -815,3 +902,28 @@ body.sd-docked.sd-docked-min #app-content-wrapper { padding-bottom: 120px; }
 }
 
 
+
+
+/* ------------------------------------------------------------------
+   Plan → Week on the phone: one line per day (js/modules/planner.js, renderWeekRibbons)
+   ------------------------------------------------------------------ */
+.week-ribbons { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 0; flex: 1; padding-bottom: var(--space-2); }
+.planner-main-wrapper[hidden] { display: none !important; }
+.wr-scale, .wr-day { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: var(--space-2); align-items: center; }
+.wr-scale { padding: 0 var(--space-2); }
+.wr-hours { position: relative; height: 14px; }
+.wr-hours span { position: absolute; transform: translateX(-50%); font-size: var(--font-2xs); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.wr-day { min-height: 62px; padding: var(--space-2); background: transparent; border: 1px solid transparent; border-bottom-color: var(--border-color); color: var(--text-main); font: inherit; text-align: left; cursor: pointer; }
+.wr-day:hover:not(:disabled) { border-color: var(--border-bright); }
+.wr-day:disabled { opacity: 0.4; cursor: default; }
+.wr-day.is-today { border-color: var(--border-bright); background: color-mix(in srgb, var(--text-main) 4%, transparent); }
+.wr-name { display: flex; flex-direction: column; font-size: var(--font-xs); color: var(--text-dim); line-height: 1.25; font-variant-numeric: tabular-nums; }
+.wr-name b { color: var(--text-main); font-size: var(--font-sm); }
+.wr-day.is-today .wr-name b { color: var(--accent); }
+.wr-name small { font-size: var(--font-2xs); color: var(--accent); }
+.wr-main { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.wr-bar { position: relative; height: 14px; background: color-mix(in srgb, var(--text-main) 5%, transparent); }
+.wr-bar i { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--c) 70%, transparent); border-left: 1px solid var(--c); }
+.wr-bar i.is-event { top: -2px; bottom: -2px; outline: 1px solid var(--c); }
+.wr-now { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--accent); }
+.wr-list { font-size: var(--font-2xs); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1000,28 +1000,18 @@ body.mobile-view-mode #module-diet-today .cfg-box div:last-child {
     font-size: 0.85rem !important;
 }
 
-/* DAY PLANNER SU MOBILE: ISOLAMENTO SCROLL */
+/* Plan → Day on the phone: the day scrolls inside, the page around it stays still (and ends above the dock) */
 body.mobile-view-mode #module-plan .module-body-padded {
     overflow: hidden !important;
-    padding-bottom: 8px !important;
+    padding-bottom: calc(var(--dock-space, 0px) + 6px) !important;
 }
-
-body.mobile-view-mode #module-plan .module-body-padded > div:last-child {
-    flex-direction: column !important;
-    gap: 8px !important;
-}
-
-body.mobile-view-mode #plan-mod-left-col {
-    width: 100% !important;
-    min-width: 0 !important;
-    max-height: 30dvh !important;
-    border-right: none !important;
-    border-bottom: 1px solid var(--border-bright) !important;
-    padding: 0 0 8px 0 !important;
-    overscroll-behavior: contain !important;
-    flex-shrink: 0 !important;
-}
-
+body.mobile-view-mode .plan-day { gap: var(--space-2); }
+body.mobile-view-mode .plan-head-main { flex-direction: column; gap: 0; }
+body.mobile-view-mode .plan-head-title { display: none; }
+body.mobile-view-mode .plan-head-date { font-size: var(--font-md); color: var(--text-main); }
+body.mobile-view-mode .plan-tool { padding: 6px var(--space-2); }
+body.mobile-view-mode .pw-days { max-width: none; }
+body.mobile-view-mode .pw-day { padding: 4px 0 2px; }
 body.mobile-view-mode #plan-mod-timeline-scroll {
     overscroll-behavior: contain !important;
     touch-action: pan-y !important;
