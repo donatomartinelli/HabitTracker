@@ -265,7 +265,9 @@
     // ------------------------------------------------------------------
     const onOverview = () => navState.mode === 'section' && navState.section === 'today' && (navState.lastTab.today || 'today') === 'today';
 
-    const allowed = () => Boolean(window.CortexGuest) || !window.CortexDevices || CortexDevices.kind() === 'computer';
+    // never in a widget on the desktop (js/core/widgets.js): its page is one view, and what it laid out would
+    // become the layout of the tab Cortex was on
+    const allowed = () => !window.CortexWidget && (Boolean(window.CortexGuest) || !window.CortexDevices || CortexDevices.kind() === 'computer');
 
     function start() {
         if (mode || !allowed()) return;

@@ -328,6 +328,19 @@ function startFromNewLayouts() {
     if (typeof markLocalChangeForCloud === 'function') markLocalChangeForCloud();
 }
 
+// Today is a board of cards, never a pane of another tab (the gallery leaves it out). A Today widget on the
+// desktop could once save its own page as the layout of the tab Cortex was on (Plan → Day became Today):
+// such a layout is dropped and the tab is back to its own (js/core/arrange.js keeps widgets out now)
+function dropStrayToday() {
+    if (window.CortexGuest || window.CortexWidget) return;
+    const hasToday = (n) => Boolean(n && (n.type === 'pane' ? n.module === 'today' : Array.isArray(n.children) && n.children.some(hasToday)));
+    const stray = Object.keys(macroDefaultTrees).filter(key => key.replace(/^tablet\//, '') !== 'today' && hasToday(macroDefaultTrees[key]));
+    if (!stray.length) return;
+    stray.forEach(key => { delete macroDefaultTrees[key]; });
+    saveMacroDefaultTrees();
+    if (typeof markLocalChangeForCloud === 'function') markLocalChangeForCloud();
+}
+
 // Restituisce l'albero di default per qualsiasi Macro-Modulo (con fallback automatico finché non unisci le Branch 2-4)
 function getMacroDefaultSubtree(macroKey) {
     if (macroKey === 'today') return makePaneNode('today');     // Overview is a board of cards, not panes

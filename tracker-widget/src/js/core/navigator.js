@@ -821,6 +821,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // The old manual switch is gone: layout follows the window width
     cortexStore.removeItem('cortex_force_mobile');
     startFromNewLayouts();
+    dropStrayToday();
     applyResponsiveMode(true);
 
     let resizeTimer = null, tall = isTallScreen();

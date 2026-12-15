@@ -106,6 +106,14 @@
     const live = new Set();   // main window: the widgets (and the dock) that are up
 
     const stateNow = () => (typeof buildLocalSyncState === 'function' ? buildLocalSyncState() : null);
+    // A widget offers what you changed in it, never a layout: its page is one view, not the tabs of Cortex.
+    // What it says about layouts is always the last it was told.
+    const LAYOUT = ['macroDefaultTrees', 'workspacePresets'];
+    const offer = () => {
+        const s = stateNow();
+        if (s && IS_WIDGET && agreed) LAYOUT.forEach(k => { if (k in agreed) s[k] = agreed[k]; });
+        return s;
+    };
     const same = (a, b) => (window.CortexMerge ? CortexMerge.same(a, b) : JSON.stringify(a) === JSON.stringify(b));
 
     // Something changed here (a save, or a sync with your other devices): the others get it, a moment later
@@ -118,7 +126,7 @@
     function send(force) {
         clearTimeout(sendTimer);
         sendTimer = null;
-        const now = stateNow();
+        const now = offer();
         if (!now) return;
         if (!force && ((agreed && same(now, agreed)) || (lastSent && same(now, lastSent)))) return;
         lastSent = now;
@@ -127,7 +135,7 @@
 
     function receive(data) {
         if (!data || typeof data !== 'object' || typeof applyFullCortexCloudPayload !== 'function') return;
-        const local = stateNow();
+        const local = offer();
         // changed here too since the last state from the others: both kept
         const mine = Boolean(agreed && local && !same(local, agreed));
         const next = mine && window.CortexMerge ? CortexMerge.mergeStates(agreed, local, data, { localWins: false }).merged : data;
@@ -137,6 +145,7 @@
             try { applied = applyFullCortexCloudPayload({ data: next }) !== false; } finally { applyingNow = false; }
         }
         agreed = stateNow();
+        if (IS_WIDGET && agreed) LAYOUT.forEach(k => { if (k in next) agreed[k] = next[k]; });
         // the merge has something the sender did not: it gets it back
         if (mine && !same(next, data)) { lastSent = agreed; post({ t: 'state', data: agreed }); }
         if (applied && !IS_WIDGET && typeof markLocalChangeForCloud === 'function') markLocalChangeForCloud();   // saved, and to your other devices
