@@ -405,6 +405,85 @@ mod apple {
 }
 
 mod live;
+mod widgets;
+
+// START WITH WINDOWS (Settings → Desktop): Cortex opens when you sign in to Windows, with "--autostart":
+// then the main window stays hidden (the widgets and the icon next to the clock are there). On by default
+// the first time, once: if you turn it off it stays off. Only the installed Cortex, never a trial copy.
+const REAL_APP: &str = "com.donat.tracker-widget";
+
+pub(crate) fn autostart_on(app: &tauri::AppHandle) -> bool {
+    use tauri_plugin_autostart::ManagerExt;
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+#[tauri::command]
+fn autostart_set(app: tauri::AppHandle, on: bool) -> Result<bool, String> {
+    use tauri_plugin_autostart::ManagerExt;
+    let a = app.autolaunch();
+    if on { a.enable() } else { a.disable() }.map_err(|e| e.to_string())?;
+    Ok(autostart_on(&app))
+}
+
+fn autostart_first_time(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    use tauri_plugin_autostart::ManagerExt;
+    if app.config().identifier != REAL_APP {
+        return;
+    }
+    let Ok(dir) = app.path().app_config_dir() else { return };
+    let mark = dir.join("autostart-set");
+    if mark.exists() {
+        return;
+    }
+    let _ = std::fs::create_dir_all(&dir);
+    if app.autolaunch().enable().is_ok() {
+        let _ = std::fs::write(mark, "on by default; Settings → Desktop turns it off");
+    }
+}
+
+// QUIT (the icon next to the clock): the page writes what it has not written yet, then says app_quit.
+// If it does not answer in three seconds, Cortex closes anyway.
+fn quit(app: &tauri::AppHandle) {
+    use tauri::{Emitter, Manager};
+    app.state::<widgets::Widgets>().quitting.store(true, std::sync::atomic::Ordering::SeqCst);
+    let _ = app.emit_to("main", "cortex-quit", ());
+    let h = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        h.exit(0);
+    });
+}
+
+#[tauri::command]
+fn app_quit(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
+// The icon next to the clock: click = the main window; right click = Open, Quit
+fn tray(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItem};
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    let open = MenuItem::with_id(app, "open", "Open Cortex", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "Quit Cortex", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open, &quit_item])?;
+    let mut b = TrayIconBuilder::with_id("cortex").tooltip("Cortex").menu(&menu).show_menu_on_left_click(false);
+    if let Some(icon) = app.default_window_icon() {
+        b = b.icon(icon.clone());
+    }
+    b.on_menu_event(|app, e| match e.id().as_ref() {
+        "open" => widgets::show_main(app),
+        "quit" => quit(app),
+        _ => {}
+    })
+    .on_tray_icon_event(|t, e| {
+        if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+            widgets::show_main(t.app_handle());
+        }
+    })
+    .build(app)?;
+    Ok(())
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -416,26 +495,45 @@ pub fn run() {
 
     tauri::Builder::default()
         // Opened twice: the window that is already there comes forward (two would sync against each other)
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            use tauri::Manager;
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.show();
-                let _ = w.set_focus();
-            }
-        }))
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| widgets::show_main(app)))
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--autostart"])))
         .manage(live)
-        .setup(|_app| {
+        .manage(widgets::Widgets::default())
+        .setup(|app| {
+            use tauri::Manager;
             #[cfg(windows)]
-            {
-                use tauri::Manager;
-                if let Some(w) = _app.get_webview_window("main") {
-                    if let Ok(hwnd) = w.hwnd() {
-                        glass::install(hwnd);
-                    }
+            if let Some(w) = app.get_webview_window("main") {
+                if let Ok(hwnd) = w.hwnd() {
+                    glass::install(hwnd);
                 }
             }
+            // opened by Windows at sign-in: hidden (tauri.conf.json: the window starts hidden)
+            if !std::env::args().any(|a| a == "--autostart") {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.show();
+                }
+            }
+            if let Err(e) = tray(app) {
+                eprintln!("tray: {e}");
+            }
+            autostart_first_time(app.handle());
+            widgets::start(app.handle());
             Ok(())
+        })
+        // With widgets on the desktop, closing the main window hides it: they stay, and Cortex with them
+        .on_window_event(|window, event| {
+            use std::sync::atomic::Ordering;
+            use tauri::Manager;
+            if window.label() != "main" {
+                return;
+            }
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let app = window.app_handle();
+                if widgets::any_on(app) && !app.state::<widgets::Widgets>().quitting.load(Ordering::SeqCst) {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
         })
         .plugin(tauri_plugin_opener::init())
         // Shortcuts that work from any app (HUD, timer, ghost HUD) and system notifications: js/core/desktop.js
@@ -453,6 +551,12 @@ pub fn run() {
             apple::apple_cred_save,
             apple::apple_cred_forget,
             glide_window,
+            autostart_set,
+            app_quit,
+            widgets::widgets_info,
+            widgets::widget_set,
+            widgets::widget_place,
+            widgets::show_main_window,
             live::live_info,
             live::live_check,
             live::live_open,

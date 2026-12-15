@@ -894,6 +894,10 @@ body.mobile-view-mode .tv-row > .check-box { width: 22px; height: 22px; }
 .sd-dock .sd-head { cursor: pointer; }
 body.sd-docked #app-content-wrapper { padding-bottom: 48vh; }
 body.sd-docked.sd-docked-min #app-content-wrapper { padding-bottom: 120px; }
+/* in a widget there is no dock under it (js/core/widgets.js) */
+:root[data-widget] .sd-dock { bottom: 0; max-height: 55vh; }
+:root[data-widget] body.sd-docked #app-content-wrapper.layout { padding-bottom: 55vh; }
+:root[data-widget] body.sd-docked.sd-docked-min #app-content-wrapper.layout { padding-bottom: 120px; }
 @media (max-width: 768px) {
     .sd-plan { padding: var(--space-2); }
     .sd-plan-sub { display: none; }

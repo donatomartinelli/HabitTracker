@@ -26,6 +26,8 @@
     const dur = (m) => (St() ? St().fmtDur(m) : `${Math.round(m)}m`);
     const sum = (arr, f = (x) => x) => arr.reduce((a, x) => a + (Number(f(x)) || 0), 0);
     const isPhone = () => typeof isMobileViewMode !== 'undefined' && isMobileViewMode;
+    // laid out like the phone (the panel docked at the bottom): the phone, and a narrow widget on the desktop (js/core/widgets.js)
+    const narrow = () => isPhone() || Boolean(window.CortexWidget && window.innerWidth < 640);
     const tpl = (id) => (typeof templates !== 'undefined' ? templates : []).find(t => t.id === id);
     const dayStartMin = () => Math.round((typeof CORTEX_DAY !== 'undefined' ? CORTEX_DAY.start : 6.5) * 60);
     const dayEndMin = () => Math.round((typeof CORTEX_DAY !== 'undefined' ? CORTEX_DAY.end : 24) * 60);
@@ -213,7 +215,7 @@
     // Today: a day view in place of the timeline list, the panel in place of the cards
     function renderToday(root) {
         if (!D || D.host !== 'today' || !root) return;
-        const phone = isPhone();
+        const phone = narrow();
         const keepDay = root.querySelector('.sd-day-scroll')?.scrollTop || 0;
         root.innerHTML = `
             <div class="today-wrap ${phone ? 'is-single' : ''}">
@@ -234,7 +236,7 @@
     // The panel element: inside the host column on a computer, docked at the bottom on the phone
     function panelElement(hostEl) {
         let el = document.getElementById('study-editor');
-        const phone = isPhone() || !hostEl;
+        const phone = narrow() || !hostEl;
         if (phone) {
             if (!el || el.parentElement !== document.body) {
                 el?.remove();
@@ -674,7 +676,7 @@
                 return;
             }
             const col = t.closest('[data-sd-collapse]');
-            if (col && isPhone() && !t.closest('button')) { D.collapsed = !D.collapsed; rerender(); return; }
+            if (col && narrow() && !t.closest('button')) { D.collapsed = !D.collapsed; rerender(); return; }
             const ref = t.closest('[data-sd-ref]');
             if (ref) { if (!ref.disabled) pickPlace(ref.dataset.sdRef || null); return; }
             const tm = t.closest('[data-sd-time]');

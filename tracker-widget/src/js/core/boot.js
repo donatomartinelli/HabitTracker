@@ -43,13 +43,23 @@
         document.body.appendChild(a);
         return;
     }
+    // A WIDGET: one module on the desktop, in a window of its own (src-tauri/src/widgets.rs tells the page
+    // which one before it starts). The same app on your data as this computer has it; it saves nothing
+    // itself: what you change there goes to the main window (js/core/widgets.js), which saves and syncs.
+    const WIDGET = (() => {
+        const k = window.__CORTEX_WIDGET__;
+        return !GUEST && window.__TAURI__ && window.top === window.self && typeof k === 'string' && /^[a-z]{2,12}$/.test(k) ? k : null;
+    })();
+    if (WIDGET) window.CortexWidget = WIDGET;
     if (GUEST) {
         window.CortexGuest = GUEST;
         try { delete window.__TAURI__; } catch (e) { /* below */ }
         if (window.__TAURI__) window.__TAURI__ = undefined;
     }
     // what reaches outside, or happens on its own, has no place in a guest
-    const NOT_IN_GUEST = ['realtime', 'desktop', 'reminders', 'bank', 'apple-caldav', 'apple-calendar', 'external-bridge', 'iphone-bridge', 'claude-link', 'usage', 'onboarding', 'updates', 'device-view'];
+    const NOT_IN_GUEST = ['realtime', 'desktop', 'reminders', 'bank', 'apple-caldav', 'apple-calendar', 'external-bridge', 'iphone-bridge', 'claude-link', 'usage', 'onboarding', 'updates', 'device-view', 'widgets'];
+    // nor in a widget, which also draws no moving background (the desktop is behind it)
+    const NOT_IN_WIDGET = NOT_IN_GUEST.filter(n => n !== 'widgets').concat(['backdrop', 'backdrop-engine']);
 
     const DB_NAME = 'CortexScalableDB';
     const DB_VERSION = 2;            // v2: aggiunto archivio istantanee giornaliere
@@ -126,8 +136,12 @@
         'js/core/help.js',
         'js/core/onboarding.js',
         'js/core/feedback.js',
-        'js/core/updates.js'
-    ].filter(src => !GUEST || !NOT_IN_GUEST.includes(src.replace(/^.*\/|\.js$/g, '')));
+        'js/core/updates.js',
+        'js/core/widgets.js'
+    ].filter(src => {
+        const name = src.replace(/^.*\/|\.js$/g, '');
+        return GUEST ? !NOT_IN_GUEST.includes(name) : WIDGET ? !NOT_IN_WIDGET.includes(name) : true;
+    });
     window.CORTEX_APP_SCRIPTS = APP_SCRIPTS;
 
     // ------------------------------------------------------------------
@@ -255,7 +269,7 @@
             value = String(value);
             if (mem.get(key) === value) return;
             mem.set(key, value);
-            if (GUEST) return;
+            if (GUEST || WIDGET) return;
             pendingPuts.set(key, value);
             scheduleFlush();
             mirrorToLocalStorage(key, value);
@@ -263,7 +277,7 @@
         removeItem(key) {
             key = String(key);
             mem.delete(key);
-            if (GUEST) return;
+            if (GUEST || WIDGET) return;
             pendingPuts.set(key, null);
             scheduleFlush();
             mirrorToLocalStorage(key, null);
@@ -420,11 +434,14 @@
             }
             // 3. Le chiavi che esistevano solo in localStorage vengono copiate in IndexedDB
             for (const k of mem.keys()) if (!(k in idbData)) missingInIdb.push(k);
-            for (const k of missingInIdb) pendingPuts.set(k, mem.get(k));
-            if (missingInIdb.length) scheduleFlush();
+            if (!WIDGET) for (const k of missingInIdb) pendingPuts.set(k, mem.get(k));
+            if (missingInIdb.length && !WIDGET) scheduleFlush();
         } else {
             notify('⚠ Main storage unavailable: data is only saved in limited mode. Export backups often.', 'warn');
         }
+
+        // A widget is laid out like the computer whatever its width (a narrow window would look like a phone)
+        if (WIDGET) mem.set('cortex_force_mobile', 'false');
 
         // 4. Chiedi al browser di non cancellare mai i dati (importante su telefono)
         try {
@@ -453,7 +470,7 @@
         else fire();
 
         if (GUEST) setTimeout(() => GUEST.ready(), 0);
-        else setTimeout(takeDailySnapshot, 5000);
+        else if (!WIDGET) setTimeout(takeDailySnapshot, 5000);
     }
 
     start();

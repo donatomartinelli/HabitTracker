@@ -26,7 +26,7 @@
 
     async function reload() {
         try { if (typeof cortexStore !== 'undefined' && cortexStore.flush) await cortexStore.flush(); } catch (e) { /* saved as you go anyway */ }
-        if (await invoke('live_open')) location.reload();
+        if (await invoke('live_open')) { if (window.CortexWidgets) CortexWidgets.reloadAll(); location.reload(); }
     }
 
     async function check() {

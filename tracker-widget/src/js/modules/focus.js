@@ -1119,7 +1119,8 @@ function applyFocusSessionFromSync(json) {
     focusSessionJson = next;
     if (next) cortexStore.setItem(FOCUS_SESSION_KEY, next);
     else cortexStore.removeItem(FOCUS_SESSION_KEY);
-    adoptFocusSession(next, { fromOtherDevice: changed });
+    // from a widget on this computer's desktop (js/core/widgets.js) it is not "another device"
+    adoptFocusSession(next, { fromOtherDevice: changed && !(window.CortexWidgets && CortexWidgets.applying()) });
 }
 
 // At start-up, with sync on, wait for the cloud before resuming what this device remembers:

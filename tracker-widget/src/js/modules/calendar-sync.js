@@ -506,7 +506,7 @@ async function addCalendarFeedFromPanel() {
 
 // Refresh at start-up (if stale) and every 30 minutes
 window.addEventListener('DOMContentLoaded', () => {
-    if (window.CortexGuest) return;
+    if (window.CortexGuest || window.CortexWidget) return;       // a widget gets them from the main window
     setTimeout(() => {
         const last = parseInt(cortexStore.getItem('cortex_calendar_last_refresh') || '0', 10);
         if (Date.now() - last > CAL_REFRESH_MS) refreshCalendarFeeds();

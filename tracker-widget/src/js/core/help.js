@@ -465,6 +465,8 @@
                 G('Desktop app', [
                     R('HUD', '{H}: the window shrinks into a small one on top of the others (again: back to the whole app), with search and the cards you choose (Timer / up next, Timeline, Study windows, Tasks, Meals, Routines, Next exam: Settings → HUD); Compact keeps only the timer and search.'),
                     R('Ghost HUD', '{Alt+Shift+G}: only the timer, see-through, clicks go through it.'),
+                    R('Widgets', 'Settings → Desktop: Day, Timer and Today on the desktop, each the module as it is, in a glass window below the other windows. Move one by its top edge or on the map of your screens; it remembers its place on every screen, and if a screen is unplugged it waits on the main one. Its buttons (on hover): open it in Cortex, take it off the desktop. With a widget on, closing Cortex only hides it: it stays next to the clock (click: open; right click: Quit).'),
+                    R('Start with Windows', 'Settings → Desktop: Cortex opens hidden when you sign in, with your widgets and its icon next to the clock.'),
                     R('Glass', '{T} or its button in the header: the desktop shows through the window; tint and blur in Settings → Appearance.'),
                     R('Notifications', 'Windows notifications for the reminders, without sound.'),
                     R('Updates', 'The app follows the site by itself: what is new is downloaded in the background and opens with Reload, or the next time you open Cortex. Your data is not touched. Settings → About says which version you have.')
@@ -481,6 +483,7 @@
                     R('Appearance', 'Of this device: what the dock holds; theme (Terminal or Glass); cards and menus of liquid glass, frosted or solid, how clear, and their corners; course colours; font; width; density; the strip of the day; glass window, blur and tint (desktop).'),
                     R('Focus & study', 'How study windows plan, what Cortex learned (Forget), places and timetables, tasks and routines, reminders and notifications.'),
                     R('HUD', 'Compact, the shortcuts from any app (desktop), the HUD’s cards and their order.'),
+                    R('Desktop', 'Windows app: start with Windows, and the widgets on your desktop (Day, Timer, Today) on a map of your screens.'),
                     R('Background', 'What moves behind the app on this device, around the cards or through them: a vector field, with its particles, colours and how the cursor stirs it, or a lattice, a real function on the integers drawn as a moving 3D surface. In a full screen focus session it is always there, slower. Changing one turns it slowly into the next; Change every… walks through them. What the cards let through is in Appearance.'),
                     R('Modules', 'What you use: how often you open each module, and whether Cortex adapts to it. Switch modules on or off; Today is always on.'),
                     R('Account & sync', 'Sign in, sync now, saved conflicts, calendars (Apple, Google, Outlook), sync through a GitHub Gist.'),

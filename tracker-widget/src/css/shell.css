@@ -597,3 +597,18 @@ body.mobile-view-mode .modal-overlay > .modal-content { animation: cxSlideUp var
 .apl-wake { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: flex-end; margin: var(--space-2) 0; }
 .apl-wake input[type="time"], .apl-wake input[type="number"] { width: 100px; }
 .cal-connect-panel [data-apple-panel] { border: 1px solid var(--border-bright); padding: var(--space-3); }
+
+/* --------------------------------------------------------------------------
+   DESKTOP WIDGETS (js/core/widgets.js): one module alone in a glass window on the desktop.
+   Only its own thin bar on top, which moves the window (its buttons show when the pointer is
+   over the widget); the header, the dock and the focus strip of the app are not there.
+   -------------------------------------------------------------------------- */
+:root[data-widget] :is(.app-header, .tauri-drag-bar, #header-inline-focus, #mobile-top-nav-strip, #mobile-bottom-nav, #more-sheet, #hud-tactical-pod) { display: none !important; }
+.wg-bar { position: fixed; inset: 0 0 auto 0; height: 30px; display: flex; align-items: center; gap: 2px; padding: 0 6px 0 12px; z-index: 40; user-select: none; }
+.wg-name { flex: 1; min-width: 0; font-size: var(--font-2xs); color: var(--text-dim); }
+.wg-btn { width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-dim); opacity: 0; cursor: pointer; transition: opacity 150ms ease, background-color 150ms ease; }
+:root[data-widget] body:hover .wg-btn, .wg-btn:focus-visible { opacity: 1; }
+.wg-btn:hover { background: var(--bg-elevated); color: var(--text-main); }
+:root[data-widget] #app-content-wrapper.layout { padding: 30px 6px 6px; }
+.wg-timer { width: 100%; height: 100%; overflow: auto; }
+.wg-timer > .today-card { margin: 0; }

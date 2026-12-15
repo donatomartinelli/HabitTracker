@@ -398,3 +398,12 @@ body.mobile-view-mode .hx-intro { font-size: var(--font-xs); }
 .cx-usage-n { color: var(--text-dim); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cx-usage-row.is-zero .cx-usage-name { color: var(--text-dim); }
 @media (max-width: 560px) { .cx-usage-row { grid-template-columns: 104px minmax(0, 1fr) 92px; gap: var(--space-2); } }
+
+/* Settings → Desktop: your screens as Windows arranges them, and the widgets on them (js/core/widgets.js) */
+.wg-map { position: relative; width: 100%; margin: var(--space-1) 0 var(--space-2); }
+.wg-screen { position: absolute; box-sizing: border-box; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-elevated); }
+.wg-screen.is-main { border-color: var(--border-bright); }
+.wg-screen-name { position: absolute; left: 8px; bottom: 6px; font-size: var(--font-2xs); color: var(--text-dim); pointer-events: none; }
+.wg-box { position: absolute; box-sizing: border-box; padding: 2px 4px; border: 1px solid var(--border-bright); border-radius: 4px; background: color-mix(in srgb, var(--text-main) 14%, transparent); color: var(--text-main); font: inherit; font-size: var(--font-2xs); text-align: left; line-height: 1.2; overflow: hidden; cursor: grab; touch-action: none; }
+.wg-box:hover, .wg-box:focus-visible { background: color-mix(in srgb, var(--text-main) 22%, transparent); }
+.wg-box.is-moving { cursor: grabbing; z-index: 2; }

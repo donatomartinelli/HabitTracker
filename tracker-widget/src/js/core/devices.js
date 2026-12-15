@@ -71,7 +71,7 @@ let cortexDevices = {};          // synced: { phone | tablet | computer: { label
 
     // This device's own entry: written when it is new, when something about it changed, or every half hour
     function touch(force = false) {
-        if (window.CortexGuest || !signedIn()) return;
+        if (window.CortexGuest || window.CortexWidget || !signedIn()) return;     // the main window speaks for this computer
         const { kind, label } = detect();
         const was = cortexDevices[kind] || {};
         const me = { label, w: was.w, h: was.h, lastSeen: was.lastSeen || 0 };

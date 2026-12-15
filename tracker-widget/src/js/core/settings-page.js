@@ -20,6 +20,7 @@
         { key: 'study',      label: 'Focus & study',  icon: 'flame' },
         { key: 'modules',    label: 'Modules',        icon: 'modules' },
         { key: 'hud',        label: 'HUD',            icon: 'hud', computer: true },
+        { key: 'desktop',    label: 'Desktop',        icon: 'computer', computer: true, app: true },
         { key: 'account',    label: 'Account & sync', icon: 'sync' },
         { key: 'iphone',     label: 'iPhone',         icon: 'bell' },
         { key: 'claude',     label: 'Claude',         icon: 'claude' },
@@ -28,7 +29,9 @@
         { key: 'about',      label: 'About',          icon: 'help' }
     ];
     const LEGACY_TABS = { 'tab-workspace': 'general', 'tab-ai': 'commands', 'tab-system': 'data', today: 'appearance', labs: 'modules' };
-    const sections = () => SECTIONS.filter(x => !x.computer || !isPhone());
+    // app: only in the Windows app (js/core/widgets.js)
+    const sections = () => SECTIONS.filter(x => (!x.computer || !isPhone()) && (!x.app || hasDesktop()));
+    const hasDesktop = () => Boolean(window.CortexWidgets && CortexWidgets.available && !window.CortexWidget);
 
     let current = 'general';
     let phoneDetail = false;
@@ -405,6 +408,7 @@
 
     const RENDER = {
         general: sectionGeneral, devices: sectionDevices, appearance: sectionAppearance, study: sectionStudy, hud: sectionHud, background: sectionBackground,
+        desktop: () => (hasDesktop() ? CortexWidgets.settingsHtml() : ''),
         modules: sectionModules, account: sectionAccount, iphone: sectionIPhone, claude: sectionClaude, data: sectionData, commands: sectionCommands, about: sectionAbout
     };
 
@@ -501,6 +505,7 @@
                 if (typeof updateGeminiKeyStatusUI === 'function') updateGeminiKeyStatusUI();
             }
             if (current === 'account' && typeof updateCloudSyncSettingsUI === 'function') updateCloudSyncSettingsUI();
+            if (current === 'desktop' && hasDesktop()) CortexWidgets.bindSettings(page, render);
             const devBox = page.querySelector('[data-devices]');
             if (devBox && window.CortexDevices) CortexDevices.fill(devBox);
             if (current === 'modules' && typeof updateExternalBridgeSettingsUI === 'function') updateExternalBridgeSettingsUI();

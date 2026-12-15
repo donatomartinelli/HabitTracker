@@ -396,6 +396,8 @@ function applyFullCortexCloudPayload(payloadObj) {
         if (typeof saveCustomAliases === 'function') saveCustomAliases();
 
         rerenderAllAfterSync();
+        // what came from your other devices reaches the widgets on the desktop (js/core/widgets.js)
+        if (window.CortexWidgets) CortexWidgets.changed();
 
         if (typeof captureCurrentStateSnapshotString === 'function') {
             lastCapturedSnapshotStr = captureCurrentStateSnapshotString();
@@ -694,6 +696,7 @@ async function createNewSecretGistForCortex() {
 // ============================================================================
 
 async function syncNow(isManual = false) {
+    if (window.CortexWidget) return false;      // a widget on the desktop: the main window syncs (js/core/widgets.js)
     if (!isCloudSyncConfigured()) {
         if (isManual && typeof openAccountPanel === 'function') openAccountPanel();
         return false;
@@ -828,6 +831,9 @@ function scheduleSyncSoon(delayMs = SYNC_CHANGE_DEBOUNCE_MS) {
 // Chiamata a ogni salvataggio locale
 function markLocalChangeForCloud() {
     if (isApplyingCloudPull) return;
+    // the widgets on the desktop see it too; a widget itself leaves saving and syncing to the main window
+    if (window.CortexWidgets) CortexWidgets.changed();
+    if (window.CortexWidget) return;
     localChangeSeq++;
     if (!localDirtySinceMs) {
         localDirtySinceMs = Date.now();
@@ -948,6 +954,8 @@ window.addEventListener('DOMContentLoaded', () => {
             window[fnName] = wrapped;
         }
     });
+    // a widget on the desktop: the main window syncs (js/core/widgets.js)
+    if (window.CortexWidget) return;
 
     // Prima della nuova versione non esisteva la "base": se c'è un'impronta salvata
     // la ignoriamo e la prima sync farà un'unione senza cancellazioni (nessuna perdita).
@@ -959,8 +967,10 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     // Controllo periodico (solo se l'app è visibile)
+    // Hidden while widgets are on the desktop (closing the window only hides it then): still awake for them
+    const awake = () => document.visibilityState === 'visible' || Boolean(window.CortexWidgets && CortexWidgets.live());
     setInterval(() => {
-        if (document.visibilityState !== 'visible' || !isCloudSyncConfigured() || !navigator.onLine) return;
+        if (!awake() || !isCloudSyncConfigured() || !navigator.onLine) return;
         if (Date.now() - lastSyncAttemptMs < SYNC_POLL_MS - 1000) return;
         syncNow(false);
     }, SYNC_POLL_MS);
@@ -970,7 +980,7 @@ window.addEventListener('DOMContentLoaded', () => {
     let lastLiveCheckMs = 0;
     let liveCheckInFlight = false;
     setInterval(async () => {
-        if (document.visibilityState !== 'visible' || !isAccountSignedIn() || !navigator.onLine || isCloudSyncInProgress || liveCheckInFlight) return;
+        if (!awake() || !isAccountSignedIn() || !navigator.onLine || isCloudSyncInProgress || liveCheckInFlight) return;
         const now = Date.now();
         if (now - lastLiveCheckMs < (liveSyncOn() ? SYNC_LIVE_FALLBACK_MS : SYNC_LIVE_CHECK_MS) - 300) return;
         if (now - lastSyncAttemptMs < 3000) return;          // a full sync just ran
