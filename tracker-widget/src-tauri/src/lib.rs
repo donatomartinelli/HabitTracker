@@ -25,7 +25,7 @@ mod glass {
 // back in one continuous movement. Position and size change together, once per frame of the screen;
 // from the page they would be two separate calls, and you would see the jumps.
 #[cfg(windows)]
-mod glide {
+pub(crate) mod glide {
     use serde::Serialize;
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::Mutex;
@@ -475,7 +475,7 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
         b = b.icon(icon.clone());
     }
     b.on_menu_event(|app, e| match e.id().as_ref() {
-        "open" => widgets::show_main(app),
+        "open" => widgets::front(app),
         "arrange" => {
             let a = app.clone();
             tauri::async_runtime::spawn(async move {
@@ -487,7 +487,7 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
     })
     .on_tray_icon_event(|t, e| {
         if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
-            widgets::show_main(t.app_handle());
+            widgets::front(t.app_handle());
         }
     })
     .build(app)?;
@@ -504,7 +504,7 @@ pub fn run() {
 
     tauri::Builder::default()
         // Opened twice: the window that is already there comes forward (two would sync against each other)
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| widgets::show_main(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| widgets::front(app)))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--autostart"])))
         .manage(live)
         .manage(widgets::Widgets::default())
@@ -516,9 +516,17 @@ pub fn run() {
                     glass::install(hwnd);
                 }
             }
-            // opened by Windows at sign-in: hidden (tauri.conf.json: the window starts hidden)
+            // opened by Windows at sign-in: hidden (tauri.conf.json: the window starts hidden). Opened by you:
+            // App, the window; Immersive, the desktop and Today as a panel (widgets::front, once it is up)
+            widgets::start(app.handle());
             if !std::env::args().any(|a| a == "--autostart") {
-                if let Some(w) = app.get_webview_window("main") {
+                if widgets::immersive(app.handle()) {
+                    let h = app.handle().clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(1500));
+                        widgets::front(&h);
+                    });
+                } else if let Some(w) = app.get_webview_window("main") {
                     let _ = w.show();
                 }
             }
@@ -526,10 +534,10 @@ pub fn run() {
                 eprintln!("tray: {e}");
             }
             autostart_first_time(app.handle());
-            widgets::start(app.handle());
             Ok(())
         })
-        // The desktop (the dock, the widgets) stays: closing the main window hides it, and Cortex stays next to the clock
+        // Immersive: the desktop (the dock, the widgets) stays, closing the main window hides it and Cortex stays
+        // next to the clock. App: closing the window quits Cortex (what is not written yet is written first)
         .on_window_event(|window, event| {
             use std::sync::atomic::Ordering;
             use tauri::Manager;
@@ -538,9 +546,14 @@ pub fn run() {
             }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 let app = window.app_handle();
-                if widgets::on_desktop(app) && !app.state::<widgets::Widgets>().quitting.load(Ordering::SeqCst) {
-                    api.prevent_close();
+                if app.state::<widgets::Widgets>().quitting.load(Ordering::SeqCst) {
+                    return;
+                }
+                api.prevent_close();
+                if widgets::immersive(app) {
                     let _ = window.hide();
+                } else {
+                    quit(app);
                 }
             }
         })
@@ -571,6 +584,15 @@ pub fn run() {
             widgets::desk_primary,
             widgets::desk_dock,
             widgets::dock_fit,
+            widgets::dock_room,
+            widgets::dock_icons,
+            widgets::desk_mode,
+            widgets::panels::panel_open,
+            widgets::panels::panel_ready,
+            widgets::panels::panel_close,
+            widgets::panels::panel_big,
+            widgets::panels::panel_shows,
+            widgets::panels::panel_point,
             widgets::desk_situation,
             widgets::show_main_window,
             live::live_info,

@@ -16,7 +16,8 @@
 //   CortexKeys.afterTyping(key, fn)   run fn once you leave the field (one per key, the last wins)
 //   CortexKeys.keepFocus(fn)    run fn (a redraw) and put the cursor back in the same field
 //   CortexKeys.appKeys()        the shortcuts of Cortex belong to this window: never in the dock or a widget
-//                               on the desktop, where keys are only for writing (N there opened a note)
+//                               on the desktop, where keys are only for writing (N there opened a note);
+//                               in a panel of the desktop they are, as in the app
 // and, by itself: in time/date fields a typed change waits until you leave the field or press
 // Enter; choosing from the browser's picker still applies at once.
 
@@ -135,7 +136,8 @@
         t.dispatchEvent(new Event('change', { bubbles: true }));
     }, true);
 
-    const appKeys = () => !window.CortexWidget;
+    // a panel of the desktop is the app (one section of it): its keys are there
+    const appKeys = () => !window.CortexWidget || window.CortexWidget === 'panel';
 
     window.CortexKeys = { isTyping, isWriting, afterTyping, keepFocus, isField, appKeys };
 })();

@@ -24,11 +24,12 @@
         { key: 'account',    label: 'Account & sync', icon: 'sync' },
         { key: 'iphone',     label: 'iPhone',         icon: 'bell' },
         { key: 'claude',     label: 'Claude',         icon: 'claude' },
+        { key: 'ai',         label: 'AI',             icon: 'ai' },
         { key: 'commands',   label: 'Commands',       icon: 'command' },
         { key: 'data',       label: 'Data',           icon: 'data' },
         { key: 'about',      label: 'About',          icon: 'help' }
     ];
-    const LEGACY_TABS = { 'tab-workspace': 'general', 'tab-ai': 'commands', 'tab-system': 'data', today: 'appearance', labs: 'modules' };
+    const LEGACY_TABS = { 'tab-workspace': 'general', 'tab-ai': 'ai', 'tab-system': 'data', today: 'appearance', labs: 'modules' };
     // app: only in the Windows app (js/core/widgets.js)
     const sections = () => SECTIONS.filter(x => (!x.computer || !isPhone()) && (!x.app || hasDesktop()));
     const hasDesktop = () => Boolean(window.CortexWidgets && CortexWidgets.available && !window.CortexWidget);
@@ -379,7 +380,7 @@
         return `
             ${group('Your commands', '<div id="settings-aliases-container" class="cx-aliases"></div>', 'One word that runs several commands, separated by “;”.')}
             ${group('', row('All commands', '', button('Open Help', 'data-act="help-commands"')))}
-            ${group('AI', row('Gemini API key', 'Optional: for what the command bar does not understand, and for note summaries. <span id="gemini-key-status" class="cx-status"></span>', `<span class="cx-inline"><input type="password" id="gemini-api-key-input" class="cx-input" placeholder="AIza…" oninput="handleGeminiKeyInput(this.value)" autocomplete="off">${button('Show', `onclick="const i=document.getElementById('gemini-api-key-input'); i.type=i.type==='password'?'text':'password';"`, 'is-quiet')}</span>`, { stack: true }))}
+            ${group('', row('Sentences it does not understand', 'Gemini turns them into commands: its key is in AI.', button('Open AI', 'onclick="openSettingsPage(\'ai\')"', 'is-quiet')))}
         `;
     }
 
@@ -409,7 +410,8 @@
     const RENDER = {
         general: sectionGeneral, devices: sectionDevices, appearance: sectionAppearance, study: sectionStudy, hud: sectionHud, background: sectionBackground,
         desktop: () => (hasDesktop() ? CortexWidgets.settingsHtml() : ''),
-        modules: sectionModules, account: sectionAccount, iphone: sectionIPhone, claude: sectionClaude, data: sectionData, commands: sectionCommands, about: sectionAbout
+        modules: sectionModules, account: sectionAccount, iphone: sectionIPhone, claude: sectionClaude, data: sectionData, commands: sectionCommands, about: sectionAbout,
+        ai: () => (window.CortexAI ? CortexAI.settingsHtml({ group, row, button, toggle }) : '')
     };
 
     // ------------------------------------------------------------------
@@ -441,6 +443,8 @@
         if (page && window.CortexMotion) CortexMotion.leave(page, () => page.remove());
         else if (page) page.remove();
         if (typeof renderTodayModule === 'function') renderTodayModule();
+        // the window came only for Settings (from the dock): it goes again (js/core/widgets.js)
+        if (page) document.dispatchEvent(new CustomEvent('cx-settings-closed'));
     }
 
     function render() {
@@ -500,10 +504,8 @@
     // Fill in the controls owned by other files
     function afterRender(page) {
         try {
-            if (current === 'commands') {
-                if (typeof renderCustomAliasesSettingsUI === 'function') renderCustomAliasesSettingsUI();
-                if (typeof updateGeminiKeyStatusUI === 'function') updateGeminiKeyStatusUI();
-            }
+            if (current === 'commands' && typeof renderCustomAliasesSettingsUI === 'function') renderCustomAliasesSettingsUI();
+            if (current === 'ai' && window.CortexAI) CortexAI.bindSettings(page);
             if (current === 'account' && typeof updateCloudSyncSettingsUI === 'function') updateCloudSyncSettingsUI();
             if (current === 'desktop' && hasDesktop()) CortexWidgets.bindSettings(page, render);
             const devBox = page.querySelector('[data-devices]');

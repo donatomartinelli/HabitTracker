@@ -37,7 +37,7 @@
         // the gallery keeps clear of the dock
         if (primary()) document.documentElement.dataset.dock = info.dock; else delete document.documentElement.dataset.dock;
         if (!me) return;
-        for (const edge of ['left', 'right', 'top', 'bottom']) {
+        for (const edge of ['bottom', 'top']) {
             if (edge === me.bar || (primary() && edge === info.dock)) continue;
             const b = document.createElement('button');
             b.type = 'button';

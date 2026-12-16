@@ -607,6 +607,8 @@ body.mobile-view-mode .modal-overlay > .modal-content { animation: cxSlideUp var
    The header, the app's own dock and the focus strip are not there.
    -------------------------------------------------------------------------- */
 :root[data-widget] :is(.app-header, .tauri-drag-bar, #header-inline-focus, #mobile-top-nav-strip, #mobile-bottom-nav, #more-sheet, #hud-tactical-pod) { display: none !important; }
+/* a panel shows the app's sheet for More of its own section pages (view menus…), not the dock */
+:root[data-widget="panel"] #more-sheet:not([hidden]) { display: block !important; }
 :root[data-widget] body { background: transparent !important; background-image: none !important; box-shadow: none !important; }
 /* no window blur behind it (it would fill the whole rectangle): the glass is a little thicker to read on any picture */
 :root[data-widget][data-transparent="1"]:not([data-backdrop]):is([data-surface="liquid"], [data-surface="frosted"]) { --pane-a: calc(90% - var(--clear, 0.5) * 60%); --float-a: calc(92% - var(--clear, 0.5) * 50%); }
@@ -721,26 +723,67 @@ body.mobile-view-mode .modal-overlay > .modal-content { animation: cxSlideUp var
 }
 @keyframes wgIn { from { opacity: 0; transform: scale(0.85); } }
 
-/* the dock on the desktop: a pill of icons, standing up on the left and right edges */
+/* the dock on the desktop: the dock of Cortex itself, alone in its window, against the top or the bottom
+   (8 px from the window's edge, the window 8 px bigger all round). More and the command bar open out of it
+   when its window has grown for them (js/core/widgets.js mountDock) */
 :root[data-widget="dock"] #app-content-wrapper { display: none !important; }
-:root[data-widget="dock"] body { display: grid; place-items: center; height: 100vh; margin: 0; overflow: hidden; }
-.desk-dock {
-    display: flex; align-items: center; gap: 2px; padding: 6px; border-radius: var(--r-3);
-    background: var(--float); box-shadow: var(--rim); user-select: none;
+:root[data-widget="dock"] body { height: 100vh; margin: 0; overflow: hidden; }
+:root[data-widget="dock"] #mobile-bottom-nav { display: flex !important; }
+:root[data-widget="dock"] #more-sheet:not([hidden]) { display: block !important; }
+:root[data-widget="dock"] body:not(.mobile-view-mode) .mobile-bottom-nav { bottom: 8px; width: max-content; max-width: none; animation: deskDockIn 320ms var(--ease-out, ease-out) both; }
+:root[data-widget="dock"][data-edge="top"] body:not(.mobile-view-mode) .mobile-bottom-nav { top: 8px; bottom: auto; }
+:root[data-widget="dock"] .ask-bar-container { bottom: 8px; }
+:root[data-widget="dock"][data-edge="top"] .ask-bar-container { top: 8px; bottom: auto; flex-direction: column; }
+@keyframes deskDockIn { from { opacity: 0; translate: 0 10px; } }
+:root[data-widget="dock"][data-edge="top"] body:not(.mobile-view-mode) .mobile-bottom-nav { animation-name: deskDockInTop; }
+@keyframes deskDockInTop { from { opacity: 0; translate: 0 -10px; } }
+/* a section out as a panel: its icon stays white, with a dot under it, also when the pill is on another */
+:root[data-widget="dock"] .dock-item.is-out { color: var(--text-main); }
+:root[data-widget="dock"] .dock-item.is-out:not(.active)::after {
+    content: ''; position: absolute; left: 50%; bottom: 5px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--text-main);
 }
-:root[data-edge="left"] .desk-dock, :root[data-edge="right"] .desk-dock { flex-direction: column; }
-.dd-item {
-    width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-pill);
-    background: transparent; color: var(--text-dim); cursor: pointer; transition: background-color var(--dur-fast, 120ms) ease, color var(--dur-fast, 120ms) ease;
+/* App mode: it goes after the widgets went into it */
+:root[data-widget="dock"][data-leave] .mobile-bottom-nav { opacity: 0; scale: 0.92; transition: opacity 220ms ease-in, scale 220ms ease-in; }
+/* edit mode: the dock is the bar (Add, the next screen, Done), and it moves (to the other edge, another screen) */
+:root[data-widget="dock"][data-editing] .mobile-bottom-nav { cursor: grab; outline: 1.5px dashed color-mix(in srgb, var(--text-main) 55%, transparent); outline-offset: 3px; }
+.dd-word { gap: 8px; padding: 0 16px !important; width: auto !important; color: var(--text-main); }
+.dd-word.is-done { background: var(--text-main); color: var(--t-bg1); }
+.dd-line { flex: none; align-self: center; width: 1px; height: 24px; margin: 0 4px; background: var(--hair); }
+
+/* a widget going back into the dock (App mode): it shrinks away as its window glides there */
+:root[data-widget][data-leave] #app-content-wrapper { transform: scale(0.12); opacity: 0; transition: transform 340ms cubic-bezier(0.55, 0, 0.9, 0.4), opacity 300ms ease-in; }
+/* and out of it again (Immersive): from the dock's side, small, to its place */
+@keyframes wgArrive { from { opacity: 0; transform: translate(var(--ax, 0px), var(--ay, 0px)) scale(0.2); } }
+:root[data-widget][data-arrive] #app-content-wrapper { animation: wgArrive 620ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+
+/* --------------------------------------------------------------------------
+   A PANEL (immersive mode, js/core/widgets.js mountPanel): a section of Cortex out of the dock. The same glass
+   as a widget, 10 px in from its window (room for the shadow); its tabs in a column along the left edge, with
+   ✕ and ⤢ on top; its pages beside them, as in the app.
+   -------------------------------------------------------------------------- */
+:root[data-widget="panel"] { --pn-side: 176px; }
+:root[data-widget="panel"][data-away] body { opacity: 0; }
+:root[data-widget="panel"] body { height: 100vh; overflow: hidden; }
+.pn-frame { position: fixed; inset: 10px; z-index: 0; border-radius: var(--r-3); background: var(--pane); box-shadow: var(--rim), 0 18px 48px rgba(0, 0, 0, 0.45); pointer-events: none; }
+:root[data-widget="panel"][data-transparent="1"]:not([data-backdrop]) .pn-frame { background: color-mix(in srgb, var(--t-bg1) calc(96% - var(--clear, 0.5) * 30%), transparent); }
+.pn-side { position: fixed; z-index: 3; top: 10px; bottom: 10px; left: 10px; width: var(--pn-side); box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 14px 10px; border-right: 1px solid var(--hair); }
+.pn-ctl { display: flex; gap: 4px; margin-bottom: 8px; }
+.pn-btn { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-pill); background: var(--chip); color: var(--text-main); cursor: pointer; }
+.pn-btn:hover { background: var(--chip-hi); }
+.pn-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pn-title { padding: 2px 10px 8px; font-size: var(--font-lg, 17px); font-weight: 600; color: var(--text-main); }
+/* the section's tabs (the header's own), one under the other */
+:root[data-widget="panel"] .pn-side .section-tabs { display: flex !important; position: static; flex-direction: column; align-items: stretch; gap: 2px; height: auto; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+:root[data-widget="panel"] .pn-side .section-tabs[hidden] { display: none !important; }
+:root[data-widget="panel"] .pn-side .section-tabs-list { display: flex; flex-direction: column; align-items: stretch; gap: 2px; overflow: visible; }
+:root[data-widget="panel"] .pn-side .section-tab, :root[data-widget="panel"] .pn-side .section-view { justify-content: flex-start; width: 100%; height: 34px; padding: 0 10px; border-radius: var(--r-pill); text-align: left; }
+/* its pages beside the column */
+:root[data-widget="panel"] #app-content-wrapper.layout { inset: 10px 10px 10px calc(10px + var(--pn-side)); z-index: 1; overflow: auto; border-radius: 0 var(--r-3) var(--r-3) 0; }
+:root[data-widget="panel"] #app-content-wrapper .quadrant-cell,
+:root[data-widget="panel"] .quadrant-cell:has(#module-today, #module-review) { background: transparent; box-shadow: none; border-radius: 0; }
+:root[data-widget="panel"] body.has-dock { --dock-space: 0px; }
+@media (prefers-reduced-motion: reduce) {
+    .wg-minus, .wg-gear, .wg-corner, .wg-opts, :root[data-widget="dock"] body:not(.mobile-view-mode) .mobile-bottom-nav { animation: none; }
+    :root[data-widget][data-arrive] #app-content-wrapper { animation: none; }
+    :root[data-widget][data-leave] #app-content-wrapper { transition: none; }
 }
-.dd-item:hover { background: var(--chip-hi); color: var(--text-main); }
-.dd-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.dd-item.is-done { background: var(--text-main); color: var(--t-bg1); }
-.dd-line { flex: none; width: 1px; height: 24px; margin: 0 4px; background: var(--hair); }
-:root[data-edge="left"] .dd-line, :root[data-edge="right"] .dd-line { width: 24px; height: 1px; margin: 4px 0; }
-/* edit mode: the dock is the bar (Add, the next screen, Done), and it moves (to another edge, another screen) */
-:root[data-widget="dock"][data-editing] .desk-dock { cursor: grab; outline: 1.5px dashed color-mix(in srgb, var(--text-main) 55%, transparent); outline-offset: 3px; }
-.dd-word { display: inline-flex; align-items: center; justify-content: center; width: auto; gap: 8px; padding: 0 16px; font: inherit; font-size: var(--font-sm, 13px); white-space: nowrap; color: var(--text-main); }
-:root[data-edge="left"] .dd-word, :root[data-edge="right"] .dd-word { width: 44px; padding: 0; }
-:root[data-edge="left"] .dd-word span, :root[data-edge="right"] .dd-word span { display: none; }
-@media (prefers-reduced-motion: reduce) { .wg-minus, .wg-gear, .wg-corner, .wg-opts { animation: none; } }

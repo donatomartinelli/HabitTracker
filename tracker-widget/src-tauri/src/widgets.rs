@@ -4,9 +4,16 @@
 // and out of the taskbar. Its page is a satellite of the main window: same data, and what you change there
 // goes back to it; the main window saves and syncs.
 //
-// The dock: the sections of Cortex and "Edit the desktop", on the primary screen (you choose it), against
-// the edge you choose (never the one with the taskbar). It sits under your windows like the widgets; push
-// the pointer against its edge and it comes up in front of them, until the pointer leaves it.
+// Two ways to have Cortex (Settings → Desktop, desk_mode): App is only its window, as any program, and
+// closing it quits; Immersive is the desktop: no big window, the widgets fill the screens and the sections
+// come out of the dock as panels (src-tauri/src/panels.rs). Going to App the widgets glide back into the
+// dock, and the dock goes; back to Immersive they come out of it again.
+//
+// The dock: the dock of Cortex itself (its sections, More, the command bar), on the primary screen (you
+// choose it), against its top or bottom edge (never the one with the taskbar). It sits under your windows
+// like the widgets; push the pointer against its edge and it comes up in front of them, until the pointer
+// leaves it. While a panel of Cortex is in front it stays up, its icon lit. More and the command bar open
+// out of it: its window grows for them (dock_room) and shrinks back after.
 //
 // Situations: the screens connected now are a situation ("2 screens", "One screen": rename them as you
 // like). Each one keeps its widgets, its primary screen and its dock; when the screens change Cortex
@@ -14,7 +21,7 @@
 // on the primary screen of the last one.
 //
 //   widgets.json, in Cortex's own folder:
-//     { "last": "<situation>",
+//     { "last": "<situation>", "mode": "app" (absent: immersive),
 //       "situations": { "<the screens' ids, joined by +>": { "name", "primary": "<screen>", "dock": "left|right|top|bottom",
 //           "widgets": { "<key>": { "screen", "x", "y", "w", "h", "compact", "opts": { … } } } } } }
 //   x, y from the top left of the screen's work area (the screen without the taskbar), in page pixels:
@@ -37,16 +44,21 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
+// the panels of immersive mode: they need the screens, the dock and the windows of this file
+#[path = "panels.rs"]
+pub(crate) mod panels;
+
 // Page pixels. A widget's window is its cell (what you see) and INSET all round, room for "−" and ⚙:
 // two windows side by side touch, and their cells are GAP apart.
 pub const GAP: f64 = 20.0; // between two cells, and from a cell to the edge of the screen
-const INSET: f64 = 10.0; // the window around a cell (css/shell.css: #app-content-wrapper)
-const DOCK_INSET: f64 = 8.0; // the window around the dock's pill (js/core/widgets.js: dock_fit)
+pub(crate) const INSET: f64 = 10.0; // the window around a cell (css/shell.css: #app-content-wrapper)
+pub(crate) const DOCK_INSET: f64 = 8.0; // the window around the dock's pill (js/core/widgets.js: dock_fit)
 const FINE: f64 = 4.0; // where nothing pulls, the edges land on this
 const PULL: f64 = 14.0; // how near an edge must come to be pulled in line
-const DOCK: &str = "desk-dock";
+pub(crate) const DOCK: &str = "desk-dock";
 const OVERLAY: &str = "desk-grid-";
-const EDGES: [&str; 4] = ["left", "right", "top", "bottom"];
+// the dock of Cortex lies along an edge, as at the bottom of its window: the bottom of the screen, or the top
+const EDGES: [&str; 2] = ["bottom", "top"];
 const MIN: (f64, f64) = (144.0, 96.0); // the smallest a widget's window can be
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
@@ -118,6 +130,9 @@ struct Situation {
 struct Saved {
     #[serde(default)]
     last: String,
+    // "app": only the window of Cortex; anything else, immersive: the desktop
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    mode: String,
     #[serde(default)]
     situations: BTreeMap<String, Situation>,
 }
@@ -134,6 +149,11 @@ pub struct Widgets {
     dock_rest: Mutex<Option<(f64, f64)>>,        // the same, out of edit mode (its sections): what widgets keep clear of
     dock_at: Mutex<Option<(Screen, String)>>,    // its screen and edge
     dock_up: AtomicBool,                         // pushed up in front of your windows
+    dock_room: Mutex<Option<(f64, f64)>>,        // its window while More or the command bar is open
+    pub(crate) dock_icons: Mutex<BTreeMap<String, (f64, f64)>>, // the middle of each icon, in its page: where panels come from
+    arriving: AtomicBool,                        // the widgets being opened come out of the dock
+    aside: AtomicBool,                           // the widgets hidden, a panel being on the whole screen
+    pub(crate) panels: Mutex<panels::Panels>,
 }
 
 // A screen: its work area in real pixels, its scale (1.5 = 150%), and the edge the taskbar is on ("" if none)
@@ -577,7 +597,16 @@ fn open(app: &AppHandle, key: &str, spot: &Spot, list: &[Screen]) -> Result<(), 
             std::thread::sleep(Duration::from_millis(50));
         }
     }
-    let script = format!("window.__CORTEX_WIDGET__ = '{key}'; window.__CORTEX_COMPACT__ = {};", spot.compact);
+    let mut script = format!("window.__CORTEX_WIDGET__ = '{key}'; window.__CORTEX_COMPACT__ = {};", spot.compact);
+    // back to immersive: it comes out of the dock (the way from its middle to the dock's, page pixels)
+    if st.arriving.load(Ordering::SeqCst) {
+        if let Some((d, edge)) = st.dock_at.lock().unwrap().clone().filter(|(d, _)| d.id == s.id) {
+            let (long, thick) = st.dock_rest.lock().unwrap().unwrap_or((440.0, 76.0));
+            let (x, y, w, h) = dock_box(&d, &edge, long, thick);
+            let (dx, dy) = (x + w / 2.0 - (p.x + p.w / 2.0), y + h / 2.0 - (p.y + p.h / 2.0));
+            script.push_str(&format!(" window.__CORTEX_ARRIVE__ = [{dx:.0}, {dy:.0}];"));
+        }
+    }
     let win = build(app, &label(key), key, &format!("Cortex · {key}"), script)?;
     st.pages.lock().unwrap().insert(key.to_string(), spot.compact);
     set_rect(&win, &s, p.x, p.y, p.w, p.h);
@@ -616,7 +645,9 @@ fn place_dock(app: &AppHandle, sit: &Situation, list: &[Screen]) {
     let changed = st.dock_at.lock().unwrap().as_ref().map(|(o, e)| o != &s || e != edge).unwrap_or(true);
     *st.dock_at.lock().unwrap() = Some((s.clone(), edge.to_string()));
     let Some(win) = app.get_webview_window(DOCK) else { return };
-    let (long, thick) = st.dock_size.lock().unwrap().unwrap_or((440.0, 72.0));
+    let size = st.dock_size.lock().unwrap().unwrap_or((440.0, 76.0));
+    // More or the command bar open: the window is as big as they need, the dock where it was
+    let (long, thick) = st.dock_room.lock().unwrap().map(|(l, t)| (l.max(size.0), t.max(size.1))).unwrap_or(size);
     let (x, y, w, h) = dock_box(&s, edge, long, thick);
     set_rect(&win, &s, x.round(), y.round(), w, h);
     if changed {
@@ -681,6 +712,16 @@ fn open_dock(app: &AppHandle, sit: &Situation, list: &[Screen]) -> Result<(), St
 // Everything where the situation now wants it: its widgets up and in place, the others closed, the dock
 pub fn sync(app: &AppHandle) {
     let (_, sit, list) = now(app);
+    // App: no desktop at all
+    if !immersive(app) {
+        for (lbl, win) in app.webview_windows() {
+            if lbl.starts_with("widget-") || lbl == DOCK || lbl.starts_with(panels::PANEL) {
+                let _ = win.destroy();
+            }
+        }
+        save(app);
+        return;
+    }
     for (lbl, win) in app.webview_windows() {
         if let Some(k) = lbl.strip_prefix("widget-") {
             if !sit.widgets.contains_key(k) {
@@ -700,9 +741,9 @@ pub fn sync(app: &AppHandle) {
     restack(app);
 }
 
-// Cortex stays (next to the clock) when you close its window: the desktop is there
-pub fn on_desktop(app: &AppHandle) -> bool {
-    app.get_webview_window(DOCK).is_some()
+// Immersive (the desktop) or App (only the window)
+pub fn immersive(app: &AppHandle) -> bool {
+    app.state::<Widgets>().saved.lock().unwrap().mode != "app"
 }
 
 // In front or behind: in edit mode all of them, above the grid; the dock also while it is pushed up.
@@ -711,6 +752,19 @@ pub fn restack(app: &AppHandle) {
     let st = app.state::<Widgets>();
     let edit = st.editing.load(Ordering::SeqCst);
     let up = st.dock_up.load(Ordering::SeqCst);
+    // a panel on the whole screen: the widgets step aside until it is small again (only when that changes)
+    let big = st.panels.lock().unwrap().any_big();
+    if st.aside.swap(big, Ordering::SeqCst) != big {
+        for (lbl, win) in app.webview_windows() {
+            if lbl.starts_with("widget-") {
+                if big {
+                    let _ = win.hide();
+                } else {
+                    show_quiet(app, &win);
+                }
+            }
+        }
+    }
     for (lbl, win) in app.webview_windows() {
         let widget = lbl.starts_with("widget-");
         if !widget && lbl != DOCK {
@@ -754,13 +808,23 @@ fn watch_dock(app: &AppHandle) {
             let m = (16.0 * s.scale) as i32;
             let inside = cx >= l - m && cx <= r + m && cy >= t - m && cy <= b + m;
             pushed = if at_edge { pushed + 1 } else { 0 };
+            // a panel of Cortex in front (or the dock itself, its menu open): it stays up, its icons lit
+            #[cfg(windows)]
+            let keep = {
+                let (fg, ours) = native::foreground();
+                ours && (st.panels.lock().unwrap().any_shown() || win.hwnd().map(|w| w.0 as isize == fg).unwrap_or(false))
+            };
+            #[cfg(not(windows))]
+            let keep = false;
             let up = st.dock_up.load(Ordering::SeqCst);
-            if !up && pushed >= 2 {
+            if !up && (pushed >= 2 || keep) {
                 st.dock_up.store(true, Ordering::SeqCst);
                 restack(&h);
-            } else if up && !at_edge && !inside {
+            } else if up && !at_edge && !inside && !keep {
                 st.dock_up.store(false, Ordering::SeqCst);
                 restack(&h);
+                // under your windows again: what it had open closes
+                let _ = h.emit_to(DOCK, "dock-down", ());
             }
         }
     });
@@ -782,6 +846,14 @@ pub fn start(app: &AppHandle) {
     std::thread::spawn(move || {
         *h.state::<Widgets>().list.lock().unwrap() = screens(&h);
         sync(&h);
+        // a panel's page is made ahead, out of sight: the first section from the dock opens at once
+        let w = h.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(5));
+            if immersive(&w) {
+                panels::warm(&w);
+            }
+        });
         let mut layout = format!("{:?}", h.state::<Widgets>().list.lock().unwrap());
         let mut tick = 0u32;
         loop {
@@ -909,6 +981,7 @@ pub struct Info {
     situations: Vec<Row>,
     autostart: bool,
     grid: f64,
+    mode: String,
 }
 
 fn info(app: &AppHandle) -> Info {
@@ -935,6 +1008,7 @@ fn info(app: &AppHandle) -> Info {
         situations,
         autostart: crate::autostart_on(app),
         grid: GAP,
+        mode: if immersive(app) { "immersive".into() } else { "app".into() },
     }
 }
 
@@ -996,6 +1070,10 @@ pub async fn widget_place(app: AppHandle, key: String, screen: Option<String>, x
     change(&app, move |sit, _| {
         sit.widgets.insert(k, put);
     });
+    // App mode: kept for when the desktop is back
+    if !immersive(&app) {
+        return Ok(info(&app));
+    }
     open(&app, &key, &spot, &list)?;
     restack(&app);
     let _ = app.emit("desk-changed", ());
@@ -1048,6 +1126,14 @@ static BEFORE_EDIT: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIs
 pub async fn desk_edit(app: AppHandle, on: Option<bool>) -> Result<Info, String> {
     let st = app.state::<Widgets>();
     let now_on = on.unwrap_or(!st.editing.load(Ordering::SeqCst));
+    if now_on && !immersive(&app) {
+        return Err("In App mode there is no desktop to edit: Settings → Desktop → Immersive.".into());
+    }
+    if now_on {
+        panels::all_small(&app);
+    }
+    // the panels step aside while you arrange the widgets, and come back after
+    panels::aside(&app, now_on);
     let was = st.editing.swap(now_on, Ordering::SeqCst);
     let grids: Vec<tauri::WebviewWindow> = app.webview_windows().into_iter().filter(|(l, _)| l.starts_with(OVERLAY)).map(|(_, w)| w).collect();
     if now_on && grids.is_empty() {
@@ -1151,6 +1237,135 @@ pub fn dock_fit(app: AppHandle, long: f64, thick: f64) {
     place_dock(&app, &sit, &list);
 }
 
+// More or the command bar opens out of the dock: its window as big as they need (page pixels: along the
+// edge, and away from it); none: back to the dock alone
+#[tauri::command]
+pub fn dock_room(app: AppHandle, long: Option<f64>, thick: Option<f64>) {
+    let room = match (long, thick) {
+        (Some(l), Some(t)) => Some((l.clamp(60.0, 1600.0).ceil(), t.clamp(40.0, 1000.0).ceil())),
+        _ => None,
+    };
+    let st = app.state::<Widgets>();
+    if *st.dock_room.lock().unwrap() == room {
+        return;
+    }
+    *st.dock_room.lock().unwrap() = room;
+    let (_, sit, list) = now(&app);
+    place_dock(&app, &sit, &list);
+}
+
+// Where the dock's icons are (the middle of each, in its page): a panel comes out of its own and goes back into it
+#[tauri::command]
+pub fn dock_icons(app: AppHandle, icons: BTreeMap<String, (f64, f64)>) {
+    let icons: BTreeMap<String, (f64, f64)> = icons.into_iter().filter(|(k, _)| valid(k).is_ok()).take(40).collect();
+    *app.state::<Widgets>().dock_icons.lock().unwrap() = icons;
+}
+
+// The middle of the dock, real pixels
+fn dock_middle(app: &AppHandle) -> Option<(i32, i32)> {
+    let win = app.get_webview_window(DOCK)?;
+    let (p, z) = (win.outer_position().ok()?, win.outer_size().ok()?);
+    Some((p.x + z.width as i32 / 2, p.y + z.height as i32 / 2))
+}
+
+// App or Immersive (Settings → Desktop).
+// App: the widgets glide back into the dock (their pages shrink as they go), then the dock goes, and the
+// window of Cortex is what is left; closing it quits. Immersive: the window steps aside, the dock comes back
+// and the widgets come out of it.
+#[tauri::command]
+pub async fn desk_mode(app: AppHandle, mode: String) -> Result<Info, String> {
+    let to_app = match mode.as_str() {
+        "app" => true,
+        "immersive" => false,
+        _ => return Err("no such mode".into()),
+    };
+    if to_app == !immersive(&app) {
+        return Ok(info(&app));
+    }
+    let main = app.get_webview_window("main");
+    // the window steps aside while the desktop moves, or it would hide it
+    if let Some(m) = &main {
+        let _ = m.hide();
+    }
+    if to_app {
+        if app.state::<Widgets>().editing.load(Ordering::SeqCst) {
+            desk_edit(app.clone(), Some(false)).await?;
+        }
+        panels::close_all(&app);
+        let a = app.clone();
+        let _ = tauri::async_runtime::spawn_blocking(move || fly_home(&a)).await;
+        {
+            let st = app.state::<Widgets>();
+            st.saved.lock().unwrap().mode = "app".into();
+            st.dirty.store(true, Ordering::SeqCst);
+        }
+        sync(&app);
+        show_main(&app);
+    } else {
+        {
+            let st = app.state::<Widgets>();
+            st.saved.lock().unwrap().mode = String::new();
+            st.dirty.store(true, Ordering::SeqCst);
+        }
+        let st = app.state::<Widgets>();
+        // the dock first: the widgets know where it is, and come out of it
+        let (_, sit, list) = now(&app);
+        open_dock(&app, &sit, &list)?;
+        st.arriving.store(true, Ordering::SeqCst);
+        sync(&app);
+        st.arriving.store(false, Ordering::SeqCst);
+        // once they are out: Today, as a panel (the window went)
+        let w = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(900));
+            front(&w);
+        });
+    }
+    let _ = app.emit("desk-changed", ());
+    Ok(info(&app))
+}
+
+// The widgets into the dock: each window glides to the dock's middle, one a moment after the other, faster as
+// it goes, while its page shrinks away (desk-leave); then the dock fades (dock-leave)
+fn fly_home(app: &AppHandle) {
+    let Some((tx, ty)) = dock_middle(app) else { return };
+    let mut wins = Vec::new();
+    for (lbl, win) in app.webview_windows() {
+        if !lbl.starts_with("widget-") || !win.is_visible().unwrap_or(false) {
+            continue;
+        }
+        let (Ok(p), Ok(z)) = (win.outer_position(), win.outer_size()) else { continue };
+        #[cfg(windows)]
+        if let Ok(h) = win.hwnd() {
+            native::set_top(h, true);
+        }
+        wins.push((win, (p.x, p.y), (z.width as i32, z.height as i32)));
+    }
+    let _ = app.emit("desk-leave", ());
+    // the farthest go first, so they all arrive about together
+    wins.sort_by_key(|(_, (x, y), (w, h))| -(((x + w / 2 - tx).pow(2) + (y + h / 2 - ty).pow(2)) as i64));
+    let start = std::time::Instant::now();
+    let (each, step) = (340.0, 40.0);
+    loop {
+        let ms = start.elapsed().as_secs_f64() * 1000.0;
+        for (i, (win, (x, y), (w, h))) in wins.iter().enumerate() {
+            let t = ((ms - i as f64 * step) / each).clamp(0.0, 1.0);
+            let e = t * t * t;
+            let to = (tx - w / 2, ty - h / 2);
+            let _ = win.set_position(PhysicalPosition::new(x + ((to.0 - x) as f64 * e).round() as i32, y + ((to.1 - y) as f64 * e).round() as i32));
+        }
+        if ms >= each + step * wins.len().saturating_sub(1) as f64 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(12));
+    }
+    for (win, _, _) in &wins {
+        let _ = win.hide();
+    }
+    let _ = app.emit_to(DOCK, "dock-leave", ());
+    std::thread::sleep(Duration::from_millis(260));
+}
+
 // A situation renamed, or forgotten (not the one now)
 #[tauri::command]
 pub fn desk_situation(app: AppHandle, key: String, name: Option<String>, forget: Option<bool>) -> Result<Info, String> {
@@ -1179,9 +1394,31 @@ pub fn desk_situation(app: AppHandle, key: String, name: Option<String>, forget:
 pub fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
+        // immersive: no big window; what only the window of Cortex does (Settings…) comes where a panel would
+        if immersive(app) && !w.is_visible().unwrap_or(false) {
+            if let Some((s, r)) = panels::single(app) {
+                let _ = w.unmaximize();
+                set_rect(&w, &s, r.l, r.t, r.w(), r.h());
+            }
+        }
         let _ = w.show();
         let _ = w.set_focus();
     }
+}
+
+// Cortex asked to come forward (the icon by the clock, opened again): App, its window; Immersive, Today
+// as a panel
+pub fn front(app: &AppHandle) {
+    if !immersive(app) {
+        show_main(app);
+        return;
+    }
+    let a = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if panels::panel_open(a.clone(), "today".into(), None, None).await.is_err() {
+            show_main(&a);
+        }
+    });
 }
 
 #[tauri::command]
@@ -1421,12 +1658,14 @@ mod tests {
         let mut s = screen("A", true, 1920, 1040, 1.0);
         s.bar = "bottom".into();
         let mut sit = Situation { dock: "bottom".into(), ..Default::default() };
-        assert_eq!(edge_of(&sit, &s), "left");
-        sit.dock = "top".into();
+        assert_eq!(edge_of(&sit, &s), "top");
+        sit.dock = "left".into(); // from before: the dock lies along the top or the bottom now
         assert_eq!(edge_of(&sit, &s), "top");
         s.bar = "left".into();
         sit.dock = String::new();
-        assert_eq!(edge_of(&sit, &s), "right");
+        assert_eq!(edge_of(&sit, &s), "bottom");
+        sit.dock = "top".into();
+        assert_eq!(edge_of(&sit, &s), "top");
     }
 
     #[test]

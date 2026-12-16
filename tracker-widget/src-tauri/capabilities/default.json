@@ -40,6 +40,9 @@
         },
         {
           "url": "https://*.icloud.com/*"
+        },
+        {
+          "url": "https://integrate.api.nvidia.com/*"
         }
       ]
     }

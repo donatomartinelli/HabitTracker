@@ -9,8 +9,14 @@
 // sizes are the ones of iOS, cells GAP apart (20 px): small, medium, large, extra large; in edit mode you
 // size it as you like. One of each kind: the gallery does not offer what is already on the desktop.
 //
-// The dock is the sections of Cortex and "Edit the desktop" (js/core/desk.js, src-tauri/src/widgets.rs):
-// a section opens the Cortex window on it. Edit mode: a veil over every screen; the widgets stand still
+// Two ways to have Cortex here (Settings → Desktop): App, only its window, as any program; Immersive, the
+// desktop: no big window, the widgets on your screens, and the sections come out of the dock as panels.
+//
+// The dock is the dock of Cortex itself (js/core/navigator.js renderBottomBar: Today, your sections, More,
+// the command bar, the pill) on the top or bottom edge of the primary screen. A section comes out of it as a
+// panel (src-tauri/src/panels.rs, mountPanel): two thirds of the screen, its tabs in a column along its
+// left edge, ⤢ for all the room, ✕ back into the dock; two side by side at most. More holds Edit the desktop.
+// Edit mode (js/core/desk.js, src-tauri/src/widgets.rs): a veil over every screen; the widgets stand still
 // with "−" to take them away, ⚙ for their options (size, compact or whole) and a corner to size them;
 // moved near another they line up with it, and guides show it; + opens the gallery; ✓ ends. Alt+Shift+E
 // does the same as the dock's button. The first time, the desktop comes ready: Today's four widgets and a
@@ -31,7 +37,8 @@
 // syncs it. When the main window starts again (a new version, a restored backup) the widgets ask it for the
 // state again; after an update they reload.
 //
-// The desktop stays when you close the main window: Cortex goes on next to the clock (src-tauri/src/lib.rs).
+// Immersive, the desktop stays when you close the main window: Cortex goes on next to the clock. App, closing
+// it quits (src-tauri/src/lib.rs).
 
 (function () {
     'use strict';
@@ -106,6 +113,10 @@
     }
     const invoke = (cmd, args) => T.core.invoke(cmd, args);
     const listen = (name, fn) => { try { T.event.listen(name, fn).catch(() => {}); } catch (e) { /* no events */ } };
+    // only what is sent to this window (event.listen hears what is sent to any of them)
+    const listenHere = (name, fn) => {
+        try { T.webviewWindow.getCurrentWebviewWindow().listen(name, fn).catch(() => {}); } catch (e) { listen(name, fn); }
+    };
     const esc = (s) => (typeof escapeHtml === 'function' ? escapeHtml(String(s ?? '')) : String(s ?? ''));
     const icon = (name, size) => (window.cxIcon ? cxIcon(name, size) : '');
     const say = (msg) => { if (typeof showToast === 'function') showToast(msg); };
@@ -117,7 +128,7 @@
     const ch = new BroadcastChannel('cortex-desktop');
     const post = (m) => { try { ch.postMessage(Object.assign({ from: ME }, m)); } catch (e) { console.warn('[widgets]', e); } };
 
-    let agreed = null;        // the state last received from another window: what we have in common (the merge base)
+    let agreed = null;        // the state last received from or sent to the other windows: what we have in common (the merge base)
     let lastSent = null;
     let applyingNow = false;
     let sendTimer = null;
@@ -129,7 +140,7 @@
     const LAYOUT = ['macroDefaultTrees', 'workspacePresets'];
     const offer = () => {
         const s = stateNow();
-        if (s && IS_WIDGET && agreed) LAYOUT.forEach(k => { if (k in agreed) s[k] = agreed[k]; });
+        if (s && IS_WIDGET && ME !== 'panel' && agreed) LAYOUT.forEach(k => { if (k in agreed) s[k] = agreed[k]; });
         return s;
     };
     const same = (a, b) => (window.CortexMerge ? CortexMerge.same(a, b) : JSON.stringify(a) === JSON.stringify(b));
@@ -148,6 +159,9 @@
         if (!now) return;
         if (!force && ((agreed && same(now, agreed)) || (lastSent && same(now, lastSent)))) return;
         lastSent = now;
+        // sent is agreed (what the others do not take comes back merged): a change and its opposite, one
+        // after the other (ticked and unticked, done and undone), both reach them
+        agreed = now;
         post({ t: 'state', data: now });
     }
 
@@ -163,7 +177,7 @@
             try { applied = applyFullCortexCloudPayload({ data: next }) !== false; } finally { applyingNow = false; }
         }
         agreed = stateNow();
-        if (IS_WIDGET && agreed) LAYOUT.forEach(k => { if (k in next) agreed[k] = next[k]; });
+        if (IS_WIDGET && ME !== 'panel' && agreed) LAYOUT.forEach(k => { if (k in next) agreed[k] = next[k]; });
         // the merge has something the sender did not: it gets it back
         if (mine && !same(next, data)) { lastSent = agreed; post({ t: 'state', data: agreed }); }
         if (applied && !IS_WIDGET && typeof markLocalChangeForCloud === 'function') markLocalChangeForCloud();   // saved, and to your other devices
@@ -199,17 +213,45 @@
         }));
     }
 
-    // The dock or a widget asked for the whole app: this window comes forward, on that page
+    // The dock, a widget or a panel asked for the whole app: this window comes forward, on that page
+    // (immersive: where a panel would be, src-tauri/src/widgets.rs show_main)
+    const MAIN_ACTS = {
+        modules: () => typeof openModulesPanel === 'function' && openModulesPanel(),
+        account: () => typeof openAccountPanel === 'function' && openAccountPanel(),
+        help: () => typeof openShortcutsHelp === 'function' && openShortcutsHelp()
+    };
+    // Immersive, the window hidden and called only for Settings: closing Settings hides it again
+    let onlyFor = false;
+    document.addEventListener('cx-settings-closed', () => {
+        if (!onlyFor) return;
+        onlyFor = false;
+        invoke('desk_info').then((i) => { if (i && i.mode !== 'app') thisWindow().close(); }).catch(() => {});
+    });
     function showHere(m) {
-        invoke('show_main_window').catch(() => {});
+        // was it hidden? asked before it shows
+        const asked = !IS_WIDGET && m.settings
+            ? Promise.all([thisWindow().isVisible(), invoke('desk_info')]).then(([shown, i]) => { onlyFor = !shown && Boolean(i) && i.mode !== 'app'; }).catch(() => {})
+            : Promise.resolve();
+        asked.then(() => invoke('show_main_window').catch(() => {}));
+        if (m.hud) { if (typeof toggleHudMode === 'function' && !isHudMode) toggleHudMode(true); return; }
         if (typeof isHudMode !== 'undefined' && isHudMode && typeof toggleHudMode === 'function') toggleHudMode(false);
         if (m.focus) { if (typeof openFullscreenFocusOverlay === 'function') openFullscreenFocusOverlay(); return; }
         if (m.timer) { if (typeof openTimerModal === 'function') openTimerModal(); return; }
         if (m.settings) { if (typeof openSettingsPage === 'function') openSettingsPage(m.settings); return; }
+        if (m.act && MAIN_ACTS[m.act]) { MAIN_ACTS[m.act](); return; }
         if (m.sec && typeof navigateToSection === 'function') navigateToSection(m.sec, m.tab || null);
     }
+    // A section comes out of the dock as a panel (immersive); what only the window of Cortex does goes to it
     function openInMain(m) {
-        invoke('show_main_window').catch(() => {});
+        if (m.sec && !m.settings && !m.focus && !m.timer && !m.hud) {
+            invoke('panel_open', { sec: m.sec, tab: m.tab || null, act: m.act || null }).catch(() => toMain(m));
+            return;
+        }
+        toMain(m);
+    }
+    function toMain(m) {
+        // Settings: the window shows itself, once it knows it was hidden (showHere)
+        if (!m.settings) invoke('show_main_window').catch(() => {});
         post(Object.assign({ t: 'show' }, m));
     }
 
@@ -235,12 +277,30 @@
         };
     }
 
-    // what needs the whole app opens in it
-    function sendAppToMain() {
-        window.navigateToSection = (sec, tab) => openInMain({ sec, tab });
-        window.openFullscreenFocusOverlay = () => openInMain({ focus: true });
-        window.openSettingsPage = (sec) => openInMain({ settings: sec || 'general' });
-        window.openSettingsModal = (sec) => openInMain({ settings: sec || 'general' });
+    // what needs the whole app opens in it: a section as a panel; Settings, the focus, the HUD in the window.
+    // A panel goes to its sections itself, and says which one it shows (the dock lights it).
+    function sendAppToMain(kind) {
+        if (kind === 'panel') {
+            const real = window.navigateToSection;
+            window.navigateToSection = (sec, tab) => {
+                real(sec, tab);
+                if (typeof navState !== 'undefined' && navState.section) invoke('panel_shows', { sec: navState.section }).catch(() => {});
+                if (window.CortexPanel) CortexPanel.titled();
+            };
+            window.toggleHudMode = () => toMain({ hud: true });
+        } else {
+            // only for you (a click, a key, the command bar): the page itself goes to sections when it syncs,
+            // and that opened panels nobody asked for
+            const yours = () => !navigator.userActivation || navigator.userActivation.isActive;
+            window.navigateToSection = (sec, tab) => { if (yours() && NAV_SECTIONS[sec]) openInMain({ sec, tab }); };
+            window.openQuickNoteModal = () => openInMain({ sec: 'notes', act: 'note' });
+            window.openModulesPanel = () => toMain({ act: 'modules' });
+            window.openAccountPanel = () => toMain({ act: 'account' });
+            window.openShortcutsHelp = () => toMain({ act: 'help' });
+        }
+        window.openFullscreenFocusOverlay = () => toMain({ focus: true });
+        window.openSettingsPage = (sec) => toMain({ settings: sec || 'general' });
+        window.openSettingsModal = (sec) => toMain({ settings: sec || 'general' });
     }
 
     function satellite(kind) {
@@ -250,7 +310,20 @@
         // always see-through: the desktop is behind it
         window.isTransparentOn = () => true;
         if (typeof applyPrefs === 'function') applyPrefs();
-        sendAppToMain();
+        sendAppToMain(kind);
+        if (kind !== 'dock' && kind !== 'panel') {
+            // App mode: it glides back into the dock, shrinking away (src-tauri/src/widgets.rs fly_home)
+            listen('desk-leave', () => { root.dataset.leave = ''; });
+            // back to Immersive: it comes out of the dock (the way to the dock, from its middle)
+            const a = window.__CORTEX_ARRIVE__;
+            if (Array.isArray(a) && !(window.CortexMotion && CortexMotion.reduced())) {
+                const cl = (v, m) => Math.round(Math.max(-m, Math.min(m, Number(v) || 0)));
+                root.style.setProperty('--ax', `${cl(a[0], innerWidth * 0.6)}px`);
+                root.style.setProperty('--ay', `${cl(a[1], innerHeight * 0.6)}px`);
+                root.dataset.arrive = '';
+                setTimeout(() => { delete root.dataset.arrive; }, 1400);
+            }
+        }
         listen('desk-edit', (e) => setEditing(Boolean(e.payload)));
         invoke('desk_info').then((i) => setEditing(Boolean(i && i.editing))).catch(() => {});
         window.addEventListener('pagehide', () => post({ t: 'bye' }));
@@ -449,50 +522,106 @@
         draw();
     }
 
-    // The dock on the desktop: the sections of Cortex, and the button of edit mode. In edit mode the dock
-    // itself is the bar (there is no other, so nothing covers it on any edge): + opens the gallery on this
-    // screen (js/core/desk.js), the screen button sends the dock and the primary role to the next screen,
-    // ✓ ends. Dragging it takes it to another edge or screen.
+    // ------------------------------------------------------------------
+    // The dock on the desktop: the dock of Cortex itself (js/core/navigator.js renderBottomBar), the same
+    // icons, names, pill, More and command bar. A section comes out as a panel; the sections out are lit, the
+    // pill on the one in front (event "panels"). More (with Edit the desktop) and the command bar open out of
+    // it: its window grows for them first (dock_room) and shrinks back once they are closed. In edit mode it is
+    // the bar: Add (the gallery, js/core/desk.js), the next screen, Done; dragged, it goes to the other edge
+    // or to another screen.
+    // ------------------------------------------------------------------
     function mountDock() {
         satellite('dock');
         window.renderQuadrantLayout = () => {};
-        const nav = document.createElement('nav');
-        nav.className = 'desk-dock';
-        nav.setAttribute('aria-label', 'Cortex');
-        document.body.appendChild(nav);
-        let edge = 'left', screens = [], primary = '';
-        const vertical = () => edge === 'left' || edge === 'right';
-        const sections = () => (typeof visibleSections === 'function' ? visibleSections() : Object.keys(NAV_SECTIONS || {}));
+        const root = document.documentElement;
+        const nav = document.getElementById('mobile-bottom-nav');
+        if (!nav) return;
+        let edge = 'bottom', screens = [], primary = '', lit = [];
         const nextScreen = () => {
             const S = screens.slice().sort((a, b) => a.x - b.x || a.y - b.y);
             return S.length > 1 ? S[(S.findIndex(s => s.id === primary) + 1) % S.length] : null;
         };
-        let built = '';
+
+        // the window grows for More or the command bar (page pixels: along the edge, away from it), then
+        // waits until it is that big
+        let room = null;
+        const grow = (what) => new Promise((done) => {
+            if (room === what) { done(); return; }
+            room = what;
+            const [long, thick] = what === 'cmd' ? [Math.min(740, screen.availWidth - 40), 620] : [440, 560];
+            invoke('dock_room', { long, thick }).catch(() => {});
+            let over = false;
+            const go = () => { if (over) return; over = true; window.removeEventListener('resize', go); requestAnimationFrame(() => done()); };
+            window.addEventListener('resize', go);
+            setTimeout(go, 300);
+        });
+        const toastUp = () => Boolean(document.querySelector('#terminal-toast.show'));
+        const settle = () => {
+            if (!room || isMoreOpen() || isAskBarExpanded) return;
+            if (toastUp()) { setTimeout(settle, 500); return; }
+            room = null;
+            invoke('dock_room', { long: null, thick: null }).catch(() => {});
+        };
+        const more0 = window.toggleMoreSheet, close0 = window.closeMoreSheet, open0 = window.openTerminal, shut0 = window.closeTerminal;
+        window.toggleMoreSheet = () => {
+            if (editing) return;
+            if (isMoreOpen()) { closeMoreSheet(); return; }
+            grow('more').then(more0);
+        };
+        window.closeMoreSheet = (f) => { const was = isMoreOpen(); close0(f); if (was) setTimeout(settle, 280); };
+        window.openTerminal = () => {
+            if (editing) return;
+            if (isAskBarExpanded) { open0(); return; }
+            if (isMoreOpen()) close0();
+            grow('cmd').then(open0);
+        };
+        window.closeTerminal = () => { shut0(); setTimeout(settle, 460); };
+
+        // what is lit: the panels out; the pill on the one in front (none: no pill)
+        const light = () => {
+            const front = (lit.find(x => x[1]) || lit[0] || [])[0] || '';
+            navState.mode = 'section';
+            navState.section = front || 'none';
+            renderBottomBar();
+            nav.querySelectorAll('.dock-item[data-sec]').forEach(b => b.classList.toggle('is-out', lit.some(x => x[0] === b.dataset.sec)));
+        };
+        let wasEditing = null;
         const draw = () => {
-            const keys = sections(), next = editing ? nextScreen() : null;
-            const now = `${keys.join()}|${editing}|${next ? next.id : ''}`;
-            if (now !== built) {
-                built = now;
-                nav.classList.toggle('is-editing', editing);
-                nav.innerHTML = editing ? `
-                    <button type="button" class="dd-item dd-word" data-add aria-label="Add a widget" title="Add a widget">${icon('add', 20)}<span>Add</span></button>
-                    ${next ? `<button type="button" class="dd-item dd-word" data-screen="${esc(next.id)}" title="The dock and the primary screen go to ${esc(next.name)}">${icon('computer', 20)}<span>${esc(next.name)}</span></button>` : ''}
-                    <span class="dd-line" aria-hidden="true"></span>
-                    <button type="button" class="dd-item dd-word is-done" data-edit aria-label="Done" title="Done (Esc)">${icon('check', 20)}<span>Done</span></button>`
-                    : `
-                    ${keys.map(k => `<button type="button" class="dd-item" data-sec="${k}" aria-label="${esc(NAV_SECTIONS[k].label)}" title="${esc(NAV_SECTIONS[k].label)}">${icon(k, 22)}</button>`).join('')}
-                    <span class="dd-line" aria-hidden="true"></span>
-                    <button type="button" class="dd-item" data-edit aria-label="Edit the desktop" title="Edit the desktop (Alt+Shift+E)">${icon('arrange', 22)}</button>`;
+            root.dataset.edge = edge;
+            if (editing) {
+                const next = nextScreen();
+                const now = `edit|${next ? next.id : ''}`;
+                if (wasEditing !== now) {
+                    wasEditing = now;
+                    nav.innerHTML = `
+                        <button type="button" class="dock-item dd-word" data-add aria-label="Add a widget" title="Add a widget">${icon('add', 20)}<span>Add</span></button>
+                        ${next ? `<button type="button" class="dock-item dd-word" data-screen="${esc(next.id)}" title="The dock and the primary screen go to ${esc(next.name)}">${icon('computer', 20)}<span>${esc(next.name)}</span></button>` : ''}
+                        <span class="dd-line" aria-hidden="true"></span>
+                        <button type="button" class="dock-item dd-word is-done" data-edit aria-label="Done" title="Done (Esc)">${icon('check', 20)}<span>Done</span></button>`;
+                    dockBuilt = '';
+                }
+            } else {
+                if (wasEditing) { wasEditing = null; dockBuilt = ''; }
+                light();
             }
-            document.documentElement.dataset.edge = edge;
             requestAnimationFrame(fit);
         };
-        // the window as big as the dock, and a margin all round
+        // the window as big as the dock, and a margin all round; where its icons are (panels come out of them)
         const fit = () => {
             const r = nav.getBoundingClientRect();
             if (!r.width) return;
-            invoke('dock_fit', { long: (vertical() ? r.height : r.width) + 16, thick: (vertical() ? r.width : r.height) + 16 }).catch(() => {});
+            invoke('dock_fit', { long: r.width + 16, thick: r.height + 16 }).catch(() => {});
+            if (editing) return;
+            const icons = {};
+            nav.querySelectorAll('.dock-item[data-sec], .dock-item[data-more]').forEach(b => {
+                const x = b.getBoundingClientRect();
+                icons[b.dataset.sec || 'more'] = [Math.round(x.left + x.width / 2 - r.left), Math.round(x.top + x.height / 2 - r.top)];
+            });
+            // in the page of the dock when it is alone in its window (a margin of 8 all round)
+            Object.keys(icons).forEach(k => { icons[k] = [icons[k][0] + 8, icons[k][1] + 8]; });
+            invoke('dock_icons', { icons }).catch(() => {});
         };
+        if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(fit)).observe(nav);
         const look = () => invoke('desk_info').then((i) => {
             if (!i) return;
             screens = i.screens || [];
@@ -504,13 +633,12 @@
         nav.addEventListener('click', (e) => {
             const b = e.target.closest('button');
             if (!b || dragged) { dragged = false; return; }
-            if (b.hasAttribute('data-edit')) { invoke('desk_edit', { on: !editing }).catch(() => {}); return; }
+            if (!editing) return;
+            if (b.hasAttribute('data-edit')) { invoke('desk_edit', { on: false }).catch(() => {}); return; }
             if (b.hasAttribute('data-add')) { post({ t: 'desk-gallery' }); return; }
-            if (b.dataset.screen) { invoke('desk_primary', { screen: b.dataset.screen }).then(look).catch(() => {}); return; }
-            if (editing || !b.dataset.sec) return;
-            openInMain({ sec: b.dataset.sec });
-        });
-        // in edit mode the dock moves: to another edge, or another screen (that one becomes the primary one).
+            if (b.dataset.screen) invoke('desk_primary', { screen: b.dataset.screen }).then(look).catch(() => {});
+        }, true);
+        // in edit mode the dock moves: to the other edge, or another screen (that one becomes the primary one).
         // A press that moves is a drag; one that stays is a click on the button under it.
         let press = null;
         nav.addEventListener('pointerdown', (e) => {
@@ -528,12 +656,105 @@
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && editing) { e.preventDefault(); post({ t: 'desk-esc' }); }
         });
-        listen('dock-edge', (e) => { edge = String(e.payload || 'left'); draw(); });
+        listen('dock-edge', (e) => { edge = String(e.payload || 'bottom'); draw(); });
         listen('desk-changed', look);
-        onEditing = (on) => { draw(); if (on) look(); };
+        listenHere('panels', (e) => { lit = Array.isArray(e.payload) ? e.payload : []; if (!editing) draw(); });
+        // under your windows again: what it had open closes
+        listenHere('dock-down', () => { if (isMoreOpen()) closeMoreSheet(); if (isAskBarExpanded) closeTerminal(); });
+        // App mode: the widgets went into it, and it goes too
+        listenHere('dock-leave', () => { root.dataset.leave = ''; });
+        onEditing = (on) => { if (on) { if (isMoreOpen()) close0(); if (isAskBarExpanded) shut0(); } draw(); if (on) look(); };
         redraw = draw;
         look();
         draw();
+    }
+
+    // ------------------------------------------------------------------
+    // A panel (immersive mode, src-tauri/src/panels.rs): a section of Cortex out of the dock, with all it has
+    // (its tabs in a column along the left edge, its pages, its keys). It comes out of its icon and goes back
+    // into it. ⤢ all the room (again: back to its place), ✕ back into the dock; nothing else closes it.
+    // ------------------------------------------------------------------
+    function mountPanel() {
+        const root = document.documentElement;
+        root.dataset.away = '';
+        satellite('panel');
+        // the column: ✕ and ⤢, the section's name, its tabs (the header's own, moved here)
+        const side = document.createElement('aside');
+        side.className = 'pn-side';
+        side.innerHTML = `
+            <div class="pn-ctl">
+                <button type="button" class="pn-btn" data-pn-close aria-label="Close" title="Close: back into the dock">${icon('close', 16)}</button>
+                <button type="button" class="pn-btn" data-pn-big aria-label="All the screen" title="All the screen">${icon('full', 16)}</button>
+            </div>
+            <div class="pn-title" data-pn-title></div>`;
+        const tabs = document.getElementById('section-tabs');
+        if (tabs) side.appendChild(tabs);
+        document.body.appendChild(side);
+        const frame = document.createElement('div');
+        frame.className = 'pn-frame';
+        frame.setAttribute('aria-hidden', 'true');
+        document.body.prepend(frame);
+
+        let away = true, big = false, moving = null;
+        const reduced = () => Boolean(window.CortexMotion && CortexMotion.reduced());
+        const titled = () => {
+            const sec = typeof navState !== 'undefined' && NAV_SECTIONS[navState.section];
+            side.querySelector('[data-pn-title]').textContent = sec ? sec.label : '';
+            document.title = sec ? `Cortex · ${sec.label}` : 'Cortex';
+        };
+        window.CortexPanel = { titled };
+        // out of its icon (x, y in this page), growing; back into it, shrinking
+        const play = (frames, ms, ease, at) => {
+            if (moving) moving.cancel();
+            const b = document.body;
+            b.style.transformOrigin = at ? `${at[0]}px ${at[1]}px` : '50% 100%';
+            if (reduced()) { moving = null; return Promise.resolve(); }
+            moving = b.animate(frames, { duration: ms, easing: ease, fill: 'both' });
+            return moving.finished.catch(() => {});
+        };
+        const enter = (from) => {
+            away = false;
+            delete root.dataset.away;
+            play([{ transform: 'scale(0.06)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.999 }, { transform: 'none', opacity: 1 }], 420, 'cubic-bezier(0.2, 0.9, 0.25, 1)', from)
+                .then(() => { if (!away && moving) { moving.cancel(); moving = null; } });
+        };
+        const leave = (to) => {
+            away = true;
+            return play([{ transform: 'none', opacity: 1 }, { transform: 'scale(0.06)', opacity: 0 }], 280, 'cubic-bezier(0.55, 0, 0.85, 0.35)', to)
+                .then(() => { if (away) root.dataset.away = ''; });
+        };
+        const ACTS = {
+            note: () => typeof openQuickNoteModal === 'function' && openQuickNoteModal()
+        };
+        const go = (g) => {
+            if (!g || !g.sec) return;
+            if (typeof isMoreOpen === 'function' && isMoreOpen()) closeMoreSheet();
+            navigateToSection(g.sec, g.tab || null);
+            titled();
+            if (away) enter(Array.isArray(g.from) ? g.from : null);
+            if (g.act && ACTS[g.act]) setTimeout(ACTS[g.act], away ? 0 : 200);
+        };
+        const close = async () => {
+            if (away) return;
+            const to = await invoke('panel_point').catch(() => null);
+            await leave(Array.isArray(to) ? to : null);
+            invoke('panel_close').catch(() => {});
+        };
+        const setBig = (on) => {
+            big = Boolean(on);
+            const b = side.querySelector('[data-pn-big]');
+            b.innerHTML = icon(big ? 'small' : 'full', 16);
+            b.setAttribute('aria-label', big ? 'Back to its place' : 'All the screen');
+            b.title = b.getAttribute('aria-label');
+            root.toggleAttribute('data-big', big);
+        };
+        side.querySelector('[data-pn-close]').addEventListener('click', close);
+        side.querySelector('[data-pn-big]').addEventListener('click', () => invoke('panel_big', { on: !big }).catch(() => {}));
+        listenHere('panel-go', (e) => go(e.payload));
+        listenHere('panel-leave', () => { leave(null); });
+        listenHere('panel-close-asked', close);
+        listenHere('panel-big', (e) => setBig(e.payload));
+        invoke('panel_ready').then(go).catch(() => {});
     }
 
     // ------------------------------------------------------------------
@@ -549,7 +770,8 @@
         if (shown) shown.rerender();
         return info;
     }
-    const edit = () => invoke('desk_edit', { on: null }).catch(() => {});
+    // App mode has no desktop to edit: it says where to change that
+    const edit = () => invoke('desk_edit', { on: null }).catch((e) => { if (e) say(String(e)); });
     async function setAutostart(on) {
         const now = await invoke('autostart_set', { on });
         if (info) info.autostart = now;
@@ -562,13 +784,14 @@
     // cannot put them where they go: it waits for the next one.
     const READY = 'cortex_desk_ready';
     async function seed(i) {
-        if (!i || !window.cortexStore || cortexStore.getItem(READY) === '1') return;
+        if (!i || i.mode === 'app' || !window.cortexStore || cortexStore.getItem(READY) === '1') return;
         if (Object.keys(i.widgets || {}).length) { cortexStore.setItem(READY, '1'); return; }
         const s = (i.screens || []).find(x => x.id === i.primary) || (i.screens || [])[0];
         if (!s) return;
         const sw = s.w / s.scale;
-        // the windows (page pixels): a column 10 px in from each edge, so the cells are 20 px in; past the dock's pill on its side
-        const left = i.dock === 'left' ? 74 : 10, right = sw - SIZES.l[0] - (i.dock === 'right' ? 74 : 10);
+        // the windows (page pixels): a column 10 px in from each edge, so the cells are 20 px in (the dock is
+        // in the middle of the top or the bottom)
+        const left = 10, right = sw - SIZES.l[0] - 10;
         const plan = [
             ['tasks', right, 10, 'l', true], ['notes_write', right, 350, 'l', false],
             ['timer', left, 10, 'm', true], ['facts', left, 180, 'm', true], ['events', left, 350, 'l', true]
@@ -585,7 +808,7 @@
         } catch (e) { console.warn('[widgets] the ready desktop waits for a newer Cortex', e); }
     }
 
-    const EDGE_NAMES = { left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom' };
+    const EDGE_NAMES = { top: 'Top', bottom: 'Bottom' };
 
     // Settings → Desktop (js/core/settings-page.js calls these two)
     function settingsHtml() {
@@ -603,14 +826,22 @@
         const look = typeof getPref === 'function' ? getPref('deskLook') : { follow: true };
         const clear = Math.round((look.glassClear ?? 0.5) * 100);
         const count = Object.keys(info.widgets || {}).length;
+        const app = info.mode === 'app';
+        const mode = group('', row('Cortex is', app
+            ? 'App: only its window, as any program. Closing it quits Cortex.'
+            : 'Immersive: the desktop. Widgets on your screens, the dock of Cortex on the primary one; the sections come out of it as panels.',
+        seg('mode', [{ value: 'immersive', label: 'Immersive' }, { value: 'app', label: 'App' }], info.mode || 'immersive')),
+        app ? 'Immersive again: the dock comes back and your widgets come out of it.' : 'App: the widgets go back into the dock, and the dock goes.');
+        if (app) return `${mode}${group('', row('Start with Windows', 'When you sign in Cortex opens hidden, its icon next to the clock.', sw('cx-autostart', info.autostart)))}`;
         return `
+            ${mode}
             ${group('', `
                 ${row('Edit the desktop', `Add widgets, move and size them (they line up 20 px apart), their options from ⚙, the primary screen and the dock’s edge. <kbd class="cx-kbd">Alt Shift E</kbd>`, `<button type="button" class="cx-btn is-primary" data-wg-edit>${info.editing ? 'Done' : 'Edit'}</button>`)}
                 ${row('Start with Windows', 'When you sign in Cortex opens hidden: the dock, your widgets and the icon next to the clock are there.', sw('cx-autostart', info.autostart))}
             `)}
             ${group(`Now: ${esc(info.name)}`, `
                 ${S.length > 1 ? row('Primary screen', 'The dock is on it.', seg('primary', S.map(s => ({ value: s.id, label: s.name })), primary && primary.id)) : ''}
-                ${row('Dock', 'The edge it sits on. Not the taskbar’s.', seg('dock', ['left', 'right', 'top', 'bottom'].map(e => ({ value: e, label: EDGE_NAMES[e], off: primary && primary.bar === e, title: primary && primary.bar === e ? 'The taskbar is there' : '' })), info.dock))}
+                ${row('Dock', 'The edge it lies along. Not the taskbar’s.', seg('dock', ['bottom', 'top'].map(e => ({ value: e, label: EDGE_NAMES[e], off: primary && primary.bar === e, title: primary && primary.bar === e ? 'The taskbar is there' : '' })), info.dock))}
                 ${row('Widgets', count ? `${count} on ${S.length > 1 ? 'these screens' : 'this screen'}` : 'None yet: + in edit mode.', '')}
             `, 'The screens connected now are a situation: Cortex remembers its widgets, its primary screen and its dock, and puts them back when you connect the same screens. A new situation starts with what the primary screen had.')}
             ${group('Situations', (info.situations || []).map(x => `
@@ -650,7 +881,8 @@
         main.querySelector('#cx-autostart')?.addEventListener('change', (e) => { setAutostart(e.target.checked).then(rerender, fail); });
         main.querySelectorAll('[data-wg-seg] button').forEach(b => b.addEventListener('click', () => {
             const name = b.closest('[data-wg-seg]').dataset.wgSeg, v = b.dataset.value;
-            if (name === 'primary') invoke('desk_primary', { screen: v }).then(took, fail);
+            if (name === 'mode') { b.closest('[data-wg-seg]').querySelectorAll('button').forEach(x => { x.disabled = true; }); invoke('desk_mode', { mode: v }).then(took, fail); }
+            else if (name === 'primary') invoke('desk_primary', { screen: v }).then(took, fail);
             else if (name === 'dock') invoke('desk_dock', { edge: v }).then(took, fail);
             else { setLook({ [name]: v }); rerender(); }
         }));
@@ -688,6 +920,7 @@
 
     window.addEventListener('DOMContentLoaded', () => {
         if (ME === 'dock') { setTimeout(mountDock, 0); return; }
+        if (ME === 'panel') { setTimeout(mountPanel, 0); return; }
         if (IS_WIDGET) { setTimeout(mountWidget, 0); return; }
         // the main window is up (again): the widgets ask for the state
         post({ t: 'main-up' });

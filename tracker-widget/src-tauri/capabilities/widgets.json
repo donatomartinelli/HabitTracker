@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "widgets",
-  "description": "The desktop (src/widgets.rs, js/core/widgets.js, js/core/desk.js): widgets, the dock and the grid of edit mode, moved and sized by hand, see-through",
+  "description": "The desktop (src/widgets.rs, src/panels.rs, js/core/widgets.js, js/core/desk.js): widgets, the dock, the panels and the grid of edit mode, moved and sized by hand, see-through; a panel of AI reaches NVIDIA (js/ai/assistant.js)",
   "windows": [
     "widget-*",
     "desk-*"
@@ -13,6 +13,14 @@
     "core:window:allow-set-effects",
     "core:window:allow-set-theme",
     "core:window:allow-set-focus",
-    "core:event:default"
+    "core:event:default",
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "https://integrate.api.nvidia.com/*"
+        }
+      ]
+    }
   ]
 }

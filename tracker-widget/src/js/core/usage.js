@@ -23,6 +23,7 @@
     const QUIET_AFTER = 21;      // days without opening a section before it folds away...
     const QUIET_ACTIVE = 10;     // ...and at least this many days of Cortex in them (holidays don't count)
     const NOW_DAYS = 3;          // days a module was opened in this part of the day before it is "usual"
+    const BORN = { ai: '2026-12-16' };   // sections newer than the counting: none of them folds before it is three weeks old
     const SLOT_DAYS = 5;         // days of use before the phone's bar moves
     const SLOT_EDGE = 1.3;       // how much more a section must be used to take another one's place
     const MIN_VISIT = 5;         // seconds: less than this is passing through
@@ -101,12 +102,13 @@
         });
         return Object.keys(sum).filter(k => seen[k] >= NOW_DAYS).sort((a, b) => sum[b] - sum[a] || (a < b ? -1 : 1)).slice(0, max);
     }
-    // Sections to fold away. sections: { key: [its modules] }
+    // Sections to fold away. sections: { key: [its modules] }. A new section gets three weeks first.
     function quiet(data, today, sections) {
         if (!data.since || daysBetween(data.since, today) < QUIET_AFTER) return [];
         const days = activeDays(data, today, QUIET_AFTER);
         if (days.length < QUIET_ACTIVE) return [];
         return Object.keys(sections).filter(sec => sec !== 'today' && !data.keep.includes(sec)
+            && !(BORN[sec] && daysBetween(BORN[sec], today) < QUIET_AFTER)
             && !days.some(d => sections[sec].some(k => data.days[d][k] && data.days[d][k].o > 0)));
     }
     // The phone's two places: who is there stays, unless someone else is used clearly more

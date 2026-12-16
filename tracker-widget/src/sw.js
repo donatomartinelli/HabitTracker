@@ -11,7 +11,7 @@
 //
 // IMPORTANT: when you add a JS/CSS file to the app, add it here too and raise CACHE_NAME.
 
-const CACHE_NAME = 'cortex-os-cache-v53';
+const CACHE_NAME = 'cortex-os-cache-v54';
 
 const CORE_ASSETS = [
     './',
@@ -118,6 +118,8 @@ const CORE_ASSETS = [
     './js/ai/gemini-agent.js',
     './js/ai/terminal-ui.js',
     './js/ai/palette.js',
+    './js/ai/assistant.js',
+    './css/ai.css',
     // Formulas in the notes
     'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css',
     'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js',

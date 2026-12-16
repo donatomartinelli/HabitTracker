@@ -45,7 +45,7 @@ const days = (from, n, step = 1) => Array.from({ length: n }, (_, i) => {
 });
 
 test('the sections are the ones of the app', () => {
-    assert.deepEqual(Object.keys(SECTIONS), ['today', 'plan', 'notes', 'study', 'money', 'gym', 'food']);
+    assert.deepEqual(Object.keys(SECTIONS), ['today', 'plan', 'notes', 'study', 'money', 'gym', 'food', 'ai']);
     assert.ok(SECTIONS.study.includes('uni') && SECTIONS.plan.length === 3);
 });
 
@@ -96,6 +96,10 @@ test('less used: three weeks without opening a section, never Today, never after
     assert.deepEqual(plain(L.quiet(d, '2026-12-11', SECTIONS)), [], 'one you asked to keep');
     // counting for two weeks only: too early to say
     assert.deepEqual(plain(L.quiet(history(busy, '2026-11-28'), '2026-12-11', SECTIONS)), []);
+    // a new section (AI, December 2026) is not folded before it is three weeks old, then it can be
+    const later = history(days('2026-12-10', 31).flatMap(x => [['today', `${x}T09:00`], ['plan', `${x}T09:05`], ['uni', `${x}T15:00`], ['gym', `${x}T18:00`], ['diet', `${x}T13:00`], ['notes', `${x}T10:00`], ['money', `${x}T20:00`]]), '2026-12-10');
+    assert.deepEqual(plain(L.quiet(later, '2027-01-05', SECTIONS)), [], 'AI is twenty days old');
+    assert.deepEqual(plain(L.quiet(later, '2027-01-08', SECTIONS)), ['ai'], 'three weeks and never opened');
     // two months away, one day back
     const away = history([['plan', '2026-10-10T09:00'], ['plan', '2026-12-11T09:00']], '2026-10-01');
     assert.deepEqual(plain(L.quiet(away, '2026-12-11', SECTIONS)), []);

@@ -28,7 +28,7 @@
             intro: 'Cortex keeps your day, study, money and health in one place, on all your devices. Anything can be done three ways: click it, type it, or say it.',
             groups: [
                 G('How it is organised', [
-                    R('Sections', 'Today, Plan, Notes, Study, Money, Gym, Food: the icons of the dock at the bottom. The one you are in says its name. More has the rest: what you usually open at this time, your saved views, Settings and Help. {Alt+1}, {Alt+2}… jump to a section.'),
+                    R('Sections', 'Today, Plan, Notes, Study, Money, Gym, Food, AI: the icons of the dock at the bottom. The one you are in says its name. More has the rest: what you usually open at this time, your saved views, Settings and Help. {Alt+1}, {Alt+2}… jump to a section.'),
                     R('Tabs', 'One row for each section (Plan → Day, Week, Calendar). When a tab has more than one view, the menu next to the row holds them.'),
                     R('Arrange', 'On the computer, every page is made of pieces you can move. {E} or the button left of Sync: take a piece anywhere and move it, the others make room. The dock turns into Add, Undo, Reset and Done; drop a piece on it to take it off the page. {Esc} ends. The phone and the tablet in the dock open theirs.'),
                     R('Tiles', 'A free board: any views side by side, saved with a name and opened from More. {Alt+0} opens it, {V} picks the views.'),
@@ -423,6 +423,19 @@
             ]
         },
         {
+            id: 'ai', title: 'AI',
+            intro: 'Chats with an AI that knows your Cortex: your days, study, notes, money, gym and food. Ask it, or tell it what to change: it shows the change first, and does it only with your OK.',
+            groups: [
+                G('Chats', [
+                    R('A chat', 'Write and {Enter} (or {Shift+Enter} for a new line). It answers from your data, in your language, as long as needed; what is not in Cortex it says it does not know. The name at the top is the chat: its menu has the others, to go back to or delete. + starts a new one.'),
+                    R('Changes', 'Add a to-do, an event, an expense, a note, tick a task, log weight or reading… it writes the commands of Cortex that do it under its answer (the same as the command bar, see Commands). Do it runs them, Not now leaves everything as it was; done, Undo takes them back.'),
+                    R('Who answers', 'NVIDIA, with a free key from build.nvidia.com (only in the Windows app), and Gemini, with your key: Settings → AI. When one is busy (“too many requests”) or has no key, the other answers; the name under the answer says which.'),
+                    R('Voice', 'The microphone: speak, press it again, and Gemini writes down what you said and sends it. The speaker reads the answers aloud with a voice of Windows, offline (also in Settings → AI).'),
+                    R('Your notes', 'It reads the notes closest to what you ask; summaries and actions of a note stay in the note (Gemini).')
+                ])
+            ]
+        },
+        {
             id: 'apple', title: 'iPhone and Apple',
             intro: 'Cortex stays the source; the iPhone, the Watch and the Mac show it and talk back.',
             groups: [
@@ -466,12 +479,14 @@
                 G('Desktop app', [
                     R('HUD', '{H}: the window shrinks into a small one on top of the others (again: back to the whole app), with search and the cards you choose (Timer / up next, Timeline, Study windows, Tasks, Meals, Routines, Next exam: Settings → HUD); Compact keeps only the timer and search.'),
                     R('Ghost HUD', '{Alt+Shift+G}: only the timer, see-through, clicks go through it.'),
+                    R('App or Immersive', 'Settings → Desktop. App: only the window of Cortex, as any program; closing it quits. Immersive: no big window, the desktop is Cortex: widgets on your screens, its dock on the primary one, and the sections come out of the dock as panels. To App the widgets go back into the dock; to Immersive they come out of it.'),
+                    R('Panels', 'Immersive: a section of the dock comes out of its icon as a panel, two thirds of the screen, of the same glass as the widgets, with its tabs in a column on its left and all its keys. ⤢ gives it the whole screen (the widgets step aside), again: back. ✕ sends it back into the dock; nothing else closes it. Two side by side at most: a third sends the oldest back. The icons of the panels out stay lit in the dock. Settings and the focus open in the window of Cortex, placed like a panel.'),
                     R('Widgets', 'A view of Cortex on your desktop, under your windows: a cell like its module, with no name, that you use as in the app. Today is four of them: Now (the timer, or what comes next), Today’s tasks, Exam and today, Coming up. Some views can be a card: the one Today has for them (the day plan as the next hours). A card fills its cell and only its list scrolls. Sizes as on iOS: small, medium, large, extra large; one of each kind. The first time the desktop comes ready, with Today and a sheet for notes.'),
                     R('Notes widget', 'A blank sheet: {Enter} saves, {Shift+Enter} goes to a new line. The folder is at its top right: pick one and it stays. The pin beside a folder fixes it (every note goes there, only its name shows); the pin at the top takes it off.'),
-                    R('The dock', 'The sections of Cortex and Edit the desktop, on the primary screen, against the edge you choose (not the taskbar’s). It sits under your windows; push the pointer against its edge and it comes up in front of them. A section opens Cortex on it. The keys of Cortex (N, T, H…) are not there nor in the widgets: in a widget keys only write.'),
-                    R('Edit the desktop', '{Alt+Shift+E}, the last button of the dock, or Settings → Desktop: a veil comes up on every screen and the dock becomes the bar. Widgets stand still: drag one to move it, its corner to size it, “−” takes it away, ⚙ for its size and card or whole. Near another one (or the edge, or the dock) a widget lines up with it or keeps 20 px from it: a dashed line and “20” show it. Let go on top of another, it goes back. Add opens the gallery, with what is not on the desktop yet: a view, its size, card or whole, Add. Drag the dock, or press “Dock here” on an edge, to move it; on another screen that screen becomes the primary one (with two screens the dock also has a button for it). Done or {Esc}: done.'),
+                    R('The dock', 'The dock of Cortex itself (its sections, More, the command bar), on the primary screen, along the top or the bottom (not the taskbar’s edge). It sits under your windows; push the pointer against its edge and it comes up in front of them, and it stays up while a panel is in front. A section comes out as a panel. More holds Edit the desktop. The keys of Cortex (N, T, H…) are not in the dock nor in the widgets (in a widget keys only write); in a panel they are.'),
+                    R('Edit the desktop', '{Alt+Shift+E}, More in the dock, or Settings → Desktop: a veil comes up on every screen and the dock becomes the bar. Widgets stand still: drag one to move it, its corner to size it, “−” takes it away, ⚙ for its size and card or whole. Near another one (or the edge, or the dock) a widget lines up with it or keeps 20 px from it: a dashed line and “20” show it. Let go on top of another, it goes back. Add opens the gallery, with what is not on the desktop yet: a view, its size, card or whole, Add. Drag the dock, or press “Dock here” on the other edge, to move it; on another screen that screen becomes the primary one (with two screens the dock also has a button for it). Done or {Esc}: done.'),
                     R('Situations', 'The screens connected now are a situation (at home with two screens, out with the laptop alone): each keeps its widgets, primary screen and dock, and comes back when you connect the same screens. A new one starts with what the primary screen had. Rename or forget them in Settings → Desktop.'),
-                    R('Start with Windows', 'Settings → Desktop: Cortex opens hidden when you sign in, with the dock, your widgets and its icon next to the clock. Closing the Cortex window keeps it there (click the icon: open; right click: edit the desktop, quit).'),
+                    R('Start with Windows', 'Settings → Desktop: Cortex opens hidden when you sign in, with its icon next to the clock (Immersive: the dock and your widgets too). Immersive, closing the window keeps Cortex there (click the icon: Today as a panel; right click: edit the desktop, quit).'),
                     R('Glass', '{T} or its button in the header: the desktop shows through the window; tint and blur in Settings → Appearance.'),
                     R('Notifications', 'Windows notifications for the reminders, without sound.'),
                     R('Updates', 'The app follows the site by itself: what is new is downloaded in the background and opens with Reload, or the next time you open Cortex. Your data is not touched. Settings → About says which version you have.')
@@ -488,14 +503,15 @@
                     R('Appearance', 'Of this device: what the dock holds; theme (Terminal or Glass); cards and menus of liquid glass, frosted or solid, how clear, and their corners; course colours; font; width; density; the strip of the day; glass window, blur and tint (desktop).'),
                     R('Focus & study', 'How study windows plan, what Cortex learned (Forget), places and timetables, tasks and routines, reminders and notifications.'),
                     R('HUD', 'Compact, the shortcuts from any app (desktop), the HUD’s cards and their order.'),
-                    R('Desktop', 'Windows app: edit the desktop, start with Windows, the primary screen and the dock’s edge, the situations and their names, and how the widgets look (like Cortex, or their own glass, clearness and corners).'),
+                    R('Desktop', 'Windows app: App or Immersive, edit the desktop, start with Windows, the primary screen and the dock’s edge (top or bottom), the situations and their names, and how the widgets look (like Cortex, or their own glass, clearness and corners).'),
                     R('Background', 'What moves behind the app on this device, around the cards or through them: a vector field, with its particles, colours and how the cursor stirs it, or a lattice, a real function on the integers drawn as a moving 3D surface. In a full screen focus session it is always there, slower. Changing one turns it slowly into the next; Change every… walks through them. What the cards let through is in Appearance.'),
                     R('Modules', 'What you use: how often you open each module, and whether Cortex adapts to it. Switch modules on or off; Today is always on.'),
                     R('Account & sync', 'Sign in, sync now, saved conflicts, calendars (Apple, Google, Outlook), sync through a GitHub Gist.'),
                     R('iPhone', 'Alarm, Reminders and Notes through Apple Shortcuts: switch, link, test and guide.'),
                     R('Claude', 'Cortex in the Claude app: the link, what Claude can see and change, what it changed.'),
                     R('Data', 'Export everything, restore from a backup, export notes as Markdown, storage on this device.'),
-                    R('Commands', 'Your own commands: one word that runs several. The Gemini key, for sentences the bar does not understand and for the summary of a note.'),
+                    R('AI', 'Who answers in AI: the NVIDIA key (free, build.nvidia.com) and the Gemini key (also for the notes, the voice and the sentences the command bar does not understand); reading the answers aloud.'),
+                    R('Commands', 'Your own commands: one word that runs several.'),
                     R('About', 'The version you have and its updates (desktop app), send feedback, privacy.')
                 ])
             ]

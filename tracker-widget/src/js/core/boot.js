@@ -127,6 +127,7 @@
         'js/ai/gemini-agent.js',
         'js/ai/terminal-ui.js',
         'js/ai/palette.js',
+        'js/ai/assistant.js',
         'js/core/mobile-touch.js',
         'js/core/usage.js',
         'js/core/navigator.js',

@@ -17,9 +17,10 @@ const NAV_SECTIONS = {
     study:  { label: 'Study',  tabs: [{ key: 'uni', label: 'University' }, { key: 'reading', label: 'Reading' }] },
     money:  { label: 'Money',  tabs: [{ key: 'money', label: 'Money' }] },
     gym:    { label: 'Gym',    tabs: [{ key: 'gym', label: 'Gym' }] },
-    food:   { label: 'Food',   tabs: [{ key: 'diet', label: 'Food' }] }
+    food:   { label: 'Food',   tabs: [{ key: 'diet', label: 'Food' }] },
+    ai:     { label: 'AI',     tabs: [{ key: 'ai', label: 'Chats' }] }
 };
-const NAV_ORDER = ['today', 'plan', 'notes', 'study', 'money', 'gym', 'food'];
+const NAV_ORDER = ['today', 'plan', 'notes', 'study', 'money', 'gym', 'food', 'ai'];
 // Gym and food were one section, Health, until December 2026: what pointed at it points at the one you were on
 const OLD_SECTIONS = { health: (tab) => (tab === 'diet' ? 'food' : 'gym') };
 const NAV_STATE_KEY = 'cortex_nav_state';
@@ -69,7 +70,8 @@ const OPTIONAL_MODULES = [
     { key: 'reading', section: 'study', label: 'Reading', desc: 'The book you are reading, pages per night, reading goals' },
     { key: 'money', section: 'money', label: 'Money', desc: 'Your bank balance and movements, piggy banks, spending analysis, subscriptions' },
     { key: 'gym', section: 'gym', label: 'Gym', desc: 'Workout splits and progressive weights' },
-    { key: 'diet', section: 'food', label: 'Food', desc: 'Meals, macros and body weight' }
+    { key: 'diet', section: 'food', label: 'Food', desc: 'Meals, macros and body weight' },
+    { key: 'ai', section: 'ai', label: 'AI', desc: 'Chats with an AI that knows your Cortex and changes it, with your OK' }
 ];
 // Labs: personal or advanced integrations, off by default for new users
 const LAB_MODULES = [
@@ -718,6 +720,7 @@ function toggleMoreSheet() {
     const item = (attrs, icon, label, hint = '') =>
         `<button type="button" role="menuitem" class="more-item" ${attrs}>${cxIcon(icon)}<span>${label}</span>${hint ? `<span class="dim">${hint}</span>` : ''}</button>`;
     const { inMore } = dockSections();
+    const desk = window.CortexWidget === 'dock';
     const usual = window.CortexUsage ? CortexUsage.usualNow() : [];
     const views = typeof workspacePresets !== 'undefined' ? workspacePresets : [];
     const groups = [
@@ -725,12 +728,14 @@ function toggleMoreSheet() {
         usual.map((k, i) => item(`data-usual="${k}"`, CortexIcons.has(k) ? k : CortexUsage.sectionOf(k), esc(CortexUsage.label(k)), i === 0 ? 'usually now' : '')),
         views.map(p => item(`data-view-id="${esc(p.id)}"`, 'arrange', esc(p.name))),
         [
+            // the dock on the Windows desktop (js/core/widgets.js): editing the desktop is here
+            desk ? item('data-act="desk"', 'arrange', 'Edit the desktop', '<kbd>Alt Shift E</kbd>') : '',
             item('data-act="note"', 'note', 'Quick note'),
             isPhoneNow() ? item('data-act="undo"', 'undo', 'Undo') : '',
             item('data-act="modules"', 'modules', 'Modules'),
             item('data-act="account"', 'user', 'Account'),
-            item('data-act="settings"', 'settings', 'Settings', isPhoneNow() ? '' : '<kbd>,</kbd>'),
-            item('data-act="help"', 'help', 'Help', isPhoneNow() ? '' : '<kbd>?</kbd>')
+            item('data-act="settings"', 'settings', 'Settings', isPhoneNow() || desk ? '' : '<kbd>,</kbd>'),
+            item('data-act="help"', 'help', 'Help', isPhoneNow() || desk ? '' : '<kbd>?</kbd>')
         ].filter(Boolean)
     ].filter(g => g.length);
     sheet.innerHTML = `<div class="more-panel" role="menu" aria-label="More">${groups.map(g => g.join('')).join('<div class="more-sep" role="separator"></div>')}</div>`;
@@ -744,6 +749,13 @@ function toggleMoreSheet() {
     panel.style.bottom = `${innerHeight - d.top + 8}px`;
     panel.style.maxHeight = `${Math.max(200, d.top - 24)}px`;
     panel.style.transformOrigin = `${mid - left}px 100%`;
+    // the dock along the top of the screen: More opens under it
+    if (desk && document.documentElement.dataset.edge === 'top') {
+        panel.style.bottom = 'auto';
+        panel.style.top = `${d.bottom + 8}px`;
+        panel.style.maxHeight = `${Math.max(200, innerHeight - d.bottom - 24)}px`;
+        panel.style.transformOrigin = `${mid - left}px 0`;
+    }
     renderBottomBar();
 
     sheet.querySelectorAll('[data-sec]').forEach(x => x.addEventListener('click', () => navigateToSection(x.dataset.sec)));
@@ -755,7 +767,8 @@ function toggleMoreSheet() {
         settings: () => { if (typeof openSettingsModal === 'function') openSettingsModal(); },
         help: () => { if (typeof openShortcutsHelp === 'function') openShortcutsHelp(); },
         modules: () => openModulesPanel(),
-        account: () => { if (typeof openAccountPanel === 'function') openAccountPanel(); }
+        account: () => { if (typeof openAccountPanel === 'function') openAccountPanel(); },
+        desk: () => { if (window.CortexWidgets && CortexWidgets.edit) CortexWidgets.edit(); }
     };
     sheet.querySelectorAll('[data-act]').forEach(x => x.addEventListener('click', () => { closeMoreSheet(); acts[x.dataset.act](); }));
     panel.addEventListener('keydown', (e) => {
