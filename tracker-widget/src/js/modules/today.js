@@ -994,8 +994,35 @@
             </div>`;
     }
 
+    // What comes with a time: today from now (what is on, events, timed tasks, study windows), then the
+    // events of the next two weeks, a line for each day. The "Coming up" widget (js/core/widgets.js).
+    const dayName = (date, days) => (days === 1 ? 'Tomorrow' : parseLocalDate(date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }));
+    function upcomingHtml(limit = 14) {
+        const cur = nowMinutes(), base = parseLocalDate(todayStr);
+        const rows = getTimelineBlocks().filter(b => b.end > cur).map(b => ({ days: 0, start: b.start, end: b.end, title: b.title, color: b.color, live: b.start <= cur }));
+        (typeof specificEvents !== 'undefined' ? specificEvents : []).forEach(e => {
+            if (!e || typeof e.date !== 'string' || e.date <= todayStr) return;
+            const days = Math.round((parseLocalDate(e.date) - base) / 86400000);
+            if (days >= 1 && days <= 14) rows.push({ days, date: e.date, start: toMins(e.start), end: toMins(e.end), title: e.title, color: e.color });
+        });
+        rows.sort((a, b) => a.days - b.days || (a.start ?? -1) - (b.start ?? -1));
+        if (!rows.length) return '<div class="today-empty">Nothing with a time in the next days.</div>';
+        let day = 0;
+        const html = rows.slice(0, limit).map(r => {
+            const head = r.days !== day ? `<div class="wg-ev-day">${esc(dayName(r.date, r.days))}</div>` : '';
+            day = r.days;
+            const when = r.live ? 'now' : r.start === null ? 'all day' : fmtMins(r.start);
+            const until = r.live && r.end !== null ? ` <span class="dim">until ${fmtMins(r.end)}</span>` : '';
+            return `${head}<button type="button" class="wg-ev ${r.live ? 'is-live' : ''}" data-nav="plan" style="--c:${esc(r.color || '#888888')}"><span class="wg-ev-time">${when}</span><span class="wg-ev-title">${esc(r.title)}${until}</span></button>`;
+        }).join('');
+        return `<div class="wg-evs">${html}</div>`;
+    }
+
     function hudCardHtml(key) {
         if (key === 'now') return renderNowCard();
+        // the closest exam, the focus of today, what is done: the three numbers at the top of Today
+        if (key === 'facts') return renderFacts();
+        if (key === 'events') return upcomingHtml();
         if (key === 'timeline') return hudTimelineHtml();
         if (key === 'study') return window.CortexStudy ? CortexStudy.renderTodayCard(todayStr) : '';
         if (key === 'meals') return window.CortexMeals ? CortexMeals.renderTodayCard(todayStr) : '';

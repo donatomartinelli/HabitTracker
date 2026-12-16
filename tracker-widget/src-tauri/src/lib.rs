@@ -564,6 +564,8 @@ pub fn run() {
             app_quit,
             widgets::desk_info,
             widgets::widget_add,
+            widgets::widget_place,
+            widgets::widget_opts,
             widgets::widget_remove,
             widgets::desk_edit,
             widgets::desk_primary,

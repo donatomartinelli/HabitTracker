@@ -1,7 +1,9 @@
 // --- js/core/desk.js ---
 // EDIT MODE, over one screen (desk.html; src-tauri/src/widgets.rs: desk_edit). The widgets and the dock of
-// the desktop are in front of this page: you move and size the widgets themselves, and Windows snaps them
-// to the grid drawn here. There is no bar: the dock is it (js/core/widgets.js: Add, the next screen, Done),
+// the desktop are in front of this page: you move and size the widgets themselves; near another one (or the
+// edge, or the dock) a widget lines up with it or keeps 20 px from it, and the guides drawn here say so
+// (desk-guides). Let go on top of another, it goes back, and this page says why (desk-say). There is no
+// bar: the dock is it (js/core/widgets.js: Add, the next screen, Done),
 // so nothing covers the dock on any edge. This page has the places the dock can go (on every screen: a
 // place on another screen makes that one the primary screen) and, on the primary screen, the gallery the
 // dock's Add opens: a view of Cortex, its size, compact or whole, Add. What can be added comes from the
@@ -20,7 +22,7 @@
     const post = (m) => { if (ch) ch.postMessage(Object.assign({ from: 'desk' }, m)); };
     const gallery = $('dk-gallery');
 
-    document.documentElement.style.setProperty('--g', `${Number(D.grid) || 24}px`);
+    document.documentElement.style.setProperty('--g', `${Number(D.grid) || 20}px`);
     let info = null;
     const primary = () => Boolean(info && info.primary === D.screen);
 
@@ -54,6 +56,38 @@
     load();
     setInterval(load, 3000);
     if (T && T.event) T.event.listen('desk-changed', load).catch(() => {});
+
+    // ------------------------------------------------------------------ the guides, while a widget moves
+    // { screen, v, h, gap: [x, y, across] } in page pixels of this screen's work area (this page), or null
+    const gv = $('dk-gv'), gh = $('dk-gh'), gp = $('dk-gap');
+    function guides(g) {
+        const here = Boolean(g && g.screen === D.screen);
+        gv.hidden = !(here && g.v !== null && g.v !== undefined);
+        gh.hidden = !(here && g.h !== null && g.h !== undefined);
+        gp.hidden = !(here && Array.isArray(g.gap));
+        if (!gv.hidden) gv.style.left = `${g.v}px`;
+        if (!gh.hidden) gh.style.top = `${g.h}px`;
+        if (!gp.hidden) {
+            const [x, y, across] = g.gap;
+            gp.textContent = String(Number(D.grid) || 20);
+            gp.style.left = `${x}px`;
+            gp.style.top = `${y}px`;
+            gp.classList.toggle('is-down', !across);
+        }
+    }
+    let sayTimer = 0;
+    function say(text) {
+        const t = $('dk-say');
+        t.textContent = String(text || '');
+        t.hidden = !t.textContent;
+        clearTimeout(sayTimer);
+        sayTimer = setTimeout(() => { t.hidden = true; }, 2600);
+    }
+    if (T && T.event) {
+        T.event.listen('desk-guides', (e) => guides(e.payload)).catch(() => {});
+        // one veil says it: the one under the pointer's screen would be better, the primary one is enough
+        T.event.listen('desk-say', (e) => { if (primary()) say(e.payload); }).catch(() => {});
+    }
 
     const done = () => invoke('desk_edit', { on: false }).catch(() => {});
     // Esc: the gallery first, then edit mode. Here, or from the dock (where the keyboard usually is)
@@ -90,6 +124,8 @@
         if (m.t !== 'desk-catalog' || gallery.hidden || !Array.isArray(m.items)) return;
         cat = m;
         list();
+        // one of each kind: everything is on the desktop already
+        if (!m.items.length) { $('dk-list').innerHTML = '<p class="dk-wait">Everything is on the desktop.</p>'; $('dk-detail').innerHTML = '<p class="dk-note">Take a widget off with “−” to put it back from here.</p>'; return; }
         choose((m.items.find(i => i.key === pick.key) || m.items[0] || {}).key);
     };
 
@@ -108,7 +144,7 @@
                 b.className = 'dk-item';
                 b.setAttribute('role', 'option');
                 b.dataset.key = i.key;
-                b.innerHTML = `${icon(i.icon, 16)}<span>${esc(i.name)}</span>${i.on ? '<i class="dk-on" title="On the desktop"></i>' : ''}`;
+                b.innerHTML = `${icon(i.icon, 16)}<span>${esc(i.name)}</span>`;
                 b.addEventListener('click', () => choose(i.key));
                 box.appendChild(b);
             }
@@ -141,8 +177,8 @@
             ${kinds}
             <div class="dk-sizes" role="group" aria-label="Size">${sizes}</div>
             <div class="dk-foot">
-                <span class="dk-note">${i.on ? 'It is on the desktop: it comes to this screen.' : 'Then size it as you like, on the grid.'}</span>
-                <button type="button" class="dk-put" data-put>${i.on ? 'Move it here' : 'Add widget'}</button>
+                <span class="dk-note">Then size it as you like: it lines up with the others.</span>
+                <button type="button" class="dk-put" data-put>Add widget</button>
             </div>`;
         $('dk-detail').querySelectorAll('[data-kind]').forEach(b => b.addEventListener('click', () => { pick.kind = b.dataset.kind; choose(key); }));
         $('dk-detail').querySelectorAll('[data-size]').forEach(b => b.addEventListener('click', () => { pick.size = b.dataset.size; choose(key); }));
@@ -150,7 +186,7 @@
     }
 
     function put() {
-        const [w, h] = cat.sizes[pick.size] || [360, 384];
+        const [w, h] = cat.sizes[pick.size] || [340, 340];
         invoke('widget_add', { key: pick.key, screen: D.screen, w, h, compact: pick.kind === 'compact' }).then((i) => { took(i); cat = null; close(); }).catch(() => {});
     }
 

@@ -601,36 +601,118 @@ body.mobile-view-mode .modal-overlay > .modal-content { animation: cxSlideUp var
 /* --------------------------------------------------------------------------
    THE DESKTOP (js/core/widgets.js): Cortex on the Windows desktop.
    A widget is a cell like a module of the app (its glass, its rim, its corners), alone in a window that
-   is see-through around it, with no name on it. Pointing at it changes nothing. In edit mode it stands
-   still with "−" to take it away and a corner to size it. The dock is the sections of Cortex in a pill on
-   the edge of the primary screen. The header, the app's own dock and the focus strip are not there.
+   is see-through around it, with no name on it. Pointing at it changes nothing. A card fills its cell and
+   never scrolls: its list does. In edit mode it stands still with "−" to take it away, ⚙ for its options
+   and a corner to size it. The dock is the sections of Cortex in a pill on the edge of the primary screen.
+   The header, the app's own dock and the focus strip are not there.
    -------------------------------------------------------------------------- */
 :root[data-widget] :is(.app-header, .tauri-drag-bar, #header-inline-focus, #mobile-top-nav-strip, #mobile-bottom-nav, #more-sheet, #hud-tactical-pod) { display: none !important; }
 :root[data-widget] body { background: transparent !important; background-image: none !important; box-shadow: none !important; }
 /* no window blur behind it (it would fill the whole rectangle): the glass is a little thicker to read on any picture */
 :root[data-widget][data-transparent="1"]:not([data-backdrop]):is([data-surface="liquid"], [data-surface="frosted"]) { --pane-a: calc(90% - var(--clear, 0.5) * 60%); --float-a: calc(92% - var(--clear, 0.5) * 50%); }
-/* the cell: room around it for "−" (the window is on the grid, so cells side by side keep a gap) */
-:root[data-widget] #app-content-wrapper.layout { position: fixed; inset: 10px; padding: 0; margin: 0; max-width: none; }
+/* the cell: 10 px of room around it for "−" and ⚙ (windows side by side touch, so their cells are 20 px apart:
+   src-tauri/src/widgets.rs, INSET). Its own size, not the window's: .layout is 100% wide and high */
+:root[data-widget] #app-content-wrapper.layout { position: fixed; inset: 10px; width: auto; height: auto; padding: 0; margin: 0; max-width: none; }
+/* a focus running in Cortex adds a strip on top of the app: a widget has no strip, so nothing moves down */
+:root[data-widget] body.focus-active:not(.mobile-view-mode) #app-content-wrapper.layout { padding-top: 0; }
 :root[data-widget] #app-content-wrapper .quadrant-cell,
 :root[data-widget] .quadrant-cell:has(#module-today, #module-review) { border-radius: var(--r-2); background: var(--pane); box-shadow: var(--rim); }
 :root[data-widget][data-frost] .quadrant-cell { backdrop-filter: none; }
-/* compact: a card of Today in the cell */
+/* compact: a card of Today filling the cell, with no glass of its own (the cell is the glass). Only its
+   list scrolls; what does not fit a small cell goes (container queries on the cell) */
 .wg-cell { width: 100%; height: 100%; }
-.wg-card { width: 100%; height: 100%; overflow: auto; scrollbar-width: none; }
-.wg-card > .today-card { margin: 0; padding: 14px 16px; background: none; box-shadow: none; border: 0; backdrop-filter: none; }
-.wg-card .today-now { border: 0; background: none; box-shadow: none; backdrop-filter: none; padding: 0; }
+.wg-card { width: 100%; height: 100%; overflow: hidden; container-type: size; }
+.wg-card > .today-card {
+    box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: 6px; overflow: auto; scrollbar-width: none;
+    margin: 0; padding: 14px 16px; background: none; box-shadow: none; border: 0; border-radius: 0; backdrop-filter: none;
+}
+.wg-card :is(.today-now, .hud-card, .hud-exam, .td-facts, .td-fact) { background: none !important; box-shadow: none !important; backdrop-filter: none !important; border: 0; }
+.wg-card .today-section-head { flex: none; margin: 0; padding: 0 0 6px; min-height: 0; }
+.wg-card :is(.today-tasks, .hud-timeline, .wg-evs, .today-routines) { flex: 1 1 auto; min-height: 0; overflow: hidden auto; margin: 0; }
+/* thin and quiet scrollbars, never Windows' white ones */
+:root[data-widget] { scrollbar-color: color-mix(in srgb, var(--text-main) 24%, transparent) transparent; }
+:root[data-widget] :where(*) { scrollbar-width: thin; }
+.wg-card .today-empty { margin: auto 0; padding: 0; }
+/* Now: the words at the top, the buttons at the bottom */
+.wg-card .today-now { flex: 1; display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 0; animation: none; }
+.wg-card .today-now-actions { margin-top: auto; flex-wrap: nowrap; }
+.wg-card .today-now-title { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+@container (max-height: 190px) { .wg-card :is(.today-now-hint, .today-now-queue) { display: none; } }
+/* the time as big as the cell lets it be: on a small one it goes under its label */
+.wg-card .today-now-time { font-size: clamp(22px, 13cqw, 40px); }
+@container (max-width: 230px) {
+    .wg-card .today-now { gap: 4px; }
+    .wg-card .today-now-row { flex-direction: column; align-items: flex-start; gap: 2px; }
+    .wg-card .today-now-time { font-size: clamp(22px, 19cqw, 36px); }
+    .wg-card .today-now-actions > :nth-child(n+3) { display: none; }
+    .wg-card .today-now-title { -webkit-line-clamp: 3; }
+    .wg-card .today-now.is-live .today-now-title { -webkit-line-clamp: 1; }
+}
+/* Exam and today: the three numbers side by side, as big as the cell lets them be */
+.wg-card .td-facts { flex: 1; min-height: 0; padding: 0; gap: 4px; align-items: stretch; }
+.wg-card .td-facts .td-fact { padding: 6px 4px; align-content: center; min-height: 0; }
+.wg-card .td-fact strong { font-size: clamp(20px, 13cqh, 34px); }
+.wg-card .td-fact span { font-size: var(--font-xs); }
+@container (max-width: 260px) {
+    .wg-card .td-facts { grid-auto-flow: row; grid-auto-rows: minmax(0, 1fr); }
+    .wg-card .td-fact { grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 2px 4px; }
+    .wg-card .td-fact strong { font-size: 18px; }
+}
+/* Coming up: a line for each thing, a small heading for each day after today */
+.wg-evs { display: flex; flex-direction: column; gap: 2px; }
+.wg-ev {
+    display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: baseline; flex: none; padding: 5px 4px 5px 10px;
+    border: 0; border-left: 2px solid var(--c, var(--hair)); border-radius: 0; background: transparent; color: var(--text-main); font: inherit; text-align: left; cursor: pointer;
+}
+.wg-ev:hover { background: var(--chip); }
+.wg-ev-time { color: var(--text-muted); font-size: var(--font-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wg-ev.is-live .wg-ev-time { color: var(--text-main); }
+.wg-ev-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wg-ev-day { flex: none; margin: 8px 0 2px; font-size: var(--font-xs); color: var(--text-muted); }
+.wg-ev-day:first-child { margin-top: 0; }
+/* the notes widget: the folder at the top right, the sheet under it */
+.wg-note { position: relative; box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 10px; }
+.wg-note-head { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-height: 28px; }
+.wg-folder { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: var(--chip); color: var(--text-main); font: inherit; font-size: var(--font-sm); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-folder:hover { background: var(--chip-hi); }
+.wg-folder.is-fixed { background: none; cursor: default; padding: 0 4px; }
+.wg-pin { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text-dim); cursor: pointer; }
+.wg-pin:hover, .wg-pin.is-on { color: var(--text-main); background: var(--chip); }
+.wg-menu {
+    position: absolute; z-index: 5; top: 32px; right: 0; min-width: 180px; max-width: 100%; max-height: min(240px, calc(100vh - 80px)); overflow: auto; padding: 4px;
+    border-radius: var(--r-2); background: var(--float); box-shadow: var(--rim), 0 10px 30px rgba(0, 0, 0, 0.35); scrollbar-width: thin;
+}
+.wg-menu-row { display: flex; align-items: center; gap: 2px; }
+.wg-pick { flex: 1; min-width: 0; height: 30px; padding: 0 10px; border: 0; border-radius: max(0px, calc(var(--r-2) - 4px)); background: transparent; color: var(--text-main); font: inherit; font-size: var(--font-sm); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wg-pick:hover { background: var(--chip); }
+.wg-pick.is-on { background: var(--chip-hi); }
+.wg-note-text { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; resize: none; padding: 4px 2px; border: 0; background: transparent; color: var(--text-main); font: inherit; font-size: var(--font-md, 14px); line-height: 1.5; outline: none; }
+.wg-note-text::placeholder { color: var(--text-muted); }
+.wg-note-said { flex: none; min-height: 16px; font-size: var(--font-xs); color: var(--text-muted); }
 /* edit mode: it stands still; anywhere moves it */
 .wg-edit { position: fixed; inset: 0; z-index: 60; cursor: grab; user-select: none; touch-action: none; }
 .wg-edit[hidden] { display: none; }
 .wg-edit:active { cursor: grabbing; }
-.wg-minus {
-    position: absolute; left: 1px; top: 1px; width: 22px; height: 22px; display: grid; place-items: center; padding: 0;
+.wg-minus, .wg-gear {
+    position: absolute; z-index: 3; left: 1px; top: 1px; width: 22px; height: 22px; display: grid; place-items: center; padding: 0;
     border: 1px solid color-mix(in srgb, var(--text-main) 22%, transparent); border-radius: 50%;
     background: color-mix(in srgb, var(--t-bg1) 88%, var(--text-main)); color: var(--text-main); cursor: pointer;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); animation: wgIn 160ms ease-out both;
 }
-.wg-minus:hover { background: var(--text-main); color: var(--t-bg1); }
-.wg-minus:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wg-gear { left: auto; right: 1px; }
+.wg-minus:hover, .wg-gear:hover, .wg-gear[aria-expanded="true"] { background: var(--text-main); color: var(--t-bg1); }
+.wg-minus:focus-visible, .wg-gear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* ⚙: its options over the cell */
+.wg-opts {
+    position: absolute; inset: 10px; z-index: 2; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 12px 14px;
+    border-radius: var(--r-2); background: color-mix(in srgb, var(--t-bg1) 92%, transparent); box-shadow: var(--rim); cursor: default; animation: wgIn 140ms ease-out both;
+}
+.wg-opts[hidden] { display: none; }
+.wg-opts-row { display: flex; flex-direction: column; gap: 6px; font-size: var(--font-xs); color: var(--text-muted); }
+.wg-seg { display: flex; gap: 2px; padding: 2px; border-radius: var(--r-pill); background: var(--chip); }
+.wg-seg button { flex: 1; min-width: 0; height: 26px; padding: 0 6px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text-main); font: inherit; font-size: var(--font-xs); cursor: pointer; }
+.wg-seg button:hover { background: var(--chip-hi); }
+.wg-seg button.is-on { background: var(--text-main); color: var(--t-bg1); }
 .wg-corner { position: absolute; right: 12px; bottom: 12px; width: 18px; height: 18px; cursor: nwse-resize; animation: wgIn 160ms ease-out both; }
 .wg-corner::after {
     content: ''; position: absolute; right: 2px; bottom: 2px; width: 11px; height: 11px;
@@ -661,4 +743,4 @@ body.mobile-view-mode .modal-overlay > .modal-content { animation: cxSlideUp var
 .dd-word { display: inline-flex; align-items: center; justify-content: center; width: auto; gap: 8px; padding: 0 16px; font: inherit; font-size: var(--font-sm, 13px); white-space: nowrap; color: var(--text-main); }
 :root[data-edge="left"] .dd-word, :root[data-edge="right"] .dd-word { width: 44px; padding: 0; }
 :root[data-edge="left"] .dd-word span, :root[data-edge="right"] .dd-word span { display: none; }
-@media (prefers-reduced-motion: reduce) { .wg-minus, .wg-corner { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .wg-minus, .wg-gear, .wg-corner, .wg-opts { animation: none; } }

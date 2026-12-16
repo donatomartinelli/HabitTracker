@@ -16,14 +16,17 @@
 //   widgets.json, in Cortex's own folder:
 //     { "last": "<situation>",
 //       "situations": { "<the screens' ids, joined by +>": { "name", "primary": "<screen>", "dock": "left|right|top|bottom",
-//           "widgets": { "<key>": { "screen", "x", "y", "w", "h", "compact" } } } } }
+//           "widgets": { "<key>": { "screen", "x", "y", "w", "h", "compact", "opts": { … } } } } } }
 //   x, y from the top left of the screen's work area (the screen without the taskbar), in page pixels:
-//   a widget keeps its size on a screen with another scale.
+//   a widget keeps its size on a screen with another scale. opts: what the widget's ⚙ chose (the folder
+//   of the notes…), kept with it.
 //
-// Edit mode (desk_edit: the dock, Alt+Shift+E, the icon by the clock): a grid comes up over every screen
-// (desk.html) and the widgets and the dock come in front of it. A widget moves and sizes on the grid,
-// "−" takes it away, + opens the gallery, ✓ ends it. The dock dragged to another edge goes there; to
-// another screen, and that screen is the primary one.
+// Edit mode (desk_edit: the dock, Alt+Shift+E, the icon by the clock): a veil comes up over every screen
+// (desk.html) and the widgets and the dock come in front of it. A widget moves and sizes freely; near
+// another one (or the edge of the screen, or the dock) it is pulled in line with it, or GAP from it, and
+// the guides show why (desk-guides). Let go on top of another one, it goes back where it was. "−" takes
+// it away, + opens the gallery, ✓ ends it. The dock dragged to another edge goes there; to another
+// screen, and that screen is the primary one.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -34,11 +37,17 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
-pub const GRID: f64 = 24.0; // the grid widgets snap to in edit mode (page pixels)
+// Page pixels. A widget's window is its cell (what you see) and INSET all round, room for "−" and ⚙:
+// two windows side by side touch, and their cells are GAP apart.
+pub const GAP: f64 = 20.0; // between two cells, and from a cell to the edge of the screen
+const INSET: f64 = 10.0; // the window around a cell (css/shell.css: #app-content-wrapper)
+const DOCK_INSET: f64 = 8.0; // the window around the dock's pill (js/core/widgets.js: dock_fit)
+const FINE: f64 = 4.0; // where nothing pulls, the edges land on this
+const PULL: f64 = 14.0; // how near an edge must come to be pulled in line
 const DOCK: &str = "desk-dock";
 const OVERLAY: &str = "desk-grid-";
 const EDGES: [&str; 4] = ["left", "right", "top", "bottom"];
-const MIN: (f64, f64) = (144.0, 96.0); // the smallest a widget can be
+const MIN: (f64, f64) = (144.0, 96.0); // the smallest a widget's window can be
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
 pub struct Spot {
@@ -50,6 +59,47 @@ pub struct Spot {
     h: f64,
     #[serde(default)]
     compact: bool,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    opts: BTreeMap<String, String>,
+}
+
+// A rectangle in page pixels from the corner of a screen's work area: a cell, or the dock's pill
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Rect {
+    l: f64,
+    t: f64,
+    r: f64,
+    b: f64,
+}
+
+impl Rect {
+    fn of_spot(p: &Spot) -> Rect {
+        Rect { l: p.x + INSET, t: p.y + INSET, r: p.x + p.w - INSET, b: p.y + p.h - INSET }
+    }
+    fn w(&self) -> f64 {
+        self.r - self.l
+    }
+    fn h(&self) -> f64 {
+        self.b - self.t
+    }
+    // on top of each other (touching is not)
+    fn over(&self, o: &Rect) -> bool {
+        self.l < o.r - 0.5 && o.l < self.r - 0.5 && self.t < o.b - 0.5 && o.t < self.b - 0.5
+    }
+    // nearer than GAP
+    fn crowds(&self, o: &Rect) -> bool {
+        self.l < o.r + GAP - 0.5 && o.l < self.r + GAP - 0.5 && self.t < o.b + GAP - 0.5 && o.t < self.b + GAP - 0.5
+    }
+}
+
+// What the guides of edit mode show while a widget moves (desk.html draws them): a line where an edge is in
+// line with another, and the GAP where it keeps that distance from one
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+pub(crate) struct Guides {
+    screen: String,
+    v: Option<f64>,
+    h: Option<f64>,
+    gap: Option<(f64, f64, bool)>, // the middle of the gap (its label), and whether it is across (true) or down
 }
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug)]
@@ -81,6 +131,7 @@ pub struct Widgets {
     list: Mutex<Vec<Screen>>,                    // the screens now, for the snapping while a window moves
     pages: Mutex<BTreeMap<String, bool>>,        // the widget windows up, and whether each one is compact
     dock_size: Mutex<Option<(f64, f64)>>,        // the dock: its length along the edge, its thickness (page pixels)
+    dock_rest: Mutex<Option<(f64, f64)>>,        // the same, out of edit mode (its sections): what widgets keep clear of
     dock_at: Mutex<Option<(Screen, String)>>,    // its screen and edge
     dock_up: AtomicBool,                         // pushed up in front of your windows
 }
@@ -253,10 +304,6 @@ fn new_situation(prev: Option<&Situation>, list: &[Screen]) -> Situation {
     }
 }
 
-fn snap(v: f64) -> f64 {
-    (v / GRID).round() * GRID
-}
-
 // All of it on the screen
 fn clamp(mut p: Spot, s: &Screen) -> Spot {
     let (sw, sh) = (s.width(), s.height());
@@ -267,30 +314,145 @@ fn clamp(mut p: Spot, s: &Screen) -> Spot {
     p
 }
 
-// Two widgets closer than a square of the grid are in each other's way
-fn crowds(a: &Spot, b: &Spot) -> bool {
-    a.x < b.x + b.w + GRID && b.x < a.x + a.w + GRID && a.y < b.y + b.h + GRID && b.y < a.y + a.h + GRID
+// Where a new widget goes on a screen: the first place where its cell keeps GAP from everything, from the
+// top right corner down, then column by column to the left. The places tried are the ones in line with
+// what is there (under a cell, left of one), so a new widget lines up with the others.
+fn free_spot(w: f64, h: f64, s: &Screen, taken: &[Rect]) -> Spot {
+    let (sw, sh) = (s.width(), s.height());
+    let (w, h) = (w.min(sw - 2.0 * (GAP - INSET)), h.min(sh - 2.0 * (GAP - INSET)));
+    let (cw, ch) = (w - 2.0 * INSET, h - 2.0 * INSET);
+    let mut xs: Vec<f64> = vec![sw - GAP - cw];
+    xs.extend(taken.iter().map(|o| o.l - GAP - cw));
+    let mut ys: Vec<f64> = vec![GAP];
+    ys.extend(taken.iter().map(|o| o.b + GAP));
+    xs.retain(|x| *x >= GAP - 0.5);
+    ys.retain(|y| *y + ch <= sh - GAP + 0.5);
+    xs.sort_by(|a, b| b.total_cmp(a));
+    ys.sort_by(|a, b| a.total_cmp(b));
+    let spot = |l: f64, t: f64| Spot { screen: s.id.clone(), x: (l - INSET).round(), y: (t - INSET).round(), w, h, ..Default::default() };
+    for &l in &xs {
+        for &t in &ys {
+            let c = Rect { l, t, r: l + cw, b: t + ch };
+            if !taken.iter().any(|o| c.crowds(o)) {
+                return spot(l, t);
+            }
+        }
+    }
+    spot((sw - GAP - cw).max(GAP), GAP)
 }
 
-// Where a new widget goes on a screen: the first free place on the grid, from the top right corner
-// down, then column by column to the left
-fn free_spot(w: f64, h: f64, s: &Screen, taken: &[Spot]) -> Spot {
-    let (sw, sh) = (s.width(), s.height());
-    let (w, h) = (w.min(sw - 2.0 * GRID), h.min(sh - 2.0 * GRID));
-    let right = ((sw - GRID - w) / GRID).floor() * GRID;
-    let mut x = right;
-    while x >= GRID - 0.5 {
-        let mut y = GRID;
-        while y + h <= sh - GRID + 0.5 {
-            let p = Spot { screen: s.id.clone(), x, y, w, h, compact: false };
-            if !taken.iter().any(|t| crowds(&p, t)) {
-                return p;
-            }
-            y += GRID;
+// A cell being moved (edge None) or sized from an edge (WMSZ_*: 1 left, 2 right, 3 top, 4 top left, 5 top
+// right, 6 bottom, 7 bottom left, 8 bottom right), on a screen sw × sh: each of its edges that moves is
+// pulled in line with an edge of another cell (or the dock), or GAP from it, or GAP from the edge of the
+// screen, when it comes within PULL of it; otherwise it lands on the fine grid. A GAP from another cell
+// only counts beside it (side by side, or one above the other).
+pub(crate) fn pulled(c: Rect, sw: f64, sh: f64, others: &[Rect], edge: Option<u32>) -> (Rect, Guides) {
+    // (where the edge would go, the guide, the side its gap is on: -1 before the edge, 1 after, 0 no gap;
+    // where the gap's label goes along the other axis)
+    type Pull = (f64, f64, f64, f64);
+    let near = |me: f64, options: &[Pull]| options.iter().copied().filter(|o| (o.0 - me).abs() <= PULL).min_by(|a, b| (a.0 - me).abs().total_cmp(&(b.0 - me).abs()));
+    let fine = |v: f64| (v / FINE).round() * FINE;
+    let mid_y = (c.t + c.b) / 2.0;
+    let mid_x = (c.l + c.r) / 2.0;
+    let beside_x = |o: &Rect| o.t < c.b && c.t < o.b; // side by side
+    let beside_y = |o: &Rect| o.l < c.r && c.l < o.r; // one above the other
+    // what a left edge, a right edge, a top edge, a bottom edge can be pulled to
+    let mut left: Vec<Pull> = vec![(GAP, GAP, -1.0, mid_y)];
+    let mut right: Vec<Pull> = vec![(sw - GAP, sw - GAP, 1.0, mid_y)];
+    let mut top: Vec<Pull> = vec![(GAP, GAP, -1.0, mid_x)];
+    let mut bottom: Vec<Pull> = vec![(sh - GAP, sh - GAP, 1.0, mid_x)];
+    for o in others {
+        left.push((o.l, o.l, 0.0, 0.0));
+        right.push((o.r, o.r, 0.0, 0.0));
+        top.push((o.t, o.t, 0.0, 0.0));
+        bottom.push((o.b, o.b, 0.0, 0.0));
+        if beside_x(o) {
+            left.push((o.r + GAP, o.r + GAP, -1.0, mid_y));
+            right.push((o.l - GAP, o.l - GAP, 1.0, mid_y));
         }
-        x -= GRID;
+        if beside_y(o) {
+            top.push((o.b + GAP, o.b + GAP, -1.0, mid_x));
+            bottom.push((o.t - GAP, o.t - GAP, 1.0, mid_x));
+        }
     }
-    Spot { screen: s.id.clone(), x: right.max(0.0), y: GRID, w, h, compact: false }
+    let mut out = c;
+    let mut g = Guides::default();
+    let mark = |g: &mut Guides, p: Pull, across: bool| {
+        if across {
+            g.v = Some(p.1);
+        } else {
+            g.h = Some(p.1);
+        }
+        // the label in the middle of the gap
+        if p.2 != 0.0 && g.gap.is_none() {
+            let mid = p.1 + p.2 * GAP / 2.0;
+            g.gap = Some(if across { (mid, p.3, true) } else { (p.3, mid, false) });
+        }
+    };
+    let (w, h) = (c.w(), c.h());
+    match edge {
+        None => {
+            // the whole cell: the nearer of its two edges wins, its size stays
+            let by_l = near(c.l, &left).map(|p| (p.0 - c.l, p));
+            let by_r = near(c.r, &right).map(|p| (p.0 - c.r, p));
+            match [by_l, by_r].into_iter().flatten().min_by(|a, b| a.0.abs().total_cmp(&b.0.abs())) {
+                Some((d, p)) => {
+                    out.l = c.l + d;
+                    mark(&mut g, p, true);
+                }
+                None => out.l = fine(c.l),
+            }
+            out.r = out.l + w;
+            let by_t = near(c.t, &top).map(|p| (p.0 - c.t, p));
+            let by_b = near(c.b, &bottom).map(|p| (p.0 - c.b, p));
+            match [by_t, by_b].into_iter().flatten().min_by(|a, b| a.0.abs().total_cmp(&b.0.abs())) {
+                Some((d, p)) => {
+                    out.t = c.t + d;
+                    mark(&mut g, p, false);
+                }
+                None => out.t = fine(c.t),
+            }
+            out.b = out.t + h;
+        }
+        Some(e) => {
+            let one = |v: f64, options: &[Pull], g: &mut Guides, across: bool| match near(v, options) {
+                Some(p) => {
+                    mark(g, p, across);
+                    p.0
+                }
+                None => fine(v),
+            };
+            if matches!(e, 1 | 4 | 7) {
+                out.l = one(c.l, &left, &mut g, true);
+            }
+            if matches!(e, 2 | 5 | 8) {
+                out.r = one(c.r, &right, &mut g, true);
+            }
+            if matches!(e, 3 | 4 | 5) {
+                out.t = one(c.t, &top, &mut g, false);
+            }
+            if matches!(e, 6 | 7 | 8) {
+                out.b = one(c.b, &bottom, &mut g, false);
+            }
+            // never smaller than a widget can be
+            let (mw, mh) = (MIN.0 - 2.0 * INSET, MIN.1 - 2.0 * INSET);
+            if out.w() < mw {
+                if matches!(e, 1 | 4 | 7) {
+                    out.l = out.r - mw;
+                } else {
+                    out.r = out.l + mw;
+                }
+            }
+            if out.h() < mh {
+                if matches!(e, 3 | 4 | 5) {
+                    out.t = out.b - mh;
+                } else {
+                    out.b = out.t + mh;
+                }
+            }
+        }
+    }
+    (out, g)
 }
 
 // The situation now (made if it is new), and the screens
@@ -373,10 +535,13 @@ fn build(app: &AppHandle, lbl: &str, hook: &str, title: &str, script: String) ->
     }
     let k = hook.to_string();
     let h = app.clone();
+    #[cfg(windows)]
+    let me = win.hwnd().map(|h| h.0 as isize).unwrap_or(0);
     win.on_window_event(move |e| {
         if let WindowEvent::Destroyed = e {
+            // this window, not a new one with the same name
             #[cfg(windows)]
-            native::forget(&k);
+            native::forget(me);
             if k != "dock" {
                 h.state::<Widgets>().pages.lock().unwrap().remove(&k);
             }
@@ -403,6 +568,14 @@ fn open(app: &AppHandle, key: &str, spot: &Spot, list: &[Screen]) -> Result<(), 
             return Ok(());
         }
         let _ = win.destroy();
+        // its name is free only once the window is really gone: the new one waits for that (never on the
+        // thread of the windows: sync and widget_place run elsewhere)
+        for _ in 0..60 {
+            if app.get_webview_window(&label(key)).is_none() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
     }
     let script = format!("window.__CORTEX_WIDGET__ = '{key}'; window.__CORTEX_COMPACT__ = {};", spot.compact);
     let win = build(app, &label(key), key, &format!("Cortex · {key}"), script)?;
@@ -444,17 +617,54 @@ fn place_dock(app: &AppHandle, sit: &Situation, list: &[Screen]) {
     *st.dock_at.lock().unwrap() = Some((s.clone(), edge.to_string()));
     let Some(win) = app.get_webview_window(DOCK) else { return };
     let (long, thick) = st.dock_size.lock().unwrap().unwrap_or((440.0, 72.0));
-    let (sw, sh) = (s.width(), s.height());
-    let (x, y, w, h) = match edge {
-        "left" => (0.0, (sh - long) / 2.0, thick, long),
-        "right" => (sw - thick, (sh - long) / 2.0, thick, long),
-        "top" => ((sw - long) / 2.0, 0.0, long, thick),
-        _ => ((sw - long) / 2.0, sh - thick, long, thick),
-    };
+    let (x, y, w, h) = dock_box(&s, edge, long, thick);
     set_rect(&win, &s, x.round(), y.round(), w, h);
     if changed {
         let _ = app.emit("dock-edge", edge);
     }
+}
+
+// The dock's window: in the middle of its edge
+fn dock_box(s: &Screen, edge: &str, long: f64, thick: f64) -> (f64, f64, f64, f64) {
+    let (sw, sh) = (s.width(), s.height());
+    match edge {
+        "left" => (0.0, (sh - long) / 2.0, thick, long),
+        "right" => (sw - thick, (sh - long) / 2.0, thick, long),
+        "top" => ((sw - long) / 2.0, 0.0, long, thick),
+        _ => ((sw - long) / 2.0, sh - thick, long, thick),
+    }
+}
+
+// The dock's pill, if it is on this screen: as it is out of edit mode (with its sections), the longer one
+fn dock_pill(app: &AppHandle, screen: &str) -> Option<Rect> {
+    let st = app.state::<Widgets>();
+    let (s, edge) = st.dock_at.lock().unwrap().clone()?;
+    if s.id != screen {
+        return None;
+    }
+    let rest = *st.dock_rest.lock().unwrap();
+    let now = *st.dock_size.lock().unwrap();
+    let (long, thick) = match (rest, now) {
+        (Some(a), Some(b)) => (a.0.max(b.0), a.1.max(b.1)),
+        (a, b) => a.or(b)?,
+    };
+    let (x, y, w, h) = dock_box(&s, &edge, long, thick);
+    Some(Rect { l: x + DOCK_INSET, t: y + DOCK_INSET, r: x + w - DOCK_INSET, b: y + h - DOCK_INSET })
+}
+
+// What a widget on this screen keeps clear of: the other cells there, and the dock
+fn obstacles(app: &AppHandle, screen: &str, except: &str) -> Vec<Rect> {
+    let mut out: Vec<Rect> = {
+        let st = app.state::<Widgets>();
+        let saved = st.saved.lock().unwrap();
+        saved
+            .situations
+            .get(&saved.last)
+            .map(|sit| sit.widgets.iter().filter(|(k, p)| k.as_str() != except && p.screen == screen).map(|(_, p)| Rect::of_spot(p)).collect())
+            .unwrap_or_default()
+    };
+    out.extend(dock_pill(app, screen));
+    out
 }
 
 fn open_dock(app: &AppHandle, sit: &Situation, list: &[Screen]) -> Result<(), String> {
@@ -595,8 +805,10 @@ pub fn start(app: &AppHandle) {
     watch_dock(app);
 }
 
-// A move by hand is over (native::proc, WM_EXITSIZEMOVE): where it is now is its place
-pub fn moved(app: &AppHandle, key: &str, _sized: bool) {
+// A move by hand is over (native::proc, WM_EXITSIZEMOVE): where it is now is its place. Let go on top of
+// another widget (or the dock), it goes back where it was (start: its window then, real pixels).
+pub fn moved(app: &AppHandle, key: &str, _sized: bool, start: Option<[i32; 4]>) {
+    show_guides(app, None);
     if key == "dock" {
         dock_moved(app);
         return;
@@ -605,21 +817,47 @@ pub fn moved(app: &AppHandle, key: &str, _sized: bool) {
     let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) else { return };
     let (_, _, list) = now(app);
     let Some(s) = screen_at(&list, pos.x + size.width as i32 / 2, pos.y + size.height as i32 / 2).cloned() else { return };
+    let here = Spot {
+        screen: s.id.clone(),
+        x: ((pos.x - s.x) as f64 / s.scale).round(),
+        y: ((pos.y - s.y) as f64 / s.scale).round(),
+        w: (size.width as f64 / s.scale).round(),
+        h: (size.height as f64 / s.scale).round(),
+        ..Default::default()
+    };
+    let cell = Rect::of_spot(&here);
+    if let Some([l, t, r, b]) = start {
+        if obstacles(app, &s.id, key).iter().any(|o| cell.over(o)) {
+            let _ = win.set_position(PhysicalPosition::new(l, t));
+            let _ = win.set_size(PhysicalSize::new((r - l).max(1) as u32, (b - t).max(1) as u32));
+            let _ = app.emit("desk-say", "Something is there already: it went back.");
+            restack(app);
+            return;
+        }
+    }
     let k = key.to_string();
     change(app, |sit, _| {
-        let compact = sit.widgets.get(&k).map(|w| w.compact).unwrap_or(false);
-        let spot = Spot {
-            screen: s.id.clone(),
-            x: ((pos.x - s.x) as f64 / s.scale).round(),
-            y: ((pos.y - s.y) as f64 / s.scale).round(),
-            w: (size.width as f64 / s.scale).round(),
-            h: (size.height as f64 / s.scale).round(),
-            compact,
-        };
-        sit.widgets.insert(k, spot);
+        let before = sit.widgets.get(&k).cloned().unwrap_or_default();
+        sit.widgets.insert(k, Spot { compact: before.compact, opts: before.opts, ..here });
     });
     restack(app);
     let _ = app.emit("desk-changed", ());
+}
+
+// The guides of edit mode, to the veils over the screens (desk.html): only when they change
+pub(crate) fn show_guides(app: &AppHandle, g: Option<Guides>) {
+    static LAST: Mutex<Option<Guides>> = Mutex::new(None);
+    let mut last = LAST.lock().unwrap();
+    if *last == g {
+        return;
+    }
+    *last = g.clone();
+    drop(last);
+    for lbl in app.webview_windows().into_keys() {
+        if lbl.starts_with(OVERLAY) {
+            let _ = app.emit_to(lbl.as_str(), "desk-guides", g.clone());
+        }
+    }
 }
 
 // The dock let go: the nearest edge it may be on, of the screen it is over (the primary one now)
@@ -696,7 +934,7 @@ fn info(app: &AppHandle) -> Info {
         widgets: sit.widgets,
         situations,
         autostart: crate::autostart_on(app),
-        grid: GRID,
+        grid: GAP,
     }
 }
 
@@ -719,12 +957,40 @@ fn which_screen(app: &AppHandle, list: &[Screen], what: &str) -> Option<Screen> 
 // async: building a window from a synchronous command can hang on Windows
 #[tauri::command]
 pub async fn widget_add(app: AppHandle, key: String, screen: Option<String>, w: f64, h: f64, compact: bool) -> Result<Info, String> {
+    widget_place(app, key, Some(screen.unwrap_or_else(|| "primary".into())), None, None, w, h, compact, Some(true)).await
+}
+
+// A widget put somewhere: on a screen ("cursor", "primary", a screen's id; none: where it is, or the primary
+// one), at x, y (its window, page pixels) or, without them, where it is; this size, compact or whole. Where
+// its cell would be on top of something, or with fresh, it goes to the first free place instead: the others
+// never move. Its opts stay.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn widget_place(app: AppHandle, key: String, screen: Option<String>, x: Option<f64>, y: Option<f64>, w: f64, h: f64, compact: bool, fresh: Option<bool>) -> Result<Info, String> {
     valid(&key)?;
     let (_, sit, list) = now(&app);
-    let s = screen.as_deref().and_then(|s| which_screen(&app, &list, s)).or_else(|| primary_of(&sit, &list)).ok_or("no screen")?;
-    let taken: Vec<Spot> = sit.widgets.iter().filter(|(k, o)| **k != key && o.screen == s.id).map(|(_, o)| o.clone()).collect();
-    let mut spot = free_spot(snap(w.clamp(MIN.0, 2400.0)), snap(h.clamp(MIN.1, 1600.0)), &s, &taken);
+    let before = sit.widgets.get(&key).cloned();
+    let s = match screen.as_deref() {
+        Some("primary") => primary_of(&sit, &list),
+        Some(what) => which_screen(&app, &list, what),
+        None => before.as_ref().and_then(|b| list.iter().find(|s| s.id == b.screen).cloned()),
+    }
+    .or_else(|| primary_of(&sit, &list))
+    .ok_or("no screen")?;
+    let (w, h) = (w.clamp(MIN.0, 2400.0).round(), h.clamp(MIN.1, 1600.0).round());
+    let taken = obstacles(&app, &s.id, &key);
+    let stays = before.as_ref().filter(|b| b.screen == s.id && fresh != Some(true));
+    let at = match (x, y, stays) {
+        (Some(x), Some(y), _) => Some(clamp(Spot { screen: s.id.clone(), x, y, w, h, ..Default::default() }, &s)),
+        (_, _, Some(b)) => Some(clamp(Spot { screen: s.id.clone(), x: b.x, y: b.y, w, h, ..Default::default() }, &s)),
+        _ => None,
+    };
+    let mut spot = match at {
+        Some(p) if !taken.iter().any(|o| Rect::of_spot(&p).over(o)) => p,
+        _ => free_spot(w, h, &s, &taken),
+    };
     spot.compact = compact;
+    spot.opts = before.map(|b| b.opts).unwrap_or_default();
     let k = key.clone();
     let put = spot.clone();
     change(&app, move |sit, _| {
@@ -732,6 +998,29 @@ pub async fn widget_add(app: AppHandle, key: String, screen: Option<String>, w: 
     });
     open(&app, &key, &spot, &list)?;
     restack(&app);
+    let _ = app.emit("desk-changed", ());
+    Ok(info(&app))
+}
+
+// What a widget's ⚙ chose (the folder of the notes…): kept with it, in this situation
+#[tauri::command]
+pub fn widget_opts(app: AppHandle, key: String, opts: BTreeMap<String, String>) -> Result<Info, String> {
+    valid(&key)?;
+    let opts: BTreeMap<String, String> = opts
+        .into_iter()
+        .filter(|(k, v)| valid(k).is_ok() && v.len() <= 200)
+        .take(16)
+        .collect();
+    let mut found = false;
+    change(&app, |sit, _| {
+        if let Some(p) = sit.widgets.get_mut(&key) {
+            p.opts = opts;
+            found = true;
+        }
+    });
+    if !found {
+        return Err("that widget is not on the desktop".into());
+    }
     let _ = app.emit("desk-changed", ());
     Ok(info(&app))
 }
@@ -774,7 +1063,7 @@ pub async fn desk_edit(app: AppHandle, on: Option<bool>) -> Result<Info, String>
         *st.list.lock().unwrap() = list.clone();
         let here = which_screen(&app, &list, "cursor").map(|s| s.id);
         for (i, s) in list.iter().enumerate() {
-            let desk = serde_json::json!({ "screen": s.id, "grid": GRID });
+            let desk = serde_json::json!({ "screen": s.id, "grid": GAP, "inset": INSET });
             let win = WebviewWindowBuilder::new(&app, format!("{OVERLAY}{i}"), WebviewUrl::App("desk.html".into()))
                 .title("Cortex · Edit the desktop")
                 .initialization_script(format!("window.__CORTEX_DESK__ = {desk};"))
@@ -855,6 +1144,9 @@ pub fn dock_fit(app: AppHandle, long: f64, thick: f64) {
         return;
     }
     *st.dock_size.lock().unwrap() = Some(size);
+    if !st.editing.load(Ordering::SeqCst) {
+        *st.dock_rest.lock().unwrap() = Some(size);
+    }
     let (_, sit, list) = now(&app);
     place_dock(&app, &sit, &list);
 }
@@ -897,60 +1189,12 @@ pub fn show_main_window(app: AppHandle) {
     show_main(&app);
 }
 
-// A window's edges (left, top, right, bottom, in real pixels) on the grid of its screen. Moving (no edge):
-// its corner on a point of the grid, its size as it is. Sizing from an edge or corner (WMSZ_*: 1 left,
-// 2 right, 3 top, 4 top left, 5 top right, 6 bottom, 7 bottom left, 8 bottom right): only those edges.
-pub(crate) fn on_grid(r: [i32; 4], s: &Screen, edge: Option<u32>) -> [i32; 4] {
-    let cell = GRID * s.scale;
-    let on = |v: i32, o: i32| o + (((v - o) as f64 / cell).round() * cell).round() as i32;
-    let [mut l, mut t, mut rr, mut b] = r;
-    match edge {
-        None => {
-            let (w, h) = (rr - l, b - t);
-            l = on(l, s.x);
-            t = on(t, s.y);
-            rr = l + w;
-            b = t + h;
-        }
-        Some(e) => {
-            if matches!(e, 1 | 4 | 7) {
-                l = on(l, s.x);
-            }
-            if matches!(e, 2 | 5 | 8) {
-                rr = on(rr, s.x);
-            }
-            if matches!(e, 3 | 4 | 5) {
-                t = on(t, s.y);
-            }
-            if matches!(e, 6 | 7 | 8) {
-                b = on(b, s.y);
-            }
-            // never smaller than a widget can be
-            let (mw, mh) = ((MIN.0 * s.scale).ceil() as i32, (MIN.1 * s.scale).ceil() as i32);
-            if rr - l < mw {
-                if matches!(e, 1 | 4 | 7) {
-                    l = rr - mw;
-                } else {
-                    rr = l + mw;
-                }
-            }
-            if b - t < mh {
-                if matches!(e, 3 | 4 | 5) {
-                    t = b - mh;
-                } else {
-                    b = t + mh;
-                }
-            }
-        }
-    }
-    [l, t, rr, b]
-}
-
 // WINDOWS: what Tauri does not say about a window being moved by hand. Each window of the desktop gets
 // this procedure in front of its own:
-//   WM_ENTERSIZEMOVE    it comes in front of everything while you move it
-//   WM_MOVING/SIZING    in edit mode a widget's edges snap to the grid
-//   WM_EXITSIZEMOVE     done (widgets::moved: its new place)
+//   WM_ENTERSIZEMOVE    it comes in front of everything while you move it (and where it was is kept)
+//   WM_MOVING/SIZING    in edit mode a widget's edges are pulled in line with the others (widgets::pulled),
+//                       and the guides show it
+//   WM_EXITSIZEMOVE     done (widgets::moved: its new place, or back where it was)
 //   WM_WINDOWPOSCHANGING  the window library puts an always-on-bottom window at the bottom at every
 //                       change: when it must be in front, it goes on top of everything instead
 #[cfg(windows)]
@@ -961,7 +1205,7 @@ mod native {
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
     use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow, SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WINDOWPOS,
+        GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId, SetForegroundWindow, SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WINDOWPOS,
         WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_MOVING, WM_SIZING, WM_WINDOWPOSCHANGING,
     };
 
@@ -971,6 +1215,7 @@ mod native {
         top: bool,    // in front for a reason that lasts (edit mode, the dock pushed up)
         moving: bool, // in front while it moves
         sized: bool,  // this move changes its size
+        start: Option<[i32; 4]>, // where it was when the move began
     }
 
     static APP: OnceLock<AppHandle> = OnceLock::new();
@@ -982,7 +1227,7 @@ mod native {
 
     pub fn watch(app: &AppHandle, hwnd: HWND, key: &str) {
         let _ = APP.set(app.clone());
-        WINS.lock().unwrap().push(Win { hwnd: hwnd.0 as isize, key: key.to_string(), top: false, moving: false, sized: false });
+        WINS.lock().unwrap().push(Win { hwnd: hwnd.0 as isize, key: key.to_string(), top: false, moving: false, sized: false, start: None });
         unsafe {
             let _ = SetWindowSubclass(hwnd, Some(proc), 0xC0A8, 0);
         }
@@ -1003,8 +1248,8 @@ mod native {
         }
     }
 
-    pub fn forget(key: &str) {
-        WINS.lock().unwrap().retain(|w| w.key != key);
+    pub fn forget(hwnd: isize) {
+        WINS.lock().unwrap().retain(|w| w.hwnd != hwnd);
     }
 
     fn front(hwnd: HWND, on: bool) {
@@ -1035,38 +1280,74 @@ mod native {
         APP.get().map(|a| a.state::<Widgets>().editing.load(std::sync::atomic::Ordering::SeqCst)).unwrap_or(false)
     }
 
-    // The edges of r on the grid of the screen it is on; while sizing, only the edges being dragged
-    fn snap(r: &mut RECT, edge: Option<u32>) {
+    // The cell of r pulled in line with what is on the screen it is over (not itself); while sizing, only
+    // the edges being dragged. The guides go to the veils of edit mode.
+    fn snap(r: &mut RECT, edge: Option<u32>, key: &str) {
         let Some(app) = APP.get() else { return };
         let list = app.state::<Widgets>().list.lock().unwrap().clone();
-        let Some(s) = super::screen_at(&list, (r.left + r.right) / 2, (r.top + r.bottom) / 2) else { return };
-        [r.left, r.top, r.right, r.bottom] = super::on_grid([r.left, r.top, r.right, r.bottom], s, edge);
+        let Some(s) = super::screen_at(&list, (r.left + r.right) / 2, (r.top + r.bottom) / 2).cloned() else { return };
+        let k = s.scale;
+        let inset = super::INSET;
+        let cell = super::Rect {
+            l: (r.left - s.x) as f64 / k + inset,
+            t: (r.top - s.y) as f64 / k + inset,
+            r: (r.right - s.x) as f64 / k - inset,
+            b: (r.bottom - s.y) as f64 / k - inset,
+        };
+        let (c, mut g) = super::pulled(cell, s.width(), s.height(), &super::obstacles(app, &s.id, key), edge);
+        let px = |v: f64, o: i32| o + (v * k).round() as i32;
+        if edge.is_none() {
+            // moved: the same size in real pixels, whatever the rounding
+            let (w, h) = (r.right - r.left, r.bottom - r.top);
+            r.left = px(c.l - inset, s.x);
+            r.top = px(c.t - inset, s.y);
+            r.right = r.left + w;
+            r.bottom = r.top + h;
+        } else {
+            r.left = px(c.l - inset, s.x);
+            r.top = px(c.t - inset, s.y);
+            r.right = px(c.r + inset, s.x);
+            r.bottom = px(c.b + inset, s.y);
+        }
+        g.screen = s.id.clone();
+        super::show_guides(app, if g.v.is_some() || g.h.is_some() { Some(g) } else { None });
     }
 
     unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _id: usize, _data: usize) -> LRESULT {
         let id = hwnd.0 as isize;
-        let widget = || with(id, |w| w.key != "dock").unwrap_or(false);
+        let widget = || with(id, |w| w.key.clone()).filter(|k| k != "dock");
         match msg {
             WM_ENTERSIZEMOVE => {
-                with(id, |w| w.sized = false);
+                let mut r = RECT::default();
+                let start = unsafe { GetWindowRect(hwnd, &mut r) }.ok().map(|_| [r.left, r.top, r.right, r.bottom]);
+                with(id, |w| {
+                    w.sized = false;
+                    w.start = start;
+                });
                 set_moving(hwnd, true);
             }
-            WM_MOVING if editing() && widget() => snap(unsafe { &mut *(lparam.0 as *mut RECT) }, None),
+            WM_MOVING if editing() => {
+                if let Some(key) = widget() {
+                    snap(unsafe { &mut *(lparam.0 as *mut RECT) }, None, &key);
+                }
+            }
             WM_SIZING => {
                 with(id, |w| w.sized = true);
-                if editing() && widget() {
-                    snap(unsafe { &mut *(lparam.0 as *mut RECT) }, Some(wparam.0 as u32));
+                if let (true, Some(key)) = (editing(), widget()) {
+                    snap(unsafe { &mut *(lparam.0 as *mut RECT) }, Some(wparam.0 as u32), &key);
                 }
             }
             WM_EXITSIZEMOVE => {
                 let done = with(id, |w| {
                     w.moving = false;
-                    (w.key.clone(), w.sized, w.top)
+                    (w.key.clone(), w.sized, w.top, w.start.take())
                 });
-                if let Some((key, sized, top)) = done {
+                if let Some((key, sized, top, start)) = done {
                     front(hwnd, top);
                     if let Some(app) = APP.get().cloned() {
-                        std::thread::spawn(move || super::moved(&app, &key, sized));
+                        // only edit mode keeps them apart: out of it a widget does not move by hand
+                        let start = if editing() { start } else { None };
+                        std::thread::spawn(move || super::moved(&app, &key, sized, start));
                     }
                 }
             }
@@ -1106,8 +1387,10 @@ mod tests {
         let laptop = screen("DISPLAY1 1920x1080", true, 1920, 1040, 1.25);
         let side = screen("DISPLAY2 2560x1440", false, 2560, 1400, 1.0);
         let mut home = Situation { name: "Home".into(), primary: side.id.clone(), dock: "right".into(), widgets: BTreeMap::new() };
-        home.widgets.insert("day".into(), Spot { screen: side.id.clone(), x: 1800.0, y: 24.0, w: 360.0, h: 384.0, compact: false });
-        home.widgets.insert("timer".into(), Spot { screen: laptop.id.clone(), x: 24.0, y: 24.0, w: 168.0, h: 168.0, compact: true });
+        let mut opts = BTreeMap::new();
+        opts.insert("folder".to_string(), "Fisica 1".to_string());
+        home.widgets.insert("day".into(), Spot { screen: side.id.clone(), x: 1800.0, y: 24.0, w: 360.0, h: 384.0, compact: false, opts });
+        home.widgets.insert("timer".into(), Spot { screen: laptop.id.clone(), x: 24.0, y: 24.0, w: 168.0, h: 168.0, compact: true, ..Default::default() });
         // out with the laptop alone: the big screen's widgets, on the laptop; the dock on the same edge
         let away = new_situation(Some(&home), &[laptop.clone()]);
         assert_eq!(away.primary, laptop.id);
@@ -1116,6 +1399,7 @@ mod tests {
         let day = &away.widgets["day"];
         assert_eq!(day.screen, laptop.id);
         assert!(day.x + day.w <= laptop.width(), "{day:?} is off the laptop's screen");
+        assert_eq!(day.opts["folder"], "Fisica 1", "what its ⚙ chose goes with it");
         // the very first time: Windows' main screen, nothing on it
         let first = new_situation(None, &[side.clone(), laptop.clone()]);
         assert_eq!(first.primary, laptop.id);
@@ -1156,36 +1440,63 @@ mod tests {
     }
 
     #[test]
-    fn new_widgets_find_a_free_place_on_the_grid() {
+    fn new_widgets_find_a_free_place_in_line_with_the_others() {
         let s = screen("A 1920x1080", true, 1920, 1040, 1.0);
-        let mut taken = Vec::new();
-        for _ in 0..6 {
-            let p = free_spot(336.0, 288.0, &s, &taken);
-            assert!(p.x >= 0.0 && p.x + p.w <= s.width() && p.y + p.h <= s.height());
-            assert_eq!(p.x % GRID, 0.0);
-            assert_eq!(p.y % GRID, 0.0);
-            assert!(taken.iter().all(|t| !crowds(&p, t)), "{p:?} is in the way of another");
-            taken.push(p);
+        let mut taken: Vec<Rect> = Vec::new();
+        for _ in 0..7 {
+            let p = free_spot(340.0, 340.0, &s, &taken);
+            assert!(p.x >= 0.0 && p.x + p.w <= s.width() && p.y + p.h <= s.height(), "{p:?} is off the screen");
+            let c = Rect::of_spot(&p);
+            assert!(taken.iter().all(|t| !c.crowds(t)), "{p:?} is in the way of another");
+            taken.push(c);
         }
-        // the first one in the top right corner
-        assert!(taken[0].x + taken[0].w > s.width() - 3.0 * GRID && taken[0].y == GRID);
+        // the first one in the top right corner, GAP from both edges; the second under it, GAP apart
+        assert_eq!((taken[0].r, taken[0].t), (s.width() - GAP, GAP));
+        assert_eq!((taken[1].l, taken[1].t), (taken[0].l, taken[0].b + GAP));
+        // then the next column, GAP to the left of the first
+        let col = taken.iter().find(|c| c.l < taken[0].l).unwrap();
+        assert_eq!(col.r, taken[0].l - GAP);
+        // the dock is in the way like a widget
+        let dock = Rect { l: 1600.0, t: 0.0, r: 1920.0, b: 72.0 };
+        let p = Rect::of_spot(&free_spot(340.0, 170.0, &s, &[dock]));
+        assert!(!p.crowds(&dock) && p.t >= dock.b + GAP);
     }
 
     #[test]
-    fn widgets_snap_to_the_grid_of_their_screen() {
-        // a screen at 125%: a cell of the grid is 30 real pixels, from the screen's own corner
-        let mut s = screen("DISPLAY2 1920x1080", false, 1920, 1080, 1.25);
-        s.x = 1920;
-        s.y = -594;
-        // moved: the corner on the nearest point, the size kept
-        assert_eq!(on_grid([1920 + 44, -594 + 16, 1920 + 444, -594 + 316], &s, None), [1920 + 30, -594 + 30, 1920 + 430, -594 + 330]);
-        // sized from the bottom right: those two edges only
-        assert_eq!(on_grid([1950, -564, 2361, -250], &s, Some(8)), [1950, -564, 2370, -264]);
-        // sized from the left: the left edge only
-        assert_eq!(on_grid([1934, -564, 2361, -250], &s, Some(1)), [1920, -564, 2361, -250]);
+    fn a_widget_is_pulled_in_line_with_the_others() {
+        let (sw, sh) = (1920.0, 1040.0);
+        let other = Rect { l: 100.0, t: 100.0, r: 420.0, b: 420.0 };
+        // moved near the right of the other one: GAP from it, its top in line with the other's
+        let (c, g) = pulled(Rect { l: 447.0, t: 106.0, r: 767.0, b: 426.0 }, sw, sh, &[other], None);
+        assert_eq!(c, Rect { l: 440.0, t: 100.0, r: 760.0, b: 420.0 });
+        assert_eq!((g.v, g.h), (Some(440.0), Some(100.0)));
+        assert!(matches!(g.gap, Some((x, _, true)) if x == 430.0), "the label in the middle of the gap: {:?}", g.gap);
+        // near the edge of the screen: GAP from it
+        let (c, _) = pulled(Rect { l: 31.0, t: 600.0, r: 351.0, b: 770.0 }, sw, sh, &[other], None);
+        assert_eq!(c.l, GAP);
+        // far from everything: free, on the fine grid, the size kept
+        let (c, g) = pulled(Rect { l: 803.0, t: 601.0, r: 1123.0, b: 771.0 }, sw, sh, &[other], None);
+        assert_eq!(c, Rect { l: 804.0, t: 600.0, r: 1124.0, b: 770.0 });
+        assert_eq!(g, Guides::default());
+        // a gap only beside the other: far below it, no pull to GAP from its right edge
+        let (c, _) = pulled(Rect { l: 446.0, t: 800.0, r: 766.0, b: 970.0 }, sw, sh, &[other], None);
+        assert_eq!(c.l, 448.0);
+        // sized from the bottom right: those edges only, in line with the other's bottom
+        let (c, g) = pulled(Rect { l: 440.0, t: 100.0, r: 703.0, b: 411.0 }, sw, sh, &[other], Some(8));
+        assert_eq!(c, Rect { l: 440.0, t: 100.0, r: 704.0, b: 420.0 });
+        assert_eq!(g.h, Some(420.0));
         // never smaller than a widget can be
-        let r = on_grid([1950, -564, 1980, -540], &s, Some(8));
-        assert!(r[2] - r[0] >= (MIN.0 * 1.25) as i32 && r[3] - r[1] >= (MIN.1 * 1.25) as i32);
+        let (c, _) = pulled(Rect { l: 440.0, t: 100.0, r: 450.0, b: 110.0 }, sw, sh, &[], Some(8));
+        assert!(c.w() >= MIN.0 - 2.0 * INSET && c.h() >= MIN.1 - 2.0 * INSET);
+    }
+
+    #[test]
+    fn cells_touching_are_not_on_top_of_each_other() {
+        let a = Rect { l: 0.0, t: 0.0, r: 100.0, b: 100.0 };
+        assert!(!a.over(&Rect { l: 100.0, t: 0.0, r: 200.0, b: 100.0 }));
+        assert!(a.over(&Rect { l: 99.0, t: 50.0, r: 200.0, b: 150.0 }));
+        assert!(a.crowds(&Rect { l: 110.0, t: 0.0, r: 200.0, b: 100.0 }));
+        assert!(!a.crowds(&Rect { l: 120.0, t: 0.0, r: 200.0, b: 100.0 }));
     }
 
     #[test]

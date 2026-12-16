@@ -1,9 +1,9 @@
 /* --- css/desk.css: edit mode over one screen (desk.html, js/core/desk.js) ---
-   The desktop dimmed with a dot where the lines of the grid cross (the widgets' corners land on them), the
-   places the dock can go, and the gallery. No bar: the dock is it. White on the dark veil: it is the
-   system, not a page of Cortex. */
+   The desktop dimmed with a dot every 20 px, the guides while a widget moves (a dashed line where it is in
+   line with something, "20" where it keeps that distance), the places the dock can go, and the gallery.
+   No bar: the dock is it. White on the dark veil: it is the system, not a page of Cortex. */
 @import url('fonts.css');
-:root { color-scheme: dark; --g: 24px; --line: rgba(255, 255, 255, 0.18); --dim: rgba(255, 255, 255, 0.62); font-family: 'JetBrains Mono', ui-monospace, monospace; }
+:root { color-scheme: dark; --g: 20px; --line: rgba(255, 255, 255, 0.18); --dim: rgba(255, 255, 255, 0.62); font-family: 'JetBrains Mono', ui-monospace, monospace; }
 html, body { margin: 0; height: 100%; overflow: hidden; color: #ffffff; }
 body {
     background-color: rgba(0, 0, 0, 0.5);
@@ -32,6 +32,19 @@ button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
 .dk-slot.is-bottom { bottom: 8px; }
 
 .is-gallery #dk-slots { display: none; }
+
+/* the guides: under the widgets (they are in front of this page), so they show in the gaps */
+.dk-guide { position: fixed; pointer-events: none; }
+.dk-guide.is-v { top: 0; bottom: 0; width: 0; border-left: 1px dashed rgba(255, 255, 255, 0.8); }
+.dk-guide.is-h { left: 0; right: 0; height: 0; border-top: 1px dashed rgba(255, 255, 255, 0.8); }
+.dk-gap {
+    position: fixed; transform: translate(-50%, -50%); padding: 1px 6px; border-radius: 6px; pointer-events: none;
+    background: #ffffff; color: #000000; font-size: 11px; line-height: 16px;
+}
+.dk-say {
+    position: fixed; left: 50%; bottom: 18%; transform: translateX(-50%); padding: 10px 16px; border-radius: 999px;
+    border: 1px solid var(--line); background: rgba(14, 14, 14, 0.94); font-size: 12px; animation: dk-in 140ms ease-out;
+}
 
 /* the gallery: on the primary screen, clear of the dock's edge (--dock) */
 .dk-gallery {
@@ -75,4 +88,4 @@ button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
 .dk-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .dk-put { height: 36px; padding: 0 20px; border-radius: 999px; border: 1px solid #ffffff; background: #ffffff; color: #000000; font-size: 12px; cursor: pointer; }
 .dk-put:hover { background: rgba(255, 255, 255, 0.85); }
-@media (prefers-reduced-motion: reduce) { body, .dk-gallery { animation: none; } }
+@media (prefers-reduced-motion: reduce) { body, .dk-gallery, .dk-say { animation: none; } }

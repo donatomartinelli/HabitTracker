@@ -3,14 +3,22 @@
 //
 // A widget is a view of the app alone on the desktop: a cell like a module of Cortex (its glass, its rim,
 // its corners), with no name on it, that you use as you use it in the app. Pointing at it changes nothing.
-// Some views can also be compact: then the cell holds the card that Today has for them (the day plan as
-// the timeline of the next hours, all tasks as the tasks of today…). The sizes are the ones of iOS:
-// small, medium, large, extra large; in edit mode you size it as you like, on the grid.
+// Today is four of them: Now (the timer, or what comes next), Today's tasks, Exam and today (the three
+// numbers), Coming up. Some views can also be compact: then the cell holds the card that Today has for
+// them (the day plan as the timeline of the next hours…), drawn for the cell: only its lists scroll. The
+// sizes are the ones of iOS, cells GAP apart (20 px): small, medium, large, extra large; in edit mode you
+// size it as you like. One of each kind: the gallery does not offer what is already on the desktop.
 //
 // The dock is the sections of Cortex and "Edit the desktop" (js/core/desk.js, src-tauri/src/widgets.rs):
-// a section opens the Cortex window on it. Edit mode: a grid over every screen; the widgets stand still
-// with "−" to take them away and a corner to size them; + opens the gallery, where you pick a view, its
-// size and compact or whole; ✓ ends. Alt+Shift+E does the same as the dock's button.
+// a section opens the Cortex window on it. Edit mode: a veil over every screen; the widgets stand still
+// with "−" to take them away, ⚙ for their options (size, compact or whole) and a corner to size them;
+// moved near another they line up with it, and guides show it; + opens the gallery; ✓ ends. Alt+Shift+E
+// does the same as the dock's button. The first time, the desktop comes ready: Today's four widgets and a
+// sheet for notes (seed).
+//
+// The notes widget is a sheet that is always blank: Enter saves, in the folder at its top right (a menu;
+// it stays until you change it). Pinned from the menu, the folder is fixed: only its name shows, until the
+// pin is taken off. Its options live with the widget (widget_opts), not in the synced data.
 //
 // The screens connected now are a situation, with its own widgets, primary screen and dock: Cortex knows
 // it when the screens change (Settings → Desktop: rename them, forget them).
@@ -32,14 +40,14 @@
     const ME = window.CortexWidget || 'main';
     const IS_WIDGET = ME !== 'main';
 
-    // The sizes, page pixels: the window; the cell is inside it, with room around for "−"
-    const SIZES = { s: [168, 168], m: [360, 168], l: [360, 384], xl: [744, 384] };
+    // The sizes, page pixels: the window; the cell is inside it (INSET all round, room for "−" and ⚙), so
+    // windows side by side touch and their cells are 20 px apart: S 150, M 320 × 150, L 320, XL 660 × 320
+    const SIZES = { s: [170, 170], m: [340, 170], l: [340, 340], xl: [680, 340] };
     const SIZE_NAMES = { s: 'Small', m: 'Medium', l: 'Large', xl: 'Extra large' };
     // Views: a module as it is in the app. card = the card of Today it can be, compact; sw = its switch in
     // Settings → Modules; size = the one the gallery picks first.
     const VIEWS = [
-        ['today', 'today', null, 'Today', 'The Today page', null, 'Today', 'today', 'today', 'l'],
-        ['tasks', 'tasks', 'tasks', 'All tasks', 'Today and the other days, with to-dos and routines', null, 'Today', 'today', 'tasks', 'l'],
+        ['tasks', 'tasks', 'tasks', 'Today’s tasks', 'What is left today, to tick off; whole, every day with to-dos and routines', null, 'Today', 'today', 'tasks', 'l'],
         ['review', 'review', null, 'Weekly review', 'The week in numbers, habits and consistency', null, 'Today', 'today', 'review', 'xl'],
         ['day', 'plan', 'timeline', 'Day plan', 'The day hour by hour; compact, the next hours', 'plan', 'Plan', 'plan', 'plan', 'l'],
         ['planner', 'planner', null, 'Week', 'Seven days side by side', 'planner', 'Plan', 'plan', 'planner', 'xl'],
@@ -70,17 +78,27 @@
     ].map(([key, mod, card, name, desc, sw, group, sec, tab, size]) => ({ key, mod, card, name, desc, sw, group, sec, tab, size }));
     // Cards of Today with no module of their own: only compact
     const CARDS = [
-        ['timer', 'now', 'Timer', 'The running timer, or what comes next', 'm'],
+        ['timer', 'now', 'Now', 'What you are on, with the timer; or what comes next', 'm'],
+        ['facts', 'facts', 'Exam and today', 'Days to the next exam, focus and tasks done today', 'm'],
+        ['events', 'events', 'Coming up', 'What has a time today, and the events of the next days', 'l'],
         ['card_study', 'study', 'Study windows', 'Where and when you study today', 'l'],
         ['card_routines', 'routines', 'Routines', 'Your routine checklists', 'l']
     ].map(([key, card, name, desc, size]) => ({ key, mod: null, card, name, desc, sw: null, group: 'Today', sec: 'today', tab: 'today', size }));
-    const ALL = VIEWS.concat(CARDS);
+    // Today first, in the order of its four widgets
+    const FIRST = ['timer', 'tasks', 'facts', 'events'];
+    const ALL = VIEWS.concat(CARDS).sort((a, b) => (FIRST.includes(b.key) - FIRST.includes(a.key)) || (FIRST.indexOf(a.key) - FIRST.indexOf(b.key)));
+    // A widget of before: the whole Today page is Now
+    const LEGACY = { today: 'timer' };
     const GROUPS = ['Today', 'Plan', 'Notes', 'Study', 'Money', 'Gym', 'Food'];
     const find = (key) => ALL.find(k => k.key === key) || null;
     // the views of the modules switched on for this computer (Settings → Modules)
     const offered = () => ALL.filter(k => !k.sw || typeof isModuleEnabled !== 'function' || isModuleEnabled(k.sw));
     // which sizes make sense: compact from small up, whole from medium up
     const sizesOf = (k, compact) => (compact ? ['s', 'm', 'l'] : ['m', 'l', 'xl']);
+    // a spot of that size (a pixel or two off after a move on a screen at 125%)
+    const sizeIs = (k, p) => Math.abs(SIZES[k][0] - p.w) <= 2 && Math.abs(SIZES[k][1] - p.h) <= 2;
+    // compact first for Today: there a card is the point
+    const kindsOf = (k) => (k.mod && k.card ? (k.group === 'Today' ? ['compact', 'whole'] : ['whole', 'compact']) : k.mod ? ['whole'] : ['compact']);
 
     if (!T || !T.core || typeof BroadcastChannel !== 'function') {
         window.CortexWidgets = { available: false, kinds: ALL, changed() {}, live: () => false, applying: () => false, reloadAll() {} };
@@ -166,17 +184,18 @@
         else if (m.t === 'bye') live.delete(m.from);
         else if (m.t === 'show') showHere(m);
         // the gallery of edit mode (desk.html): what can go on the desktop
-        else if (m.t === 'desk-catalog?') post({ t: 'desk-catalog', groups: GROUPS, sizes: SIZES, sizeNames: SIZE_NAMES, items: catalog() });
+        else if (m.t === 'desk-catalog?') refresh().then(() => post({ t: 'desk-catalog', groups: GROUPS, sizes: SIZES, sizeNames: SIZE_NAMES, items: catalog() }));
     };
 
+    // One of each kind: what is on the desktop already is not offered
     function catalog() {
         const on = (info && info.widgets) || {};
-        return offered().map(k => ({
+        const has = (k) => Boolean(on[k.key] || Object.keys(LEGACY).some(old => LEGACY[old] === k.key && on[old]));
+        return offered().filter(k => !has(k)).map(k => ({
             key: k.key, name: k.name, desc: k.desc, group: k.group, icon: k.sec, size: k.size,
-            // whole, compact, or both
-            kinds: k.mod && k.card ? ['whole', 'compact'] : k.mod ? ['whole'] : ['compact'],
+            kinds: kindsOf(k),
             sizes: { whole: sizesOf(k, false), compact: sizesOf(k, true) },
-            on: Boolean(on[k.key])
+            on: false
         }));
     }
 
@@ -245,23 +264,36 @@
         onEditing(editing);
     }
 
+    // What this widget is on the desktop now (src-tauri/src/widgets.rs: its spot, with its opts)
+    let mine = null;
+    const lookMine = () => invoke('desk_info').then((i) => { mine = (i && i.widgets && i.widgets[ME]) || null; return mine; }).catch(() => null);
+
+    // Put it again: this size, compact or whole, where it is (or the first free place). A Cortex from
+    // before widget_place: the gallery's way, which also finds it a free place.
+    const place = (w, h, compact) => invoke('widget_place', { key: ME, w, h, compact })
+        .catch(() => invoke('widget_add', { key: ME, w, h, compact }))
+        .catch((e) => say(String(e && e.message || e)));
+
     function mountWidget() {
-        const me = find(ME);
+        const me = find(LEGACY[ME] || ME);
         if (!me) return;
         const compact = !me.mod || (window.__CORTEX_COMPACT__ === true && Boolean(me.card));
         if (compact) document.documentElement.dataset.compact = '';
         satellite(ME);
 
-        // edit mode: it stands still; "−" takes it away, the corner sizes it, anywhere else moves it
+        // edit mode: it stands still; "−" takes it away, ⚙ its options, the corner sizes it, anywhere else moves it
         const cover = document.createElement('div');
         cover.className = 'wg-edit';
         cover.hidden = true;
         cover.innerHTML = `
             <button type="button" class="wg-minus" aria-label="Take ${esc(me.name)} off the desktop" title="Take it off the desktop">${icon('minus', 14)}</button>
-            <span class="wg-corner" title="Drag to size it"></span>`;
+            <button type="button" class="wg-gear" aria-label="Options of ${esc(me.name)}" title="Options" aria-expanded="false">${icon('settings', 14)}</button>
+            <span class="wg-corner" title="Drag to size it"></span>
+            <div class="wg-opts" role="dialog" aria-label="Options of ${esc(me.name)}" hidden></div>`;
         document.body.appendChild(cover);
+        const opts = cover.querySelector('.wg-opts'), gear = cover.querySelector('.wg-gear');
         cover.addEventListener('pointerdown', (e) => {
-            if (e.button !== 0 || e.target.closest('.wg-minus')) return;
+            if (e.button !== 0 || e.target.closest('.wg-minus, .wg-gear, .wg-opts')) return;
             e.preventDefault();
             const w = thisWindow();
             if (e.target.closest('.wg-corner')) w.startResizeDragging('SouthEast').catch(() => {});
@@ -271,13 +303,45 @@
             post({ t: 'bye' });
             invoke('widget_remove', { key: ME }).catch(() => {});
         });
-        onEditing = (on) => { cover.hidden = !on; };
+
+        // ⚙: its size and, for a view that can be both, compact or whole
+        const kinds = kindsOf(me);
+        const showOpts = (on) => {
+            opts.hidden = !on;
+            gear.setAttribute('aria-expanded', String(on));
+            if (!on) return;
+            const sizes = sizesOf(me, compact);
+            const now = mine ? sizes.find(k => sizeIs(k, mine)) : null;
+            opts.innerHTML = `
+                <div class="wg-opts-row"><span>Size</span><div class="wg-seg" role="group" aria-label="Size">${sizes.map(k =>
+                    `<button type="button" data-size="${k}" aria-pressed="${k === now}" class="${k === now ? 'is-on' : ''}" title="${SIZE_NAMES[k]}">${k.toUpperCase()}</button>`).join('')}</div></div>
+                ${kinds.length > 1 ? `<div class="wg-opts-row"><span>Show</span><div class="wg-seg" role="group" aria-label="Compact or whole">${kinds.map(k =>
+                    `<button type="button" data-kind="${k}" aria-pressed="${(k === 'compact') === compact}" class="${(k === 'compact') === compact ? 'is-on' : ''}">${k === 'compact' ? 'Card' : 'Whole'}</button>`).join('')}</div></div>` : ''}`;
+        };
+        gear.addEventListener('click', () => { if (opts.hidden) lookMine().then(() => showOpts(true)); else showOpts(false); });
+        opts.addEventListener('click', (e) => {
+            const b = e.target.closest('button');
+            if (!b) return;
+            if (b.dataset.size) { const [w, h] = SIZES[b.dataset.size]; place(w, h, compact).then(() => lookMine().then(() => showOpts(true))); return; }
+            if (b.dataset.kind) {
+                const toCompact = b.dataset.kind === 'compact';
+                if (toCompact === compact) return;
+                // the size it has, if it makes sense for the other kind
+                const ok = sizesOf(me, toCompact);
+                const now = mine ? ok.find(k => sizeIs(k, mine)) : null;
+                const [w, h] = now ? [mine.w, mine.h] : SIZES[ok.includes(me.size) ? me.size : ok[1] || ok[0]];
+                place(w, h, toCompact);
+            }
+        });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !opts.hidden) { e.preventDefault(); showOpts(false); } });
+        onEditing = (on) => { cover.hidden = !on; if (!on) showOpts(false); };
 
         if (compact) {
             // a card is too small for the window that picks what to focus on: that opens in Cortex
             window.openTimerModal = () => openInMain({ timer: true });
             mountCard(me.card);
-        } else mountModule(me.mod);
+        } else if (me.key === 'notes_write') mountNote();
+        else mountModule(me.mod);
     }
 
     // A view: the module itself, alone in the window
@@ -293,12 +357,13 @@
         redraw = () => { const m = dashboardModules[mod]; if (m && typeof m.render === 'function') m.render(); };
     }
 
-    // Compact: a card of Today in a cell, redrawn when the minute, the timer or the data change
+    // Compact: a card of Today filling the cell, redrawn when the minute, the timer or the data change.
+    // The cell never scrolls: its lists do (css/shell.css).
     function mountCard(card) {
         window.renderQuadrantLayout = () => {};     // nothing else is drawn in this window
         const wrap = document.getElementById('app-content-wrapper');
         if (!wrap) return;
-        wrap.innerHTML = '<div class="quadrant-cell wg-cell"><div id="wg-card" class="wg-card"></div></div>';
+        wrap.innerHTML = `<div class="quadrant-cell wg-cell"><div id="wg-card" class="wg-card" data-kind="${esc(card)}"></div></div>`;
         let sig = '';
         const draw = (force) => {
             const box = document.getElementById('wg-card');
@@ -309,16 +374,79 @@
                 : 'idle';
             const next = `${new Date().getMinutes()}|${now}`;
             if (!force && next === sig) { if (running && card === 'now') CortexToday.liveTick(box); return; }
+            // never under the pointer's feet while a list is being scrolled… only its place is kept
+            const list = box.querySelector('.today-tasks, .hud-timeline, .wg-evs, .today-routines');
+            const top = list ? list.scrollTop : 0;
             sig = next;
             // a card with nothing to say says so: a widget is never an empty frame
             const html = CortexToday.cardHtml(card) || `<div class="today-empty">${card === 'exam' ? 'No exam ahead.' : 'Nothing to show today.'}</div>`;
-            box.innerHTML = `<div class="today-card hud-card" data-card="${esc(card)}">${html}</div>`;
+            box.innerHTML = `<div class="today-card" data-card="${esc(card)}">${html}</div>`;
+            const again = box.querySelector('.today-tasks, .hud-timeline, .wg-evs, .today-routines');
+            if (again) again.scrollTop = top;
             CortexToday.bindCards(box);
         };
         redraw = () => draw(true);
         draw(true);
         setInterval(() => draw(false), 1000);
         wrap.addEventListener('click', () => setTimeout(() => draw(true), 0));
+    }
+
+    // The notes widget: a blank sheet. Enter saves (Shift+Enter: a new line) in the folder at the top right.
+    // The folder is a menu and stays until you change it; the pin beside a folder fixes it: then only its
+    // name shows, with the pin to take it off.
+    function mountNote() {
+        window.renderQuadrantLayout = () => {};
+        const wrap = document.getElementById('app-content-wrapper');
+        if (!wrap) return;
+        wrap.innerHTML = `
+            <div class="quadrant-cell wg-cell"><div class="wg-note">
+                <div class="wg-note-head"></div>
+                <textarea class="wg-note-text" placeholder="Write. Enter saves" aria-label="Note" spellcheck="true"></textarea>
+                <div class="wg-note-said" aria-live="polite"></div>
+            </div></div>`;
+        const head = wrap.querySelector('.wg-note-head'), ta = wrap.querySelector('.wg-note-text'), said = wrap.querySelector('.wg-note-said');
+        let o = {}, open = false, saidTimer = 0;
+        const folders = () => (typeof noteCategories !== 'undefined' && Array.isArray(noteCategories) ? noteCategories : []);
+        const fallback = () => (typeof getTargetCategoryForWrite === 'function' ? getTargetCategoryForWrite() : 'Inbox');
+        const folder = () => (o.folder && folders().includes(o.folder) ? o.folder : fallback());
+        const pinned = () => o.pinned === '1' && Boolean(o.folder) && folders().includes(o.folder);
+        const keep = (next) => { o = next; invoke('widget_opts', { key: ME, opts: o }).catch(() => {}); };
+        const draw = () => {
+            const f = folder();
+            ta.setAttribute('aria-label', `Note in ${f}`);
+            head.innerHTML = pinned()
+                ? `<button type="button" class="wg-pin is-on" data-unpin aria-label="Take the pin off ${esc(f)}" title="Take the pin off">${icon('pin', 14)}</button><span class="wg-folder is-fixed">${esc(f)}</span>`
+                : `<button type="button" class="wg-folder" data-menu aria-haspopup="menu" aria-expanded="${open}">${esc(f)}${icon('down', 14)}</button>
+                   ${open ? `<div class="wg-menu" role="menu" aria-label="Folders">${folders().map(c => `
+                        <div class="wg-menu-row">
+                            <button type="button" role="menuitemradio" aria-checked="${c === f}" class="wg-pick ${c === f ? 'is-on' : ''}" data-pick="${esc(c)}">${esc(c)}</button>
+                            <button type="button" class="wg-pin" data-pin="${esc(c)}" aria-label="Pin ${esc(c)}: every note goes there" title="Pin: every note goes here">${icon('pin', 14)}</button>
+                        </div>`).join('')}</div>` : ''}`;
+        };
+        head.addEventListener('click', (e) => {
+            const b = e.target.closest('button');
+            if (!b) return;
+            if (b.hasAttribute('data-menu')) open = !open;
+            else if (b.dataset.pick) { keep({ folder: b.dataset.pick }); open = false; ta.focus(); }
+            else if (b.dataset.pin) { keep({ folder: b.dataset.pin, pinned: '1' }); open = false; ta.focus(); }
+            else if (b.hasAttribute('data-unpin')) keep({ folder: o.folder });
+            draw();
+        });
+        document.addEventListener('pointerdown', (e) => { if (open && !head.contains(e.target)) { open = false; draw(); } });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { open = false; draw(); } });
+        const save = () => {
+            const text = ta.value;
+            const n = text.trim() && typeof addNote === 'function' ? addNote(text, folder(), true) : null;
+            if (!n) return;
+            ta.value = '';
+            said.textContent = `Saved in ${n.folder || folder()}`;
+            clearTimeout(saidTimer);
+            saidTimer = setTimeout(() => { said.textContent = ''; }, 2500);
+        };
+        ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); save(); } });
+        lookMine().then((m) => { o = Object.assign({}, (m && m.opts) || {}); draw(); });
+        redraw = draw;
+        draw();
     }
 
     // The dock on the desktop: the sections of Cortex, and the button of edit mode. In edit mode the dock
@@ -428,6 +556,35 @@
         return now;
     }
 
+    // The first time on this computer the desktop comes ready, on the primary screen and clear of the dock:
+    // Today's tasks and a sheet for notes on the right; Now, Exam and today, Coming up on the left. Once:
+    // after that the desktop is yours (what you take away stays away). A Cortex from before widget_place
+    // cannot put them where they go: it waits for the next one.
+    const READY = 'cortex_desk_ready';
+    async function seed(i) {
+        if (!i || !window.cortexStore || cortexStore.getItem(READY) === '1') return;
+        if (Object.keys(i.widgets || {}).length) { cortexStore.setItem(READY, '1'); return; }
+        const s = (i.screens || []).find(x => x.id === i.primary) || (i.screens || [])[0];
+        if (!s) return;
+        const sw = s.w / s.scale;
+        // the windows (page pixels): a column 10 px in from each edge, so the cells are 20 px in; past the dock's pill on its side
+        const left = i.dock === 'left' ? 74 : 10, right = sw - SIZES.l[0] - (i.dock === 'right' ? 74 : 10);
+        const plan = [
+            ['tasks', right, 10, 'l', true], ['notes_write', right, 350, 'l', false],
+            ['timer', left, 10, 'm', true], ['facts', left, 180, 'm', true], ['events', left, 350, 'l', true]
+        ];
+        const on = offered();
+        try {
+            for (const [key, x, y, size, compact] of plan) {
+                if (!on.includes(find(key))) continue;
+                const [w, h] = SIZES[size];
+                await invoke('widget_place', { key, screen: s.id, x, y, w, h, compact });
+            }
+            cortexStore.setItem(READY, '1');
+            refresh();
+        } catch (e) { console.warn('[widgets] the ready desktop waits for a newer Cortex', e); }
+    }
+
     const EDGE_NAMES = { left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom' };
 
     // Settings → Desktop (js/core/settings-page.js calls these two)
@@ -448,7 +605,7 @@
         const count = Object.keys(info.widgets || {}).length;
         return `
             ${group('', `
-                ${row('Edit the desktop', `Add widgets, move and size them, choose the primary screen and the dock’s edge. <kbd class="cx-kbd">Alt Shift E</kbd>`, `<button type="button" class="cx-btn is-primary" data-wg-edit>${info.editing ? 'Done' : 'Edit'}</button>`)}
+                ${row('Edit the desktop', `Add widgets, move and size them (they line up 20 px apart), their options from ⚙, the primary screen and the dock’s edge. <kbd class="cx-kbd">Alt Shift E</kbd>`, `<button type="button" class="cx-btn is-primary" data-wg-edit>${info.editing ? 'Done' : 'Edit'}</button>`)}
                 ${row('Start with Windows', 'When you sign in Cortex opens hidden: the dock, your widgets and the icon next to the clock are there.', sw('cx-autostart', info.autostart))}
             `)}
             ${group(`Now: ${esc(info.name)}`, `
@@ -534,6 +691,6 @@
         if (IS_WIDGET) { setTimeout(mountWidget, 0); return; }
         // the main window is up (again): the widgets ask for the state
         post({ t: 'main-up' });
-        refresh();
+        refresh().then(seed);
     });
 })();

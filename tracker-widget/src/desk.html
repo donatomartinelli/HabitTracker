@@ -6,10 +6,15 @@
 <title>Edit the desktop</title>
 <link rel="stylesheet" href="css/desk.css">
 </head>
-<!-- Edit mode, over one screen (src-tauri/src/widgets.rs: desk_edit, js/core/desk.js): a grid of dots; the
+<!-- Edit mode, over one screen (src-tauri/src/widgets.rs: desk_edit, js/core/desk.js): a veil of dots; the
      widgets and the dock are in front of it. There is no bar: the dock is it (Add, the next screen, Done:
-     js/core/widgets.js). Here: the places the dock can go, and the gallery on the primary screen. -->
+     js/core/widgets.js). Here: the guides while a widget moves, the places the dock can go, and the
+     gallery on the primary screen. -->
 <body>
+<div class="dk-guide is-v" id="dk-gv" hidden></div>
+<div class="dk-guide is-h" id="dk-gh" hidden></div>
+<span class="dk-gap" id="dk-gap" hidden></span>
+<div class="dk-say" id="dk-say" role="status" hidden></div>
 <div id="dk-slots"></div>
 <div class="dk-gallery" id="dk-gallery" role="dialog" aria-label="Add a widget" hidden>
     <div class="dk-list" id="dk-list" role="listbox" aria-label="Views of Cortex"></div>
