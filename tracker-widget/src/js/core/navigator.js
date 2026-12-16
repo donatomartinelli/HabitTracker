@@ -839,6 +839,7 @@ window.addEventListener('DOMContentLoaded', () => {
     });
 
     document.addEventListener('keydown', (e) => {
+        if (!CortexKeys.appKeys()) return;
         if (e.key === 'Escape' && isMoreOpen()) { e.stopPropagation(); closeMoreSheet(true); }
         // Alt+1..7 → sections, Alt+0 → tiles
         if (e.altKey && !e.ctrlKey && !e.metaKey) {

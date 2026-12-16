@@ -922,6 +922,7 @@ window.onclick = function(event) {
 };
 
 document.addEventListener('keydown', (e) => {
+    if (!CortexKeys.appKeys()) return;
     if (CortexKeys.isTyping(e)) return;
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     const anyModalOpen = Array.from(document.querySelectorAll('.modal-overlay')).some(m => m.style.display === 'flex');
@@ -1730,6 +1731,7 @@ async function setHudTemporaryExpansion(shouldExpand) {
 }
 
 document.addEventListener('keydown', (e) => {
+    if (!CortexKeys.appKeys()) return;     // T, H, V: not in the dock nor in a widget
     if (e.altKey && (e.key === 'h' || e.key === 'H')) {
         e.preventDefault();
         toggleHudMode();

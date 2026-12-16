@@ -996,6 +996,7 @@ window.addEventListener('DOMContentLoaded', () => {
     });
 
     document.addEventListener('keydown', (e) => {
+        if (!CortexKeys.appKeys()) return;     // undo is the main window's
         if (CortexKeys.isTyping(e)) {
             return; // Lascia il Ctrl+Z nativo del testo quando stai scrivendo in un campo
         }

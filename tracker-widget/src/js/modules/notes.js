@@ -688,6 +688,7 @@ function openNotesOf(name) {
 
     // N on this page starts a note here; anywhere else it opens the quick sheet
     document.addEventListener('keydown', (e) => {
+        if (!CortexKeys.appKeys()) return;     // in the dock and the widgets N is a letter, nothing more
         const quick = e.altKey && (e.key === 'n' || e.key === 'N');
         if (!quick && (CortexKeys.isTyping(e) || e.ctrlKey || e.altKey || e.metaKey || !/^n$/i.test(e.key))) return;
         if (!quick && [...document.querySelectorAll('.modal-overlay')].some(m => m.style.display === 'flex')) return;

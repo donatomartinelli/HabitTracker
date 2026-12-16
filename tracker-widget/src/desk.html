@@ -7,16 +7,9 @@
 <link rel="stylesheet" href="css/desk.css">
 </head>
 <!-- Edit mode, over one screen (src-tauri/src/widgets.rs: desk_edit, js/core/desk.js): a grid of dots; the
-     widgets and the dock are in front of it. The bar: which screen, whether it is the primary one, + (the
-     gallery) and ✓ (done). On the primary screen, the places the dock can go. -->
+     widgets and the dock are in front of it. There is no bar: the dock is it (Add, the next screen, Done:
+     js/core/widgets.js). Here: the places the dock can go, and the gallery on the primary screen. -->
 <body>
-<div class="dk-bar" role="toolbar" aria-label="Edit the desktop">
-    <span class="dk-name" id="dk-name"></span>
-    <button type="button" class="dk-chip" id="dk-primary"></button>
-    <span class="dk-sit" id="dk-sit"></span>
-    <button type="button" class="dk-round" id="dk-add" aria-label="Add a widget" title="Add a widget" aria-expanded="false" aria-controls="dk-gallery" data-icon="add"></button>
-    <button type="button" class="dk-round is-main" id="dk-done" aria-label="Done" title="Done (Esc)" data-icon="check"></button>
-</div>
 <div id="dk-slots"></div>
 <div class="dk-gallery" id="dk-gallery" role="dialog" aria-label="Add a widget" hidden>
     <div class="dk-list" id="dk-list" role="listbox" aria-label="Views of Cortex"></div>

@@ -321,7 +321,10 @@
         wrap.addEventListener('click', () => setTimeout(() => draw(true), 0));
     }
 
-    // The dock on the desktop: the sections of Cortex, and the button of edit mode
+    // The dock on the desktop: the sections of Cortex, and the button of edit mode. In edit mode the dock
+    // itself is the bar (there is no other, so nothing covers it on any edge): + opens the gallery on this
+    // screen (js/core/desk.js), the screen button sends the dock and the primary role to the next screen,
+    // ✓ ends. Dragging it takes it to another edge or screen.
     function mountDock() {
         satellite('dock');
         window.renderQuadrantLayout = () => {};
@@ -329,19 +332,29 @@
         nav.className = 'desk-dock';
         nav.setAttribute('aria-label', 'Cortex');
         document.body.appendChild(nav);
-        let edge = 'left';
+        let edge = 'left', screens = [], primary = '';
         const vertical = () => edge === 'left' || edge === 'right';
         const sections = () => (typeof visibleSections === 'function' ? visibleSections() : Object.keys(NAV_SECTIONS || {}));
+        const nextScreen = () => {
+            const S = screens.slice().sort((a, b) => a.x - b.x || a.y - b.y);
+            return S.length > 1 ? S[(S.findIndex(s => s.id === primary) + 1) % S.length] : null;
+        };
         let built = '';
         const draw = () => {
-            const keys = sections();
-            const now = `${keys.join()}|${editing}`;
+            const keys = sections(), next = editing ? nextScreen() : null;
+            const now = `${keys.join()}|${editing}|${next ? next.id : ''}`;
             if (now !== built) {
                 built = now;
-                nav.innerHTML = `
+                nav.classList.toggle('is-editing', editing);
+                nav.innerHTML = editing ? `
+                    <button type="button" class="dd-item dd-word" data-add aria-label="Add a widget" title="Add a widget">${icon('add', 20)}<span>Add</span></button>
+                    ${next ? `<button type="button" class="dd-item dd-word" data-screen="${esc(next.id)}" title="The dock and the primary screen go to ${esc(next.name)}">${icon('computer', 20)}<span>${esc(next.name)}</span></button>` : ''}
+                    <span class="dd-line" aria-hidden="true"></span>
+                    <button type="button" class="dd-item dd-word is-done" data-edit aria-label="Done" title="Done (Esc)">${icon('check', 20)}<span>Done</span></button>`
+                    : `
                     ${keys.map(k => `<button type="button" class="dd-item" data-sec="${k}" aria-label="${esc(NAV_SECTIONS[k].label)}" title="${esc(NAV_SECTIONS[k].label)}">${icon(k, 22)}</button>`).join('')}
                     <span class="dd-line" aria-hidden="true"></span>
-                    <button type="button" class="dd-item ${editing ? 'is-done' : ''}" data-edit aria-label="${editing ? 'Done' : 'Edit the desktop'}" title="${editing ? 'Done (Esc)' : 'Edit the desktop (Alt+Shift+E)'}">${icon(editing ? 'check' : 'arrange', 22)}</button>`;
+                    <button type="button" class="dd-item" data-edit aria-label="Edit the desktop" title="Edit the desktop (Alt+Shift+E)">${icon('arrange', 22)}</button>`;
             }
             document.documentElement.dataset.edge = edge;
             requestAnimationFrame(fit);
@@ -352,23 +365,46 @@
             if (!r.width) return;
             invoke('dock_fit', { long: (vertical() ? r.height : r.width) + 16, thick: (vertical() ? r.width : r.height) + 16 }).catch(() => {});
         };
+        const look = () => invoke('desk_info').then((i) => {
+            if (!i) return;
+            screens = i.screens || [];
+            primary = i.primary || '';
+            if (i.dock) edge = i.dock;
+            draw();
+        }).catch(() => {});
+        let dragged = false;
         nav.addEventListener('click', (e) => {
             const b = e.target.closest('button');
-            if (!b) return;
+            if (!b || dragged) { dragged = false; return; }
             if (b.hasAttribute('data-edit')) { invoke('desk_edit', { on: !editing }).catch(() => {}); return; }
+            if (b.hasAttribute('data-add')) { post({ t: 'desk-gallery' }); return; }
+            if (b.dataset.screen) { invoke('desk_primary', { screen: b.dataset.screen }).then(look).catch(() => {}); return; }
             if (editing || !b.dataset.sec) return;
             openInMain({ sec: b.dataset.sec });
         });
-        // in edit mode the dock moves: to another edge, or another screen (that one becomes the primary one)
+        // in edit mode the dock moves: to another edge, or another screen (that one becomes the primary one).
+        // A press that moves is a drag; one that stays is a click on the button under it.
+        let press = null;
         nav.addEventListener('pointerdown', (e) => {
-            if (!editing || e.button !== 0 || e.target.closest('[data-edit]')) return;
-            e.preventDefault();
+            dragged = false;
+            press = editing && e.button === 0 ? [e.clientX, e.clientY] : null;
+        });
+        nav.addEventListener('pointermove', (e) => {
+            if (!press || !(e.buttons & 1) || Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 5) return;
+            press = null;
+            dragged = true;
             thisWindow().startDragging().catch(() => {});
         });
+        nav.addEventListener('pointerup', () => { press = null; });
+        // Esc ends edit mode (or closes the gallery first), as on the screen's own page
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && editing) { e.preventDefault(); post({ t: 'desk-esc' }); }
+        });
         listen('dock-edge', (e) => { edge = String(e.payload || 'left'); draw(); });
-        invoke('desk_info').then((i) => { if (i && i.dock) { edge = i.dock; draw(); } }).catch(() => {});
-        onEditing = draw;
+        listen('desk-changed', look);
+        onEditing = (on) => { draw(); if (on) look(); };
         redraw = draw;
+        look();
         draw();
     }
 

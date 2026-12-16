@@ -344,6 +344,7 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 document.addEventListener('keydown', (e) => {
+    if (!CortexKeys.appKeys()) return;     // the dock and the widgets on the desktop have no command bar
     if (isStagingActive && document.activeElement && !document.activeElement.classList.contains('staging-cmd-input')) {
         const termInput = document.getElementById('terminal-input');
         if (document.activeElement !== termInput) {

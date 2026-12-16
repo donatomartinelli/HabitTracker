@@ -3,7 +3,8 @@
 //
 // A number that counts down pulls your eyes to it, so here it is not there: the moving background
 // breathes (js/modules/backdrop.js, also when it is off in Settings) behind what you are doing, and a
-// tap shows the time for three seconds. The controls leave when you stop moving and come back as soon
+// tap shows the time for three seconds, small. The mouse and the tap stir the field as they do
+// everywhere. Under the title: what comes next. T makes the window glass here too (css/focus.css). The controls leave when you stop moving and come back as soon
 // as you move. Past the end the session goes on (overstudy) and the buttons to finish stay in sight.
 // The card on Overview has no animation: the time, plain.
 
@@ -16,12 +17,18 @@
     let open = false, idleT = 0, peekT = 0, holding = '';
 
     const clockAt = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-    // Under the title: where you are in the session. The time of the end is with the time (a tap away)
+    // Under the title: what comes next, after a pause or the minutes past the plan.
+    // The time of the end is with the time (a tap away)
+    function nextStep() {
+        const next = focusPlaylist[currentPlaylistIndex + 1];
+        if (!next) return 'the last one';
+        if (next.type === 'break') return `then a ${next.duration} min break`;
+        return `then ${typeof focusTitleWithSubject === 'function' ? focusTitleWithSubject(next) : next.title}`;
+    }
     function where(phase) {
-        if (isPomodoroPaused) return 'Paused';
-        if (isOverstudy()) return `Overstudy, ${phase.credited} min counted`;
-        if (phase.type === 'break') return `${phase.duration} minutes`;
-        return phase.phaseLabel ? `${phase.phaseLabel[0].toUpperCase()}${phase.phaseLabel.slice(1)}` : '';
+        const state = isPomodoroPaused ? 'Paused' : isOverstudy() ? `Overstudy, ${phase.credited} min counted` : '';
+        const line = [state, nextStep()].filter(Boolean).join(' · ');
+        return line[0].toUpperCase() + line.slice(1);
     }
 
     // The background of the session: held at full strength, at the pace of a slow breath; still when you pause

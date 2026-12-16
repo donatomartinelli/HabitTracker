@@ -174,8 +174,8 @@
     }
 
     // ------------------------------------------------------------------ events
-    // (in focus mode nothing stirs it: it has to stay calm)
-    const point = (p) => { move = held ? null : p; if (!moveId) moveId = requestAnimationFrame(() => { moveId = 0; if (running) tell('pointer', move); }); };
+    // (in focus mode too: the mouse and a click stir it as they do everywhere)
+    const point = (p) => { move = p; if (!moveId) moveId = requestAnimationFrame(() => { moveId = 0; if (running) tell('pointer', move); }); };
     function pace() { if (running) tell('limit', (!document.hasFocus() || onBattery) ? 20 : 144); }
     function fit() { if (canvas) tell('size', innerWidth, innerHeight, window.devicePixelRatio || 1); }
     function bindEvents() {

@@ -1,6 +1,7 @@
 /* --- css/desk.css: edit mode over one screen (desk.html, js/core/desk.js) ---
-   The desktop dimmed with a dot where the lines of the grid cross (the widgets' corners land on them), a bar,
-   the places the dock can go, and the gallery. White on the dark veil: it is the system, not a page of Cortex. */
+   The desktop dimmed with a dot where the lines of the grid cross (the widgets' corners land on them), the
+   places the dock can go, and the gallery. No bar: the dock is it. White on the dark veil: it is the
+   system, not a page of Cortex. */
 @import url('fonts.css');
 :root { color-scheme: dark; --g: 24px; --line: rgba(255, 255, 255, 0.18); --dim: rgba(255, 255, 255, 0.62); font-family: 'JetBrains Mono', ui-monospace, monospace; }
 html, body { margin: 0; height: 100%; overflow: hidden; color: #ffffff; }
@@ -17,26 +18,6 @@ button { font: inherit; color: inherit; }
 button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
 [hidden] { display: none !important; }
 
-/* the bar */
-.dk-bar {
-    position: fixed; top: var(--bar-y, 18px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px;
-    padding: 6px; border-radius: 999px; background: rgba(12, 12, 12, 0.86); border: 1px solid var(--line);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 12px 32px rgba(0, 0, 0, 0.4); font-size: 12px; white-space: nowrap;
-    transition: top 220ms ease;
-}
-.dk-name { padding: 0 6px 0 10px; color: var(--dim); }
-.dk-sit { padding: 0 6px; color: var(--dim); }
-.dk-chip {
-    height: 30px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: 999px;
-    border: 1px solid var(--line); background: transparent; cursor: pointer;
-}
-.dk-chip:hover:not(:disabled) { background: #ffffff; color: #000000; }
-.dk-chip.is-on { background: rgba(255, 255, 255, 0.12); border-color: transparent; cursor: default; }
-.dk-round { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: transparent; cursor: pointer; }
-.dk-round:hover, .dk-round[aria-expanded="true"] { background: rgba(255, 255, 255, 0.16); }
-.dk-round.is-main { background: #ffffff; color: #000000; border-color: #ffffff; }
-.dk-round.is-main:hover { background: rgba(255, 255, 255, 0.85); }
-
 /* where the dock can go: a dashed pill in the middle of an edge */
 .dk-slot {
     position: fixed; display: grid; place-items: center; padding: 0; border: 1.5px dashed rgba(255, 255, 255, 0.45); border-radius: 22px;
@@ -50,12 +31,18 @@ button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
 .dk-slot.is-top { top: 8px; }
 .dk-slot.is-bottom { bottom: 8px; }
 
-/* the gallery */
+.is-gallery #dk-slots { display: none; }
+
+/* the gallery: on the primary screen, clear of the dock's edge (--dock) */
 .dk-gallery {
-    --w: min(860px, calc(100vw - 48px)); --h: min(560px, calc(100vh - 96px));
+    --dock: 96px; --w: min(860px, calc(100vw - 48px)); --h: min(560px, calc(100vh - 96px));
     position: fixed; inset: 0; display: grid; grid-template-columns: 240px calc(var(--w) - 240px); justify-content: center; align-content: center;
     background: rgba(0, 0, 0, 0.28); animation: dk-in 160ms ease-out;
 }
+:root[data-dock="bottom"] .dk-gallery { padding-bottom: var(--dock); --h: min(560px, calc(100vh - 48px - var(--dock) * 2)); }
+:root[data-dock="top"] .dk-gallery { padding-top: var(--dock); --h: min(560px, calc(100vh - 48px - var(--dock) * 2)); }
+:root[data-dock="left"] .dk-gallery { padding-left: var(--dock); --w: min(860px, calc(100vw - 24px - var(--dock) * 2)); }
+:root[data-dock="right"] .dk-gallery { padding-right: var(--dock); --w: min(860px, calc(100vw - 24px - var(--dock) * 2)); }
 .dk-list, .dk-detail { grid-row: 1; height: var(--h); box-sizing: border-box; border: 1px solid var(--line); background: rgba(14, 14, 14, 0.94); }
 .dk-list { grid-column: 1; overflow: auto; padding: 14px 10px; border-radius: 22px 0 0 22px; border-right: 0; scrollbar-width: thin; }
 .dk-detail { grid-column: 2; display: flex; flex-direction: column; gap: 14px; padding: 26px 28px; border-radius: 0 22px 22px 0; overflow: auto; scrollbar-width: none; }
@@ -88,4 +75,4 @@ button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
 .dk-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .dk-put { height: 36px; padding: 0 20px; border-radius: 999px; border: 1px solid #ffffff; background: #ffffff; color: #000000; font-size: 12px; cursor: pointer; }
 .dk-put:hover { background: rgba(255, 255, 255, 0.85); }
-@media (prefers-reduced-motion: reduce) { body, .dk-gallery { animation: none; } .dk-bar { transition: none; } }
+@media (prefers-reduced-motion: reduce) { body, .dk-gallery { animation: none; } }

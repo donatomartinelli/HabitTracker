@@ -11,7 +11,7 @@
 //
 // IMPORTANT: when you add a JS/CSS file to the app, add it here too and raise CACHE_NAME.
 
-const CACHE_NAME = 'cortex-os-cache-v51';
+const CACHE_NAME = 'cortex-os-cache-v52';
 
 const CORE_ASSETS = [
     './',

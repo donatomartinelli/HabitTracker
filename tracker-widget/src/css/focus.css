@@ -7,8 +7,11 @@
 /* the middle is a little darker, so the words stand on calm ground */
 .focus-view.on-field { background: radial-gradient(ellipse 60% 46% at 50% 47%, color-mix(in srgb, var(--t-bg1) 62%, transparent), color-mix(in srgb, var(--t-bg1) 34%, transparent) 46%, transparent 78%); }
 @keyframes fvIn { from { opacity: 0; } }
-/* what is under it goes away: only the background stays */
-body.fv-open { --bg-opacity: 1 !important; background-image: none !important; box-shadow: none !important; }
+/* what is under it goes away: only the background stays. Transparent (T) the window stays glass: the
+   desktop shows behind the field and the title, at the level set in Settings */
+body.fv-open { background-image: none !important; box-shadow: none !important; }
+:root:not([data-transparent="1"]) body.fv-open { --bg-opacity: 1 !important; }
+:root[data-transparent="1"] .focus-view:not(.on-field) { background: color-mix(in srgb, var(--t-bg1) calc(var(--bg-opacity) * 100%), transparent); }
 body.fv-open > *:not(#modals-root):not(#cx-backdrop):not(.action-toast):not(#terminal-toast):not(script):not(style) { animation: fvOut 320ms ease both !important; pointer-events: none !important; }
 @keyframes fvOut { to { opacity: 0; visibility: hidden; } }
 
@@ -18,8 +21,8 @@ body.fv-open > *:not(#modals-root):not(#cx-backdrop):not(.action-toast):not(#ter
 .fv-head { text-align: center; display: flex; flex-direction: column; gap: 8px; max-width: min(640px, 90vw); }
 .fv-head h2 { font-size: clamp(24px, 3.4vw, 34px); line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; border: 0; overflow-wrap: anywhere; text-wrap: balance; }
 .fv-sub { font-size: 15px; color: var(--text-muted); min-height: 1.4em; }
-.fv-clock { display: flex; flex-direction: column; align-items: center; gap: 24px; opacity: 0; pointer-events: none; }
-.fv-time { font-size: clamp(88px, 17vw, 168px); line-height: 0.8; font-weight: 400; font-variant-numeric: tabular-nums; }
+.fv-clock { display: flex; flex-direction: column; align-items: center; gap: 14px; opacity: 0; pointer-events: none; }
+.fv-time { font-size: 48px; line-height: 1; font-weight: 400; font-variant-numeric: tabular-nums; }
 .fv-line { width: min(320px, 60vw); height: 3px; border-radius: 2px; background: var(--chip-hi); overflow: hidden; }
 .fv-line i { display: block; height: 100%; width: 0; background: var(--c, var(--text-main)); }
 .fv-until { font-size: 15px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
@@ -42,4 +45,4 @@ body.fv-open > *:not(#modals-root):not(#cx-backdrop):not(.action-toast):not(#ter
 .focus-view.is-idle :is(.fv-controls, .fv-foot, .fv-min) { opacity: 0; pointer-events: none; }
 /* past the end what to do next stays in sight */
 .focus-view.is-idle.is-over .fv-controls { opacity: 1; pointer-events: auto; }
-@media (max-height: 560px) { .fv-time { font-size: clamp(72px, 28vh, 160px); } .fv-stage { padding-top: 24px; } .fv-foot { display: none; } }
+@media (max-height: 560px) { .fv-stage { padding-top: 24px; } .fv-foot { display: none; } }
