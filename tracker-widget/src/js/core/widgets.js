@@ -242,9 +242,14 @@
         if (m.sec && typeof navigateToSection === 'function') navigateToSection(m.sec, m.tab || null);
     }
     // A section comes out of the dock as a panel (immersive); what only the window of Cortex does goes to it
+    // A section goes in the panel out (one at a time); beside it only when asked: ⊞ in a panel, Ctrl+click
+    // or the middle button in the dock
+    let besideNext = false;
     function openInMain(m) {
+        const beside = besideNext || Boolean(m.beside);
+        besideNext = false;
         if (m.sec && !m.settings && !m.focus && !m.timer && !m.hud) {
-            invoke('panel_open', { sec: m.sec, tab: m.tab || null, act: m.act || null }).catch(() => toMain(m));
+            invoke('panel_open', { sec: m.sec, tab: m.tab || null, act: m.act || null, beside }).catch(() => toMain(m));
             return;
         }
         toMain(m);
@@ -638,6 +643,22 @@
             if (b.hasAttribute('data-add')) { post({ t: 'desk-gallery' }); return; }
             if (b.dataset.screen) invoke('desk_primary', { screen: b.dataset.screen }).then(look).catch(() => {});
         }, true);
+        // Ctrl (or Shift) + click, or the middle button, on a section: beside the panel out, not in its place
+        const besideOf = (e) => !editing && e.target.closest('.dock-item[data-sec]');
+        nav.addEventListener('click', (e) => {
+            if (!(e.ctrlKey || e.metaKey || e.shiftKey) || !besideOf(e)) return;
+            besideNext = true;
+            setTimeout(() => { besideNext = false; }, 0);
+        }, true);
+        nav.addEventListener('mousedown', (e) => { if (e.button === 1 && besideOf(e)) e.preventDefault(); });
+        nav.addEventListener('auxclick', (e) => {
+            const b = e.button === 1 && besideOf(e);
+            if (!b) return;
+            e.preventDefault();
+            besideNext = true;
+            navigateToSection(b.dataset.sec);
+            besideNext = false;
+        });
         // in edit mode the dock moves: to the other edge, or another screen (that one becomes the primary one).
         // A press that moves is a drag; one that stays is a click on the button under it.
         let press = null;
@@ -685,7 +706,9 @@
             <div class="pn-ctl">
                 <button type="button" class="pn-btn" data-pn-close aria-label="Close" title="Close: back into the dock">${icon('close', 16)}</button>
                 <button type="button" class="pn-btn" data-pn-big aria-label="All the screen" title="All the screen">${icon('full', 16)}</button>
+                <button type="button" class="pn-btn" data-pn-beside aria-haspopup="menu" aria-expanded="false" aria-label="Open another beside" title="Open another beside (or Ctrl+click in the dock)">${icon('beside', 16)}</button>
             </div>
+            <div class="pn-menu" role="menu" data-pn-menu hidden></div>
             <div class="pn-title" data-pn-title></div>`;
         const tabs = document.getElementById('section-tabs');
         if (tabs) side.appendChild(tabs);
@@ -748,6 +771,37 @@
             b.title = b.getAttribute('aria-label');
             root.toggleAttribute('data-big', big);
         };
+        // ⊞: which section to open beside this one
+        const menu = side.querySelector('[data-pn-menu]'), besideBtn = side.querySelector('[data-pn-beside]');
+        const shut = () => { menu.hidden = true; besideBtn.setAttribute('aria-expanded', 'false'); };
+        besideBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!menu.hidden) { shut(); return; }
+            const here = typeof navState !== 'undefined' ? navState.section : '';
+            const list = (typeof visibleSections === 'function' ? visibleSections() : Object.keys(NAV_SECTIONS)).filter(k => k !== here && NAV_SECTIONS[k]);
+            menu.innerHTML = `<div class="pn-menu-head">Beside this one</div>` + list.map(k =>
+                `<button type="button" role="menuitem" class="pn-menu-item" data-beside="${esc(k)}">${icon(k, 16)}<span>${esc(NAV_SECTIONS[k].label)}</span></button>`).join('');
+            menu.hidden = false;
+            besideBtn.setAttribute('aria-expanded', 'true');
+            const first = menu.querySelector('.pn-menu-item');
+            if (first) first.focus();
+        });
+        menu.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-beside]');
+            if (!b) return;
+            shut();
+            invoke('panel_open', { sec: b.dataset.beside, tab: null, act: null, beside: true }).catch(() => {});
+        });
+        document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target)) shut(); });
+        document.addEventListener('keydown', (e) => {
+            if (menu.hidden) return;
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); shut(); besideBtn.focus(); return; }
+            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+            const items = [...menu.querySelectorAll('.pn-menu-item')];
+            const at = items.indexOf(document.activeElement);
+            const next = items[(at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
+            if (next) { e.preventDefault(); next.focus(); }
+        }, true);
         side.querySelector('[data-pn-close]').addEventListener('click', close);
         side.querySelector('[data-pn-big]').addEventListener('click', () => invoke('panel_big', { on: !big }).catch(() => {}));
         listenHere('panel-go', (e) => go(e.payload));

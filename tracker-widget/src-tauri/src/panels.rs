@@ -1,6 +1,7 @@
 // PANELS (immersive mode; js/core/widgets.js, mountPanel): a section of Cortex in a window of its own.
-// It comes out of its icon in the dock and grows to two thirds of the primary screen; a second one comes
-// beside it, and a third sends the oldest back into the dock. ⤢ gives it all the room (the widgets step
+// It comes out of its icon in the dock and grows to two thirds of the primary screen; another section from the
+// dock shows in it. A second one comes beside it only when you ask (⊞, Ctrl+click), and a third then sends
+// the one you used least recently back into the dock. ⤢ gives it all the room (the widgets step
 // aside until it is small again); only ✕ closes it, back into its icon. While one is in front the dock stays
 // up, lighting the icons of the sections open (event "panels" to the dock).
 //
@@ -29,7 +30,7 @@ struct Slot {
     sec: String,
     shown: bool,
     big: bool,
-    order: u64,          // when it came out: the oldest goes back first
+    order: u64,          // when it came out: side by side, the older one on the left
     front: u64,          // when it was last in front: the dock's pill is on it
     ready: bool,         // its page is up
     pending: Option<Go>, // what it shows once it is
@@ -279,9 +280,10 @@ pub(crate) fn all_small(app: &AppHandle) {
 }
 
 // A section as a panel, out of its icon in the dock (the dock, a widget, the command bar…). Out already: it
-// comes in front, on that tab. Two out: the oldest goes back into the dock first.
+// comes in front, on that tab. One out: that one shows it (one at a time, unless you ask for another beside it:
+// ⊞ in a panel, Ctrl+click in the dock). Beside, with two out: the one you used least recently goes back first.
 #[tauri::command]
-pub async fn panel_open(app: AppHandle, sec: String, tab: Option<String>, act: Option<String>) -> Result<(), String> {
+pub async fn panel_open(app: AppHandle, sec: String, tab: Option<String>, act: Option<String>, beside: Option<bool>) -> Result<(), String> {
     valid(&sec)?;
     for x in [&tab, &act].into_iter().flatten() {
         valid(x)?;
@@ -294,18 +296,28 @@ pub async fn panel_open(app: AppHandle, sec: String, tab: Option<String>, act: O
     // which one, decided and marked at once: two asking together (a click and a key) get one panel
     enum Pick {
         Out(usize),
+        Swap(usize),
         New(usize, bool),
     }
+    let beside = beside.unwrap_or(false);
     let pick = {
         let mut p = st.panels.lock().unwrap();
         let t = p.next();
+        let front = (0..SLOTS).filter(|i| p.slots[*i].shown).max_by_key(|i| p.slots[*i].front);
         if let Some(i) = p.slots.iter().position(|x| x.shown && x.sec == sec) {
             p.slots[i].front = t;
             Pick::Out(i)
+        } else if let (false, Some(i)) = (beside, front) {
+            // one at a time: the panel in front shows the other section, where it is
+            let x = &mut p.slots[i];
+            x.sec = sec.clone();
+            x.front = t;
+            Pick::Swap(i)
         } else {
+            // beside it (asked for): a free place, or the one you used least recently goes back into the dock
             let (i, oldest) = match (0..SLOTS).find(|i| !p.slots[*i].shown) {
                 Some(i) => (i, false),
-                None => ((0..SLOTS).min_by_key(|i| p.slots[*i].order).unwrap_or(0), true),
+                None => ((0..SLOTS).min_by_key(|i| p.slots[*i].front).unwrap_or(0), true),
             };
             // a new one beside it: none keeps all the room
             for x in p.slots.iter_mut() {
@@ -332,8 +344,29 @@ pub async fn panel_open(app: AppHandle, sec: String, tab: Option<String>, act: O
             lit(&app);
             return Ok(());
         }
+        Pick::Swap(i) => {
+            let go = Go { sec, tab, act, from: None };
+            let ready = {
+                let mut p = st.panels.lock().unwrap();
+                let x = &mut p.slots[i];
+                if !x.ready {
+                    x.pending = Some(go.clone());
+                }
+                x.ready
+            };
+            if ready {
+                let _ = app.emit_to(label(i).as_str(), "panel-go", go);
+            }
+            if let Some(w) = app.get_webview_window(&label(i)) {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+            lit(&app);
+            return Ok(());
+        }
         Pick::New(i, oldest) => {
-            // the oldest goes back into the dock first
+            // the one it replaces goes back into the dock first
             if oldest {
                 let _ = app.emit_to(label(i).as_str(), "panel-leave", ());
                 let _ = tauri::async_runtime::spawn_blocking(|| std::thread::sleep(Duration::from_millis(300))).await;

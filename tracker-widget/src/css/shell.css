@@ -772,6 +772,13 @@ body.mobile-view-mode .modal-overlay > .modal-content { animation: cxSlideUp var
 .pn-btn:hover { background: var(--chip-hi); }
 .pn-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pn-title { padding: 2px 10px 8px; font-size: var(--font-lg, 17px); font-weight: 600; color: var(--text-main); }
+/* ⊞: the sections to open beside this one */
+.pn-btn[aria-expanded="true"] { background: var(--chip-hi); }
+.pn-menu { position: absolute; z-index: 6; top: 52px; left: 6px; width: calc(var(--pn-side) + 40px); max-height: calc(100% - 64px); overflow: hidden auto; padding: 6px; border-radius: var(--r-3); background: color-mix(in srgb, color-mix(in srgb, var(--t-bg2) 88%, var(--text-main)) 94%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); box-shadow: var(--rim), 0 18px 48px rgba(0, 0, 0, 0.42); transform-origin: 24px 0; animation: cxGrowOut 200ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
+.pn-menu[hidden] { display: none; }
+.pn-menu-head { padding: 6px 10px; font-size: var(--font-sm, 12px); color: var(--text-dim); }
+.pn-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: var(--r-1); background: none; color: var(--text-main); font: inherit; text-align: left; cursor: pointer; }
+.pn-menu-item:hover, .pn-menu-item:focus-visible { background: var(--chip); outline: none; }
 /* the section's tabs (the header's own), one under the other */
 :root[data-widget="panel"] .pn-side .section-tabs { display: flex !important; position: static; flex-direction: column; align-items: stretch; gap: 2px; height: auto; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
 :root[data-widget="panel"] .pn-side .section-tabs[hidden] { display: none !important; }

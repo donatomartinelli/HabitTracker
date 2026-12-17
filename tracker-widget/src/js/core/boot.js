@@ -372,6 +372,8 @@
     }
     window.addEventListener('error', (e) => {
         if (!e || !e.message) return;
+        // the browser's own note when a page resizes as it is laid out (a panel gliding): nothing went wrong
+        if (/^ResizeObserver loop/.test(e.message)) return;
         const where = e.filename ? ' (' + e.filename.split('/').pop() + (e.lineno ? ':' + e.lineno : '') + ')' : '';
         logError(e.message + where);
         notify('⚠ Error: ' + e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ')' : ''));

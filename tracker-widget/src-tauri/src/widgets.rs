@@ -1415,7 +1415,7 @@ pub fn front(app: &AppHandle) {
     }
     let a = app.clone();
     tauri::async_runtime::spawn(async move {
-        if panels::panel_open(a.clone(), "today".into(), None, None).await.is_err() {
+        if panels::panel_open(a.clone(), "today".into(), None, None, None).await.is_err() {
             show_main(&a);
         }
     });
