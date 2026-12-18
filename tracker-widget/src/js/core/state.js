@@ -217,7 +217,7 @@ const ALL_STORAGE_KEYS = [
     'tracker_gemini_key', 'tracker_gemini_audio_key', 'tracker_processed_audio', 'tracker_extracted_notes',
     'tracker_opacity', 'tracker_layout_tree', 'tracker_workspace_presets', 'tracker_startup_view',
     'tracker_custom_aliases', 'tracker_routines', 'tracker_routine_logs', 'tracker_nl_learning',
-    'tracker_study_plans', 'tracker_diet_logs', 'tracker_gym_sessions', 'tracker_reading', 'cortex_apple_sync'
+    'tracker_study_plans', 'tracker_diet_logs', 'tracker_gym_sessions', 'tracker_reading', 'cortex_apple_sync', 'cortex_anki'
 ];
 
 function safeJsonParse(rawStr, fallbackVal) {
@@ -418,6 +418,22 @@ let readingData = normalizeReadingData(safeJsonParse(cortexStore.getItem('tracke
 
 function saveReadingData() {
     persistKeysMap({ 'tracker_reading': readingData });
+}
+
+// Anki (js/modules/anki.js): Anki keeps the cards; this is what the computer saw there, for the phone and the
+// tablet, and which exam each subject's decks belong to.
+//   snap:  the last snapshot (decks, subjects, chapters, due today, retention), written by the computer
+//   days:  { 'YYYY-MM-DD': { cov, rev, new, min, ex: { examId: { cov, min } } } }, one point a day
+//   links: { subject: examId | '' }, set by hand (otherwise by name)
+function normalizeAnkiData(v) {
+    const r = (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+    const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x)) ? x : {};
+    return { snap: r.snap && typeof r.snap === 'object' ? r.snap : null, days: obj(r.days), links: obj(r.links) };
+}
+let ankiData = normalizeAnkiData(safeJsonParse(cortexStore.getItem('cortex_anki'), {}));
+
+function saveAnkiData() {
+    persistKeysMap({ 'cortex_anki': ankiData });
 }
 
 // Apple Calendar (js/core/apple-calendar.js): what goes to iCloud and how. The Apple ID password
@@ -749,6 +765,7 @@ function buildBackupObject() {
         'tracker_gym_sessions': JSON.stringify(gymSessions),
         'tracker_reading': JSON.stringify(readingData),
         'cortex_apple_sync': JSON.stringify(appleSync),
+        'cortex_anki': JSON.stringify(ankiData),
         'cortex_apple_shortcuts': JSON.stringify(appleShortcuts)
     };
 }

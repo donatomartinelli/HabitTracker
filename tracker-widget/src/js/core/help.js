@@ -376,6 +376,20 @@
             ]
         },
         {
+            id: 'anki', title: 'Anki',
+            intro: 'Your Anki decks seen from Cortex. Anki keeps the cards, the due dates and the algorithm; Cortex reads them on the computer and shows how much ground you have covered.',
+            groups: [
+                G('Anki', [
+                    R('Subjects', 'A top deck and its -Fondamentale and -Dimostrazioni are one subject. It goes with the exam of University with the same name, or the one you pick under it.'),
+                    R('Ground covered', 'Cards seen (not new) out of all the cards: for each subject, for each chapter (its subdecks) and day by day in the chart, with the minutes of review.'),
+                    R('Due today', 'What Anki has for today in every deck, and how much you keep (answers that were not Again, last 30 days).'),
+                    R('Review', 'On the computer: Review shows Anki’s own queue here. {Space} shows the answer, {1} {2} {3} {4} are Again, Hard, Good, Easy; Anki works out the next date.'),
+                    R('math-tex', 'On the computer: choose a course and its chapters, try without writing, see what would change, then Apply. It runs tools/anki_sync.py.'),
+                    R('Elsewhere', 'Phone, tablet and site show the last snapshot of the computer and open AnkiWeb. Today has a row (due, the next exam’s coverage); the widget starts a review; the minutes of an exam’s Anki task come from Anki.')
+                ])
+            ]
+        },
+        {
             id: 'money', title: 'Money',
             intro: 'Your real balance and every movement, piggy banks, where the money goes. Each part is a tab or a tile.',
             groups: [

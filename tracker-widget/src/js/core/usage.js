@@ -23,7 +23,7 @@
     const QUIET_AFTER = 21;      // days without opening a section before it folds away...
     const QUIET_ACTIVE = 10;     // ...and at least this many days of Cortex in them (holidays don't count)
     const NOW_DAYS = 3;          // days a module was opened in this part of the day before it is "usual"
-    const BORN = { ai: '2026-12-16' };   // sections newer than the counting: none of them folds before it is three weeks old
+    const BORN = { ai: '2026-12-16', anki: '2026-12-18' };   // sections newer than the counting: none of them folds before it is three weeks old
     const SLOT_DAYS = 5;         // days of use before the phone's bar moves
     const SLOT_EDGE = 1.3;       // how much more a section must be used to take another one's place
     const MIN_VISIT = 5;         // seconds: less than this is passing through

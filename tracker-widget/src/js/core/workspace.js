@@ -267,6 +267,14 @@ const dashboardModules = {
         minH: () => 200,
         render: () => { if (typeof renderReadingModule === 'function') renderReadingModule(); }
     },
+    // 14. ANKI (js/modules/anki.js)
+    'anki': {
+        name: 'Anki',
+        id: 'module-anki',
+        minW: () => 300,
+        minH: () => 220,
+        render: () => { if (typeof renderAnkiModule === 'function') renderAnkiModule(); }
+    },
     // 13. AI (js/ai/assistant.js)
     'ai': {
         name: 'AI',
@@ -277,7 +285,7 @@ const dashboardModules = {
     },
 };
 
-const PRIMARY_MODULE_KEYS = ['calendar', 'tasks', 'notes', 'planner', 'plan', 'diet', 'gym', 'money', 'uni', 'reading', 'ai'];
+const PRIMARY_MODULE_KEYS = ['calendar', 'tasks', 'notes', 'planner', 'plan', 'diet', 'gym', 'money', 'uni', 'reading', 'anki', 'ai'];
 const ALL_MODULE_KEYS = Object.keys(dashboardModules);
 
 const MACRO_SUBMODULES_MAP = {
@@ -291,6 +299,7 @@ const MACRO_SUBMODULES_MAP = {
     'money':    ['m_summary', 'm_tx', 'm_analytics', 'm_vaults', 'm_chart', 'm_bills', 'm_incubator'],
     'uni':      ['uni_roadmap', 'uni_lectures', 'uni_appeals', 'uni_libretto'],
     'reading':  ['reading'],
+    'anki':     ['anki'],
     'ai':       ['ai']
 };
 

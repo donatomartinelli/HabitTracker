@@ -259,6 +259,7 @@ function buildFullCortexCloudPayload(timestampMs) {
             gymSessions: typeof gymSessions !== 'undefined' ? gymSessions : {},
             readingData: typeof readingData !== 'undefined' ? readingData : {},
             appleSync: typeof appleSync !== 'undefined' ? appleSync : {},
+            ankiData: typeof ankiData !== 'undefined' ? ankiData : {},
             appleShortcuts: typeof appleShortcuts !== 'undefined' ? appleShortcuts : {},
             claudeLink: typeof claudeLink !== 'undefined' ? claudeLink : {},
             uniData: typeof uniData !== 'undefined' ? uniData : {},
@@ -337,6 +338,10 @@ function applyFullCortexCloudPayload(payloadObj) {
         if (d.readingData && typeof d.readingData === 'object' && !Array.isArray(d.readingData) && typeof normalizeReadingData === 'function') {
             readingData = normalizeReadingData(d.readingData);
             cortexStore.setItem('tracker_reading', JSON.stringify(readingData));
+        }
+        if (d.ankiData && typeof d.ankiData === 'object' && !Array.isArray(d.ankiData) && typeof normalizeAnkiData === 'function') {
+            ankiData = normalizeAnkiData(d.ankiData);
+            cortexStore.setItem('cortex_anki', JSON.stringify(ankiData));
         }
         if (d.appleSync && typeof d.appleSync === 'object' && !Array.isArray(d.appleSync)) {
             appleSync = d.appleSync;
@@ -504,7 +509,7 @@ const SYNC_SECTION_LABELS = {
     mBank: 'Bank connection', mCatRules: 'Category rules', mBudgets: 'Budgets',
     savedGymWeights: 'Gym weights', dietData: 'Diet', dietRules: 'Diet rules', foodDb: 'Foods',
     bodyLogs: 'Body weight', gymPlan: 'Gym plan', gymRoutine: 'Gym routine', gymSessions: 'Workouts', uniData: 'University',
-    readingData: 'Reading', appleSync: 'Apple Calendar', appleShortcuts: 'iPhone (Shortcuts)', claudeLink: 'Claude',
+    readingData: 'Reading', appleSync: 'Apple Calendar', ankiData: 'Anki', appleShortcuts: 'iPhone (Shortcuts)', claudeLink: 'Claude',
     workspacePresets: 'Saved views', customAliases: 'Custom commands',
     nlLearning: 'Command bar learning'
 };

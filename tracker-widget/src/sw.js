@@ -11,7 +11,7 @@
 //
 // IMPORTANT: when you add a JS/CSS file to the app, add it here too and raise CACHE_NAME.
 
-const CACHE_NAME = 'cortex-os-cache-v55';
+const CACHE_NAME = 'cortex-os-cache-v56';
 
 const CORE_ASSETS = [
     './',
@@ -61,6 +61,7 @@ const CORE_ASSETS = [
     './js/core/bank.js',
     './js/core/apple-caldav.js',
     './js/core/apple-calendar.js',
+    './js/core/anki-link.js',
     './js/core/cards.js',
     './js/core/workspace.js',
     './js/core/dsl.js',
@@ -95,6 +96,8 @@ const CORE_ASSETS = [
     './js/modules/uni-view.js',
     './js/modules/links.js',
     './js/modules/reading.js',
+    './js/modules/anki.js',
+    './js/modules/anki-review.js',
     './js/modules/next.js',
     './js/modules/today.js',
     './js/modules/review.js',
@@ -120,6 +123,7 @@ const CORE_ASSETS = [
     './js/ai/palette.js',
     './js/ai/assistant.js',
     './css/ai.css',
+    './css/anki.css',
     // Formulas in the notes
     'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css',
     'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js',

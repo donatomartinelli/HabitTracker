@@ -404,6 +404,7 @@ mod apple {
     }
 }
 
+mod anki;
 mod live;
 mod widgets;
 
@@ -443,7 +444,8 @@ fn autostart_first_time(app: &tauri::AppHandle) {
 }
 
 // QUIT (the icon next to the clock): the page writes what it has not written yet, then says app_quit.
-// If it does not answer in three seconds, Cortex closes anyway.
+// If it does not answer in three seconds, Cortex closes anyway. Before it does, its windows go away and
+// Anki syncs with AnkiWeb (and closes, if Cortex opened it: src/anki.rs).
 fn quit(app: &tauri::AppHandle) {
     use tauri::{Emitter, Manager};
     app.state::<widgets::Widgets>().quitting.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -451,13 +453,22 @@ fn quit(app: &tauri::AppHandle) {
     let h = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs(3));
-        h.exit(0);
+        finish(&h);
     });
+}
+
+fn finish(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    for w in app.webview_windows().values() {
+        let _ = w.hide();
+    }
+    anki::shutdown(app);
+    app.exit(0);
 }
 
 #[tauri::command]
 fn app_quit(app: tauri::AppHandle) {
-    app.exit(0);
+    std::thread::spawn(move || finish(&app));
 }
 
 // The icon next to the clock: click = the main window; right click = Open, Edit the desktop, Quit
@@ -508,6 +519,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--autostart"])))
         .manage(live)
         .manage(widgets::Widgets::default())
+        .manage(anki::Anki::default())
         .setup(|app| {
             use tauri::Manager;
             #[cfg(windows)]
@@ -534,6 +546,8 @@ pub fn run() {
                 eprintln!("tray: {e}");
             }
             autostart_first_time(app.handle());
+            // Anki, out of sight, for the Anki panel and its widget (src/anki.rs)
+            anki::start(app.handle());
             Ok(())
         })
         // Immersive: the desktop (the dock, the widgets) stays, closing the main window hides it and Cortex stays
@@ -561,8 +575,8 @@ pub fn run() {
         // Shortcuts that work from any app (HUD, timer, ghost HUD) and system notifications: js/core/desktop.js
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
-        // Requests to the bank service and to iCloud calendars (no browser CORS here); only
-        // api.enablebanking.com and *.icloud.com are allowed (capabilities/default.json)
+        // Requests to the bank service, to iCloud calendars and to Anki (no browser CORS here); only
+        // api.enablebanking.com, *.icloud.com, NVIDIA and localhost:8765 are allowed (capabilities/*.json)
         .plugin(tauri_plugin_http::init())
         .invoke_handler(tauri::generate_handler![
             bank::bank_key_load,
@@ -575,6 +589,11 @@ pub fn run() {
             glide_window,
             autostart_set,
             app_quit,
+            anki::anki_status,
+            anki::anki_start,
+            anki::anki_set_path,
+            anki::anki_window,
+            anki::anki_mathtex,
             widgets::desk_info,
             widgets::widget_add,
             widgets::widget_place,

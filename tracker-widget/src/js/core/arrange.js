@@ -36,6 +36,7 @@
         uni_appeals: ['Exam dates and fees', 'The dates you can choose from, and what you pay'],
         uni_libretto: ['Grades', 'Exams passed and your average'],
         reading: ['Reading', 'The book you are on and your pages per night'],
+        anki: ['Anki', 'Due today and how much of each exam you have seen'],
         ai: ['AI', 'Chats with an AI that knows your Cortex'],
         m_summary: ['Money summary', 'What you have and what is free to spend'],
         m_tx: ['Transactions', 'Money in and out, to add and search'],

@@ -15,12 +15,13 @@ const NAV_SECTIONS = {
     plan:   { label: 'Plan',   tabs: [{ key: 'plan', label: 'Day' }, { key: 'planner', label: 'Week' }, { key: 'calendar', label: 'Calendar' }] },
     notes:  { label: 'Notes',  tabs: [{ key: 'notes', label: 'Notes' }] },
     study:  { label: 'Study',  tabs: [{ key: 'uni', label: 'University' }, { key: 'reading', label: 'Reading' }] },
+    anki:   { label: 'Anki',   tabs: [{ key: 'anki', label: 'Anki' }] },
     money:  { label: 'Money',  tabs: [{ key: 'money', label: 'Money' }] },
     gym:    { label: 'Gym',    tabs: [{ key: 'gym', label: 'Gym' }] },
     food:   { label: 'Food',   tabs: [{ key: 'diet', label: 'Food' }] },
     ai:     { label: 'AI',     tabs: [{ key: 'ai', label: 'Chats' }] }
 };
-const NAV_ORDER = ['today', 'plan', 'notes', 'study', 'money', 'gym', 'food', 'ai'];
+const NAV_ORDER = ['today', 'plan', 'notes', 'study', 'anki', 'money', 'gym', 'food', 'ai'];
 // Gym and food were one section, Health, until December 2026: what pointed at it points at the one you were on
 const OLD_SECTIONS = { health: (tab) => (tab === 'diet' ? 'food' : 'gym') };
 const NAV_STATE_KEY = 'cortex_nav_state';
@@ -68,6 +69,7 @@ const OPTIONAL_MODULES = [
     { key: 'notes', section: 'notes', label: 'Notes', desc: 'Folders, quick capture, links between notes' },
     { key: 'uni', section: 'study', label: 'University', desc: 'Exams, credits, exam dates, study pace' },
     { key: 'reading', section: 'study', label: 'Reading', desc: 'The book you are reading, pages per night, reading goals' },
+    { key: 'anki', section: 'anki', label: 'Anki', desc: 'Your Anki decks: what is due, how much of each exam you have seen, review on the computer' },
     { key: 'money', section: 'money', label: 'Money', desc: 'Your bank balance and movements, piggy banks, spending analysis, subscriptions' },
     { key: 'gym', section: 'gym', label: 'Gym', desc: 'Workout splits and progressive weights' },
     { key: 'diet', section: 'food', label: 'Food', desc: 'Meals, macros and body weight' },

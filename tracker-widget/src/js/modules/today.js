@@ -850,6 +850,7 @@
         if (window.CortexStudy) CortexStudy.bindTodayCard(root, todayStr);
         if (window.CortexMeals) CortexMeals.bindTodayCard(root, todayStr);
         if (window.CortexReading) CortexReading.bindToday(root);
+        if (window.CortexAnkiView) CortexAnkiView.bindToday(root);
     }
 
     // ------------------------------------------------------------------
@@ -909,6 +910,11 @@
         if (window.CortexReading) {
             const rd = CortexReading.todayRowHtml();
             if (rd) rows.push(rd);
+        }
+        // Anki: what is due, the next exam's ground covered (js/modules/anki.js)
+        if (window.CortexAnkiView && on('anki')) {
+            const ak = CortexAnkiView.todayRowHtml();
+            if (ak) rows.push(ak);
         }
 
         // Study (nearest appeals)
@@ -1028,6 +1034,7 @@
         if (key === 'meals') return window.CortexMeals ? CortexMeals.renderTodayCard(todayStr) : '';
         if (key === 'routines') return renderRoutines();
         if (key === 'exam') return hudExamHtml();
+        if (key === 'anki') return window.CortexAnkiView ? CortexAnkiView.cardHtml() : '';
         if (key === 'tasks') {
             const items = getTodayTasks();
             return `<div class="today-section-head"><span>Today</span><span class="dim">${items.filter(i => i.done).length} / ${items.length}</span></div>

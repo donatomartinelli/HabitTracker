@@ -56,7 +56,9 @@
             if (!inRange(date)) return;
             tasks.forEach(t => {
                 const boxes = ((ticked[date] || {})[t.id] || []).filter(Boolean).length;
-                mins += Math.max((timer[date] || {})[t.id] || 0, boxes * unitOf(t, date));
+                // the Anki task of an exam: the minutes of Anki's review log (js/modules/anki.js)
+                const anki = window.CortexAnkiView && CortexAnkiView.isAnkiTask(t) ? CortexAnkiView.minutesOn(date, t.uniExamId) : 0;
+                mins += Math.max((timer[date] || {})[t.id] || 0, boxes * unitOf(t, date), anki);
             });
         });
         return Math.round(mins);

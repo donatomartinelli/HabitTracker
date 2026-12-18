@@ -69,6 +69,7 @@
         ['uni_appeals', 'uni_appeals', null, 'Exam dates and fees', 'The dates you can choose from, and what you pay', 'uni', 'Study', 'study', 'uni', 'l'],
         ['uni_libretto', 'uni_libretto', null, 'Grades', 'Exams passed and your average', 'uni', 'Study', 'study', 'uni', 'l'],
         ['reading', 'reading', null, 'Reading', 'The book you are on and your pages per night', 'reading', 'Study', 'study', 'reading', 'l'],
+        ['anki', 'anki', 'anki', 'Anki', 'What is due and how much of the next exam you have seen; compact, a tap starts the review', 'anki', 'Study', 'anki', 'anki', 'm'],
         ['m_summary', 'm_summary', null, 'Money summary', 'What you have and what is free to spend', 'money', 'Money', 'money', 'money', 'm'],
         ['m_tx', 'm_tx', null, 'Transactions', 'Money in and out, to add and search', 'money', 'Money', 'money', 'money', 'l'],
         ['m_analytics', 'm_analytics', null, 'Spending', 'Where the money goes', 'money', 'Money', 'money', 'money', 'l'],
@@ -105,7 +106,8 @@
     // a spot of that size (a pixel or two off after a move on a screen at 125%)
     const sizeIs = (k, p) => Math.abs(SIZES[k][0] - p.w) <= 2 && Math.abs(SIZES[k][1] - p.h) <= 2;
     // compact first for Today: there a card is the point
-    const kindsOf = (k) => (k.mod && k.card ? (k.group === 'Today' ? ['compact', 'whole'] : ['whole', 'compact']) : k.mod ? ['whole'] : ['compact']);
+    // compact first for Today, and for Anki (what is due, one tap to review)
+    const kindsOf = (k) => (k.mod && k.card ? (k.group === 'Today' || k.key === 'anki' ? ['compact', 'whole'] : ['whole', 'compact']) : k.mod ? ['whole'] : ['compact']);
 
     if (!T || !T.core || typeof BroadcastChannel !== 'function') {
         window.CortexWidgets = { available: false, kinds: ALL, changed() {}, live: () => false, applying: () => false, reloadAll() {} };
@@ -240,6 +242,8 @@
         if (m.settings) { if (typeof openSettingsPage === 'function') openSettingsPage(m.settings); return; }
         if (m.act && MAIN_ACTS[m.act]) { MAIN_ACTS[m.act](); return; }
         if (m.sec && typeof navigateToSection === 'function') navigateToSection(m.sec, m.tab || null);
+        // the Anki widget, Cortex as App: the review starts in the window (js/modules/anki.js)
+        if (m.act === 'review' && window.CortexAnkiView) setTimeout(() => CortexAnkiView.reviewHere(), 200);
     }
     // A section comes out of the dock as a panel (immersive); what only the window of Cortex does goes to it
     // A section goes in the panel out (one at a time); beside it only when asked: ⊞ in a panel, Ctrl+click
@@ -747,7 +751,9 @@
                 .then(() => { if (away) root.dataset.away = ''; });
         };
         const ACTS = {
-            note: () => typeof openQuickNoteModal === 'function' && openQuickNoteModal()
+            note: () => typeof openQuickNoteModal === 'function' && openQuickNoteModal(),
+            // the Anki widget: the panel opens on the review (js/modules/anki.js)
+            review: () => window.CortexAnkiView && CortexAnkiView.reviewHere()
         };
         const go = (g) => {
             if (!g || !g.sec) return;
@@ -969,7 +975,9 @@
         applying: () => applyingNow,
         // before the main window reloads for a new version: the widgets and the dock too
         reloadAll: () => post({ t: 'reload' }),
-        refresh, settingsHtml, bindSettings, edit
+        refresh, settingsHtml, bindSettings, edit,
+        // a section in a panel (immersive) or in the window, with something to do there (act)
+        open: (m) => openInMain(m)
     };
 
     window.addEventListener('DOMContentLoaded', () => {

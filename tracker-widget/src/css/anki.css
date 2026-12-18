@@ -1,0 +1,119 @@
+/* --------------------------------------------------------------------------
+   ANKI (js/modules/anki.js, js/modules/anki-review.js): subjects and their ground covered, chapters,
+   the days, the decks; the review on the computer; the window of math-tex
+   -------------------------------------------------------------------------- */
+#module-anki { height: 100%; }
+.ak { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; container-type: inline-size; }
+.ak-bar-top { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--hair, var(--border-color)); }
+.ak-status { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: var(--font-xs); }
+.ak-status span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ak-actions { display: flex; align-items: center; gap: var(--space-1); }
+.ak-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+.ak-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--text-dim); }
+.ak-dot.is-on { background: var(--accent-green); }
+.ak-dot.is-off { background: var(--accent-red); }
+.ak-dot.is-wait { background: var(--accent-gold); }
+.ak-scroll { flex: 1; min-height: 0; overflow: auto; padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-3); }
+.ak-empty { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border: 1px dashed var(--border-color); border-radius: var(--r-2, 0); }
+.ak-path { display: flex; gap: var(--space-1); }
+.ak-path input { flex: 1; }
+.ak-note { font-size: var(--font-xs); padding: var(--space-2) 0; }
+
+/* the four numbers */
+.ak-top { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
+.ak-big { display: flex; flex-direction: column; gap: 2px; padding: var(--space-2) var(--space-3); border-radius: var(--r-2, 0); background: var(--chip, rgba(255, 255, 255, 0.03)); }
+.ak-big b { font-size: var(--font-lg); font-weight: 600; color: var(--text-main); font-variant-numeric: tabular-nums; }
+.ak-big span { font-size: var(--font-2xs, 0.7rem); }
+
+/* subjects on the left, the chosen one on the right */
+.ak-grid { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: var(--space-3); align-items: start; }
+@container (max-width: 640px) { .ak-grid { grid-template-columns: 1fr; } .ak-top { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ak-subjects { display: flex; flex-direction: column; gap: var(--space-2); }
+.ak-subj { display: flex; flex-direction: column; gap: 6px; padding: var(--space-2) var(--space-3); border-radius: var(--r-2, 0); border: 1px solid var(--border-color); cursor: pointer; }
+.ak-subj:hover { background: var(--chip, rgba(255, 255, 255, 0.03)); }
+.ak-subj.is-on { border-color: var(--border-bright); background: var(--chip, rgba(255, 255, 255, 0.04)); }
+.ak-subj:focus-visible { outline: 2px solid var(--accent, var(--text-main)); outline-offset: 2px; }
+.ak-subj-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); font-size: var(--font-xs); }
+.ak-subj-name { display: inline-flex; align-items: center; gap: 6px; color: var(--text-main); font-size: var(--font-sm, 0.875rem); font-weight: 600; }
+.ak-mark { width: 6px; height: 6px; border-radius: 50%; background: var(--ak-color, var(--text-dim)); }
+.ak-cov { display: flex; align-items: center; gap: var(--space-2); }
+.ak-cov b { font-size: var(--font-xs); color: var(--text-main); font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: right; }
+.ak-bar { position: relative; flex: 1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+.ak-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--text-main); opacity: 0.75; }
+.ak-subj-nums { font-size: var(--font-2xs, 0.7rem); }
+.ak-subj-nums b { color: var(--text-main); font-weight: normal; }
+.ak-link { max-width: 100%; font-size: var(--font-2xs, 0.7rem); }
+
+.ak-side { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.ak-side-head { font-size: var(--font-xs); color: var(--text-muted); margin-top: var(--space-2); }
+
+/* the days: line = % seen, bars = minutes */
+.ak-chart { display: flex; flex-direction: column; gap: 4px; }
+.ak-chart-head, .ak-chart-foot { display: flex; justify-content: space-between; gap: var(--space-2); font-size: var(--font-2xs, 0.7rem); }
+.ak-chart-head span:first-child { color: var(--text-muted); font-size: var(--font-xs); }
+.ak-svg { width: 100%; height: 130px; display: block; }
+.ak-c-axis { stroke: var(--border-bright); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ak-c-grid { stroke: var(--border-color); stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+.ak-c-bar { fill: var(--text-dim); opacity: 0.45; }
+.ak-c-line { fill: none; stroke: var(--text-main); stroke-width: 2; stroke-linejoin: round; }
+.ak-c-dot { fill: var(--text-main); }
+
+/* chapters: a tile each, filled as much as it is seen */
+.ak-chapters { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.ak-ch { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; padding: 8px 10px; border-radius: var(--r-1, 0); border: 1px solid var(--border-color); background: rgba(255, 255, 255, calc(0.02 + var(--p) * 0.09)); font-size: var(--font-2xs, 0.7rem); }
+.ak-ch-name { color: var(--text-main); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
+.ak-ch-p { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.ak-ch-bar { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+.ak-ch-bar > span { display: block; height: 100%; background: var(--text-main); opacity: 0.7; }
+
+/* every deck, as Anki lists them */
+.ak-decks-toggle { align-self: flex-start; font-size: var(--font-xs); margin-top: var(--space-2); }
+.ak-decks { display: flex; flex-direction: column; font-size: var(--font-xs); }
+.ak-deck { display: grid; grid-template-columns: 1fr 3.5em 3.5em 3.5em 5.5em; gap: 4px; padding: 4px 0 4px calc(var(--depth) * 14px); border-bottom: 1px solid var(--border-color); }
+.ak-deck-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-main); }
+.ak-n { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.ak-n.is-new { color: var(--text-main); }
+
+/* ------------------------------------------------------------------ the review (js/modules/anki-review.js) */
+.ak-review-host { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; border-radius: inherit; background: color-mix(in srgb, var(--t-bg2, #10141c) 96%, transparent); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+.ak-review-host[hidden] { display: none; }
+.akr-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--hair, var(--border-color)); font-size: var(--font-xs); color: var(--text-muted); }
+.akr-head .akr-deck { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-main); }
+.akr-counts { display: flex; gap: 8px; font-variant-numeric: tabular-nums; }
+.akr-counts .is-cur { text-decoration: underline; color: var(--text-main); }
+.akr-card { flex: 1; min-height: 0; overflow: auto; padding: var(--space-4) clamp(var(--space-3), 6cqi, 80px); font-size: 1.15rem; line-height: 1.6; color: var(--text-main); }
+.akr-card .akr-front { text-align: center; font-weight: 600; }
+.akr-card hr { border: 0; border-top: 1px solid var(--border-color); margin: var(--space-3) 0; }
+.akr-card ol, .akr-card ul { padding-left: 1.4em; }
+.akr-card .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+.akr-msg { margin: auto; text-align: center; color: var(--text-muted); display: flex; flex-direction: column; gap: var(--space-2); align-items: center; }
+.akr-msg b { color: var(--text-main); font-size: var(--font-lg); }
+.akr-foot { display: flex; justify-content: center; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--hair, var(--border-color)); flex-wrap: wrap; }
+.akr-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 92px; padding: 8px 14px; border-radius: var(--r-2, 0); border: 1px solid var(--border-color); background: var(--chip, transparent); color: var(--text-main); font: inherit; cursor: pointer; }
+.akr-btn:hover { border-color: var(--border-bright); }
+.akr-btn:focus-visible { outline: 2px solid var(--accent, var(--text-main)); outline-offset: 2px; }
+.akr-btn small { color: var(--text-dim); font-size: var(--font-2xs, 0.7rem); }
+.akr-btn kbd { font-size: var(--font-2xs, 0.7rem); color: var(--text-dim); }
+.akr-btn.is-again b { color: var(--accent-red); }
+.akr-btn.is-show { min-width: 220px; }
+
+/* ------------------------------------------------------------------ math-tex → Anki (js/modules/anki-review.js) */
+.akm { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); overflow: auto; flex: 1; min-height: 0; }
+.akm-row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.akm-chaps { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px; font-size: var(--font-xs); }
+.akm-chaps label { display: flex; gap: 6px; align-items: center; padding: 4px 6px; border-radius: var(--r-1, 0); cursor: pointer; }
+.akm-chaps label:hover { background: var(--chip, rgba(255, 255, 255, 0.04)); }
+.akm-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
+.akm-list { font-size: var(--font-xs); display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; }
+.akm-list .dim { white-space: nowrap; }
+.akm-out { font-family: var(--font-mono, monospace); font-size: var(--font-2xs, 0.7rem); white-space: pre-wrap; color: var(--text-muted); max-height: 160px; overflow: auto; }
+
+/* ------------------------------------------------------------------ the widget's card */
+.ak-card { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ak-card-row { display: flex; align-items: baseline; gap: 4px; font-size: var(--font-xs); }
+.ak-card-due { display: flex; align-items: baseline; gap: 8px; }
+.ak-card-due b { font-size: 2rem; font-weight: 600; line-height: 1; color: var(--text-main); font-variant-numeric: tabular-nums; }
+.ak-card-exam { display: flex; justify-content: space-between; gap: 8px; font-size: var(--font-xs); color: var(--text-main); }
+.ak-card:focus-visible { outline: 2px solid var(--accent, var(--text-main)); outline-offset: 4px; }
+.akr-sp { flex: 1; }
+.akr-deck-pick { max-width: 50%; }
